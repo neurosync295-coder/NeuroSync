@@ -5,7 +5,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
   <link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect" />
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap"
@@ -22,7 +22,7 @@
   <script type="module" src="/js/auth-guard.js"></script>
 </head>
 
-<body class="bg-primary dark">
+<body class="bg-primary text-primary">
   <div id="side-menu-container"></div>
   <div id="universal-navbar-container"></div>
 
@@ -30,7 +30,7 @@
     style='font-family: "Space Grotesk", "Noto Sans", sans-serif;'>
 
     <!-- Main Content -->
-    <main class="flex-1 p-6 lg:p-10">
+    <main class="flex-1 p-6 lg:p-10 bg-primary">
       <div class="max-w-6xl mx-auto">
         <!-- Unboxed Asymmetric Layout -->
         <div class="flex flex-col lg:flex-row gap-12 w-full">
@@ -44,11 +44,11 @@
               </div>
               <!-- Profile Image Front Plate -->
               <div
-                class="absolute inset-0 bg-primary border bg-secondary border-border-primary rounded-sm overflow-hidden z-10">
+                class="absolute inset-0 bg-secondary border border-primary rounded-sm overflow-hidden z-10">
                 <img src="" alt="Profile" id="profile-photo-preview"
                   class="object-cover w-full h-full grayscale hover:grayscale-0 transition-all duration-500" />
                 <div id="photo-placeholder-text"
-                  class="absolute inset-0 flex items-center justify-center text-text-muted text-sm font-bold uppercase tracking-widest hidden">
+                  class="absolute inset-0 flex items-center justify-center text-muted text-sm font-bold uppercase tracking-widest hidden">
                   No Photo</div>
               </div>
               <!-- Edit Action -->
@@ -59,36 +59,35 @@
             </div>
 
             <div class="border-l-4 border-accent pl-5 mb-8">
-              <h2 class="text-4xl font-bold text-text-primary tracking-tight" id="display-name">Loading...</h2>
-              <p class="text-text-secondary text-xs uppercase tracking-widest font-black mt-2" id="display-role">Student
-              </p>
+              <h2 class="text-4xl font-bold text-primary tracking-tight" id="display-name">Loading...</h2>
+              <p class="text-secondary text-xs uppercase tracking-widest font-black mt-2" id="display-role">Student</p>
             </div>
 
             <!-- Decorative tech details -->
-            <div class="font-mono text-[10px] text-text-muted hidden lg:block uppercase tracking-widest space-y-1">
+            <div class="font-mono text-[10px] text-muted hidden lg:block uppercase tracking-widest space-y-1">
               <p>ID_SEC: 0x892A</p>
               <p>STATUS: ACTIVE</p>
               <p>SYNC_RATE: 100%</p>
-              <div class="w-full h-px bg-white/10 mt-6 pt-4 border-b border-border-raw"></div>
+              <div class="w-full h-px bg-white/10 mt-6 pt-4 border-b border-primary"></div>
             </div>
           </div>
 
           <!-- Right Column: Minimalist Forms (70%) -->
-          <div class="w-full lg:w-[70%] pt-8 lg:border-l border-border-raw lg:pl-12">
+          <div class="w-full lg:w-[70%] pt-8 lg:border-l border-primary lg:pl-12">
 
             <div
-              class="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-12 border-b border-border-raw pb-6">
+              class="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-12 border-b border-primary pb-6">
               <div>
                 <h1 class="text-[10px] uppercase tracking-[0.2em] text-accent font-bold mb-2">Systems / Identity</h1>
-                <h3 class="text-3xl font-bold text-text-primary">Personal Data</h3>
+                <h3 class="text-3xl font-bold text-primary">Personal Data</h3>
               </div>
               <div class="flex gap-3 mt-6 sm:mt-0">
                 <button id="edit-button"
-                  class="border border-border-raw text-text-secondary hover:text-text-primary hover:border-accent hover:bg-accent/10 py-2 px-6 rounded-none text-xs font-bold uppercase tracking-widest transition-all focus:outline-none">
+                  class="border border-primary text-secondary hover:text-primary hover:border-accent hover:bg-[var(--accent-signal-dim)] py-2 px-6 rounded-none text-xs font-bold uppercase tracking-widest transition-all focus:outline-none">
                   Access Data
                 </button>
                 <button id="save-button"
-                  class="border flex items-center gap-2 border-accent bg-accent/10 text-accent hover:bg-accent hover:text-white py-2 px-6 rounded-none text-xs font-bold uppercase tracking-widest transition-all focus:outline-none shadow-[0_0_15px_rgba(249,115,22,0.15)] hidden"
+                  class="border flex items-center gap-2 border-accent bg-[var(--accent-signal-dim)] text-accent hover:bg-accent hover:text-white py-2 px-6 rounded-none text-xs font-bold uppercase tracking-widest transition-all focus:outline-none shadow-[0_0_15px_rgba(249,115,22,0.15)] hidden"
                   style="display: none;">
                   <span class="w-2 h-2 rounded-full bg-current animate-pulse"></span> Commit
                 </button>
@@ -101,54 +100,54 @@
                 <!-- Brutalist Input 1 -->
                 <div class="relative group">
                   <input type="text" id="firstName" readonly placeholder=" "
-                    class="block w-full bg-transparent border-0 border-b border-border-raw text-text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-text-muted transition-colors">
+                    class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-muted transition-colors">
                   <label for="firstName"
-                    class="absolute text-xs uppercase font-bold tracking-widest text-text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">First
+                    class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">First
                     Name</label>
                 </div>
 
                 <!-- Brutalist Input 2 -->
                 <div class="relative group">
                   <input type="text" id="lastName" readonly placeholder=" "
-                    class="block w-full bg-transparent border-0 border-b border-border-raw text-text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-text-muted transition-colors">
+                    class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-muted transition-colors">
                   <label for="lastName"
-                    class="absolute text-xs uppercase font-bold tracking-widest text-text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Last
+                    class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Last
                     Name</label>
                 </div>
 
                 <!-- Brutalist Input 3 -->
                 <div class="relative group">
                   <input type="number" id="age" readonly placeholder=" "
-                    class="block w-full bg-transparent border-0 border-b border-border-raw text-text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-text-muted transition-colors">
+                    class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-muted transition-colors">
                   <label for="age"
-                    class="absolute text-xs uppercase font-bold tracking-widest text-text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Age
+                    class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Age
                     / Cycle</label>
                 </div>
 
                 <!-- Brutalist Select: Class -->
                 <div class="relative group">
                   <select id="classGrade" disabled
-                    class="block w-full bg-transparent border-0 border-b border-border-raw text-text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer disabled:text-text-muted transition-colors cursor-pointer">
-                    <option value="" class="bg-primary text-text-primary" disabled selected>Select Class</option>
-                    <option value="Class 9" class="bg-primary text-text-primary">Class 9</option>
-                    <option value="Class 10" class="bg-primary text-text-primary">Class 10</option>
-                    <option value="Class 11" class="bg-primary text-text-primary">Class 11</option>
-                    <option value="Class 12" class="bg-primary text-text-primary">Class 12</option>
+                    class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer disabled:text-muted transition-colors cursor-pointer">
+                    <option value="" class="bg-secondary text-primary" disabled selected>Select Class</option>
+                    <option value="Class 9" class="bg-secondary text-primary">Class 9</option>
+                    <option value="Class 10" class="bg-secondary text-primary">Class 10</option>
+                    <option value="Class 11" class="bg-secondary text-primary">Class 11</option>
+                    <option value="Class 12" class="bg-secondary text-primary">Class 12</option>
                   </select>
                   <label for="classGrade"
-                    class="absolute text-xs uppercase font-bold tracking-widest text-text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Class
+                    class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Class
                     Level</label>
                 </div>
 
                 <!-- Brutalist Select -->
-                <div class="relative group md:col-span-2 mt-4 pt-4 border-t border-dashed border-border-raw">
-                  <p class="text-[10px] uppercase font-bold tracking-[0.2em] text-text-muted mb-4 opacity-70">System
+                <div class="relative group md:col-span-2 mt-4 pt-4 border-t border-dashed border-primary">
+                  <p class="text-[10px] uppercase font-bold tracking-[0.2em] text-muted mb-4 opacity-70">System
                     Privileges</p>
                   <select id="role" disabled
-                    class="block w-full bg-transparent border-l-4 border-y-0 border-r-0 border-border-raw text-text-primary text-xl px-4 py-3 focus:outline-none focus:ring-0 focus:border-accent peer disabled:text-text-muted transition-colors appearance-none cursor-pointer">
-                    <option value="Student" class="bg-primary text-text-primary">Student User</option>
-                    <option value="Teacher" class="bg-primary text-text-primary">Teacher Admin</option>
-                    <option value="Parent" class="bg-primary text-text-primary">Parent Observer</option>
+                    class="block w-full bg-transparent border-l-4 border-y-0 border-r-0 border-primary text-primary text-xl px-4 py-3 focus:outline-none focus:ring-0 focus:border-accent peer disabled:text-muted transition-colors appearance-none cursor-pointer">
+                    <option value="Student" class="bg-secondary text-primary">Student User</option>
+                    <option value="Teacher" class="bg-secondary text-primary">Teacher Admin</option>
+                    <option value="Parent" class="bg-secondary text-primary">Parent Observer</option>
                   </select>
                 </div>
 
@@ -156,7 +155,7 @@
                 <input type="file" id="profile-photo-input" accept="image/*" class="hidden" />
               </div>
               <div id="message"
-                class="hidden p-4 bg-accent/10 border-l-4 border-accent text-text-primary uppercase text-xs tracking-widest font-bold font-mono">
+                class="hidden p-4 bg-[var(--accent-signal-dim)] border-l-4 border-accent text-primary uppercase text-xs tracking-widest font-bold font-mono">
               </div>
             </form>
           </div>
@@ -179,9 +178,9 @@
           if (i.id !== 'photoUrl') {
             i.removeAttribute('readonly');
             i.removeAttribute('disabled');
-            i.classList.add('border-accent', 'text-text-primary');
+            i.classList.add('border-accent', 'text-primary');
             if (i.tagName === 'SELECT') {
-              i.classList.remove('border-border-raw');
+              i.classList.remove('border-primary');
               i.classList.add('border-accent');
             }
           }
@@ -196,9 +195,9 @@
           i.setAttribute('readonly', true);
           if (i.tagName === 'SELECT') {
             i.setAttribute('disabled', true);
-            i.classList.add('border-border-raw');
+            i.classList.add('border-primary');
           }
-          i.classList.remove('border-accent', 'text-text-primary');
+          i.classList.remove('border-accent', 'text-primary');
         });
         saveBtn.style.display = 'none';
         editBtn.style.display = 'flex';

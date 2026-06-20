@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
     <title>Archive Explorer // Swiss Brutalism</title>
 
     <!-- Custom Fonts -->
@@ -23,13 +23,13 @@
     <link rel="stylesheet" href="/css/global.css">
     <style>
         :root {
-            --bg-obsidian: #000000;
-            --text-primary: #FFFFFF;
-            --accent-signal: #EF4444;
+            --bg-obsidian: var(--bg-primary);
+            --text-primary: var(--text-primary);
+            --accent-signal: var(--accent-signal);
         }
 
         body {
-            background-color: var(--bg-obsidian);
+            background-color: var(--bg-primary);
             color: var(--text-primary);
             font-family: 'Inter', sans-serif;
             overflow-x: hidden;
@@ -59,11 +59,11 @@
         }
 
         ::-webkit-scrollbar-track {
-            background: #000;
+            background: var(--bg-primary);
         }
 
         ::-webkit-scrollbar-thumb {
-            background: #333;
+            background: var(--border-primary);
         }
 
         ::-webkit-scrollbar-thumb:hover {
@@ -121,7 +121,7 @@
     </script>
 </head>
 
-<body class="bg-black text-white selection:bg-red-500 selection:text-black">
+<body class="bg-primary text-primary selection:bg-[var(--accent-signal)] selection:text-slate-950">
     <div id="side-menu-container"></div>
     <div id="universal-navbar-container"></div>
 
@@ -129,11 +129,11 @@
         <main class="flex-1 transition-all duration-300 w-full" id="main-content">
 
             <!-- Subject Header -->
-            <div class="w-full border-b border-white/10 pt-32 pb-24 px-6 lg:px-12 relative bg-black">
+            <div class="w-full border-b border-[var(--border-primary)] pt-32 pb-24 px-6 lg:px-12 relative bg-[var(--bg-secondary)]">
                 <!-- Navigation Control -->
                 <div class="absolute top-0 left-0 p-12 z-20">
                     <button onclick="window.location.href='study-library.html'"
-                        class="group flex items-center gap-4 text-[10px] font-black uppercase tracking-[0.4em] text-white hover:text-red-500 transition-colors">
+                        class="group flex items-center gap-4 text-[10px] font-black uppercase tracking-[0.4em] text-primary hover:text-accent transition-colors bg-transparent border-0 cursor-pointer">
                         <span
                             class="material-symbols-outlined text-sm transition-transform group-hover:-translate-x-2">arrow_back</span>
                         RETURN_TO_VAULT
@@ -142,36 +142,36 @@
 
                 <!-- Architectural Branding -->
                 <div
-                    class="absolute top-0 right-0 p-12 text-[9px] font-black uppercase tracking-[0.6em] text-white/20 hidden lg:block">
+                    class="absolute top-0 right-0 p-12 text-[9px] font-black uppercase tracking-[0.6em] text-muted opacity-40 hidden lg:block">
                     DATA_VECTOR // <span id="vector-id">0x7B2</span>
                 </div>
 
                 <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-end justify-between gap-16">
                     <div class="flex-1">
                         <div class="flex items-center gap-4 mb-8">
-                            <span class="h-px w-12 bg-red-600"></span>
-                            <span class="text-red-500 font-black tracking-[0.5em] uppercase text-[10px]"
+                            <span class="h-px w-12 bg-accent"></span>
+                            <span class="text-accent font-black tracking-[0.5em] uppercase text-[10px]"
                                 id="subject-category">ARCHIVE_EXPLORER</span>
                         </div>
                         <h1 id="subject-title"
                             class="text-[clamp(4.5rem,14vw,11rem)] serif-display leading-[0.82] italic font-normal tracking-tighter">
-                            Subject <br> <span class="not-italic text-white">Explorer.</span>
+                            Subject <br> <span class="not-italic text-primary">Explorer.</span>
                         </h1>
                     </div>
 
                     <!-- Archive Diagnostics -->
                     <div
-                        class="w-full lg:w-64 text-left lg:text-right flex flex-row lg:flex-col justify-between gap-6 border-l lg:border-l-0 lg:border-r border-white/10 lg:pr-8 pl-8 lg:pl-0">
+                        class="w-full lg:w-64 text-left lg:text-right flex flex-row lg:flex-col justify-between gap-6 border-l lg:border-l-0 lg:border-r border-primary lg:pr-8 pl-8 lg:pl-0">
                         <div>
-                            <div class="text-[9px] font-black uppercase tracking-widest text-white/30 mb-2">
+                            <div class="text-[9px] font-black uppercase tracking-widest text-muted mb-2">
                                 Node_Frequency</div>
-                            <div class="text-xs font-bold text-red-500 font-mono uppercase" id="file-count">0
+                            <div class="text-xs font-bold text-accent font-mono uppercase" id="file-count">0
                                 NODES_SYNCED</div>
                         </div>
                         <div>
-                            <div class="text-[9px] font-black uppercase tracking-widest text-white/30 mb-2">Access_Level
+                            <div class="text-[9px] font-black uppercase tracking-widest text-muted mb-2">Access_Level
                             </div>
-                            <div class="text-xs font-bold font-mono text-white/80 tracking-tighter uppercase">
+                            <div class="text-xs font-bold font-mono text-primary tracking-tighter uppercase">
                                 AUTHORIZED_USER</div>
                         </div>
                     </div>
@@ -185,27 +185,27 @@
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-start">
                         <div class="lg:col-span-8 group">
                             <label for="modal-search"
-                                class="block text-[9px] tracking-[0.8em] font-black uppercase text-red-500 mb-8 italic">Filter_Archive_Nodes</label>
+                                class="block text-[9px] tracking-[0.8em] font-black uppercase text-accent mb-8 italic">Filter_Archive_Nodes</label>
                             <div class="relative">
                                 <input type="text" id="modal-search" placeholder="QUERY_MODULES..."
-                                    class="w-full bg-transparent border-b-4 border-white text-4xl lg:text-6xl font-black text-white placeholder:text-white/5 focus:border-red-600 outline-none transition-all rounded-none serif-display p-0 pb-6 uppercase">
+                                    class="w-full bg-transparent border-b-4 border-primary text-4xl lg:text-6xl font-black text-primary placeholder:text-secondary/20 focus:border-accent outline-none transition-all rounded-none serif-display p-0 pb-6 uppercase">
                                 <span
-                                    class="material-symbols-outlined absolute right-0 top-1/2 -translate-y-full text-white/10 text-4xl group-focus-within:text-red-600 transition-colors">database</span>
+                                    class="material-symbols-outlined absolute right-0 top-1/2 -translate-y-full text-muted text-4xl group-focus-within:text-accent transition-colors">database</span>
                             </div>
                         </div>
 
                         <!-- Topology Control -->
                         <div class="lg:col-span-4 flex flex-col gap-12 lg:items-end">
-                            <div class="text-[9px] tracking-[0.5em] font-black uppercase text-white/20">Topology_Control
+                            <div class="text-[9px] tracking-[0.5em] font-black uppercase text-muted">Topology_Control
                             </div>
                             <div class="flex gap-4">
                                 <button id="view-toggle-grid"
-                                    class="p-4 border-2 border-white text-white hover:bg-white hover:text-black transition-all bg-white text-black"
+                                    class="p-4 border-2 border-primary text-primary hover:bg-accent hover:text-slate-950 hover:border-accent transition-all bg-accent text-slate-950"
                                     title="Grid Topology">
                                     <span class="material-symbols-outlined">grid_view</span>
                                 </button>
                                 <button id="view-toggle-list"
-                                    class="p-4 border-2 border-white text-white hover:bg-white hover:text-black transition-all"
+                                    class="p-4 border-2 border-primary text-primary hover:bg-accent hover:text-slate-950 hover:border-accent transition-all bg-transparent"
                                     title="List Topology">
                                     <span class="material-symbols-outlined">list</span>
                                 </button>
@@ -221,12 +221,12 @@
             </div>
 
             <!-- Brutalist Footer -->
-            <footer class="mt-40 border-t border-white/10 py-20 px-6 lg:px-12 bg-black">
+            <footer class="mt-40 border-t border-[var(--border-primary)] py-20 px-6 lg:px-12 bg-[var(--bg-secondary)]">
                 <div class="max-w-7xl mx-auto flex flex-col lg:flex-row justify-between items-start gap-12">
-                    <div class="serif-display text-4xl italic text-white/20">
+                    <div class="serif-display text-4xl italic text-[var(--text-muted)]">
                         NeuroSync. <br> <span class="not-italic">Explorer.</span>
                     </div>
-                    <div class="text-[9px] font-mono text-white/40 leading-loose uppercase tracking-widest">
+                    <div class="text-[9px] font-mono text-[var(--text-secondary)] leading-loose uppercase tracking-widest">
                         System_Time: <span id="sys-time">2026.03.06 // 14:15:32</span> <br>
                         Explorer_ID: [ANONYMOUS_SYNC] <br>
                         Data_Integrity: [VALIDATED]

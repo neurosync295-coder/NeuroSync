@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
     <link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect" />
     <link as="style"
         href="https://fonts.googleapis.com/css2?display=swap&amp;family=Noto+Sans%3Awght%40400%3B500%3B700%3B900&amp;family=Space+Grotesk%3Awght%40400%3B500%3B700&amp;family=Story+Script%3Awght%40400"
@@ -14,6 +14,7 @@
     <title>NeuroSync Dashboard</title>
     <link href="data:image/x-icon;base64," rel="icon" type="image/x-icon" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script type="module" src="/js/auth-guard.js"></script>
     <!-- Supabase Integration -->
     <link rel="stylesheet" href="/css/global.css">
     <link rel="stylesheet" href="/css/index.css">
@@ -25,127 +26,94 @@
     <script type="module">
         import { supabase } from '/js/supabase.js';
         import { initFocusTimer } from '/js/focus.js';
-        import { getThresholdForLevel } from '/js/rewards.js';
+        import { getThresholdForLevel, ALL_BADGES, getLevelName } from '/js/rewards.js';
 
         let userProfile = null;
+        let statsState = {
+            userId: null,
+            rewards: null,
+            focusSessions: [],
+            moods: [],
+            activeTab: 'focus-points' // default tab
+        };
 
         // Utility function to check if profile is complete
         function isProfileComplete(profile) {
             return profile && profile.first_name && profile.last_name && profile.age && profile.class_grade;
         }
 
-        // Get current user and update UI
-        supabase.auth.onAuthStateChange(async (event, session) => {
+        // Get current user and update UI via shared event
+        document.addEventListener('neurosync:auth-update', async (e) => {
+            const { session, supabase, event } = e.detail;
             const user = session?.user;
+            
             if (user) {
-                await loadUserProfile(user);
-                await loadDashboardData(user.id);
-                checkProfileCompletion();
-
-                // Initialize modules
+                // Initialize modules if it's the first time
                 if (!window.focusTimerInitialized) {
                     initFocusTimer();
                     window.focusTimerInitialized = true;
                 }
-            } else if (event === 'SIGNED_OUT') {
-                window.location.href = 'auth.html';
-            } else {
-                // Initial check
-                const { data: { session: currentSession } } = await supabase.auth.getSession();
-                if (!currentSession) window.location.href = '/html/auth.html';
-            }
-        });
-
-        async function loadUserProfile(user) {
-            try {
-                const { data: profile, error } = await supabase
+                
+                // Check if profile needs completion
+                const { data: profile } = await supabase
                     .from('profiles')
                     .select('*')
                     .eq('id', user.id)
                     .single();
-
-                if (error && error.code !== 'PGRST116') throw error;
                 userProfile = profile || {};
-                console.log('User profile data:', userProfile);
-
-                // Show navbar profile section
-                const navbarProfile = document.getElementById('navbar-profile');
-                if (navbarProfile) navbarProfile.style.display = 'flex';
-
-                // Update side menu profile photo
-                const sidePhotoDiv = document.getElementById('side-profile-photo');
-                if (sidePhotoDiv) {
-                    if (userProfile.photo_url) {
-                        sidePhotoDiv.style.backgroundImage = `url("${userProfile.photo_url}")`;
-                        sidePhotoDiv.innerHTML = '';
-                    } else {
-                        sidePhotoDiv.style.backgroundImage = 'none';
-                        sidePhotoDiv.innerHTML = '<span class="material-symbols-outlined text-xl text-[var(--primary-color)] flex items-center justify-center w-full h-full">person</span>';
-                    }
-                }
-
-                // Update navbar profile photo
-                const navbarPhotoDiv = document.getElementById('navbar-profile-photo');
-                if (navbarPhotoDiv) {
-                    if (userProfile.photo_url) {
-                        navbarPhotoDiv.style.backgroundImage = `url("${userProfile.photo_url}")`;
-                        navbarPhotoDiv.innerHTML = '';
-                    } else {
-                        navbarPhotoDiv.style.backgroundImage = 'none';
-                        navbarPhotoDiv.innerHTML = '<span class="material-symbols-outlined text-xl text-[var(--primary-color)] flex items-center justify-center w-full h-full">person</span>';
-                    }
-                }
-
-                // Update side menu name
-                const displayName = `${userProfile.first_name || ''} ${userProfile.last_name || ''}`.trim() || user.email.split('@')[0] || '';
-                const sideName = document.getElementById('side-name');
-                if (sideName) sideName.textContent = displayName || 'User';
-
-                // Update navbar name
-                const navbarName = document.getElementById('navbar-name');
-                if (navbarName) navbarName.textContent = displayName || 'User';
-
-                // Update side menu class
-                const userClass = userProfile.class_grade || 'Student';
-                const sideClass = document.getElementById('side-class-role');
-                if (sideClass) sideClass.textContent = userClass;
-
-                // Update navbar class
-                const navbarClass = document.getElementById('navbar-class-role');
-                if (navbarClass) navbarClass.textContent = userClass;
-
-                // Show teacher dashboard link for teachers
-                if (userProfile.role === 'Teacher') {
-                    const teacherLink = document.getElementById('teacher-dashboard-link');
-                    if (teacherLink) teacherLink.style.display = 'flex';
-                }
-
+                
                 // Update welcome message
+                const displayName = `${userProfile.first_name || ''} ${userProfile.last_name || ''}`.trim() || user.email.split('@')[0] || 'Traveler';
                 const firstName = userProfile.first_name || displayName.split(' ')[0];
                 const welcomeMsg = document.getElementById('welcome-message');
                 if (welcomeMsg) welcomeMsg.textContent = `Welcome back, ${firstName}! Let's make today productive.`;
 
-            } catch (error) {
-                console.error('Error loading profile:', error);
+                // Dashboard-specific data loading (Moved after profile update to ensure consistency)
+                loadDashboardData(user.id);
+                checkProfileCompletion();
+            } else if (event === 'SIGNED_OUT') {
+                console.log('User signed out, remaining on dashboard as guest.');
+                // Optional: clear dashboard specific UI
+                const welcomeMsg = document.getElementById('welcome-message');
+                if (welcomeMsg) welcomeMsg.textContent = "Welcome, Traveler!";
             }
-        }
+        });
+
+        // Listen for focus timer completion to refresh stats
+        document.addEventListener('neurosync:focus-complete', () => {
+            if (statsState.userId) {
+                loadDashboardData(statsState.userId);
+            }
+        });
 
         async function loadDashboardData(userId) {
+            statsState.userId = userId;
             try {
+                // The universal navbar handles the top-bar profile sync.
+                // We focus only on dashboard-specific telemetry.
                 await Promise.all([
-                    loadRewardsData(userId),
-                    loadFocusStats(userId),
-                    loadMoodStats(userId),
-                    loadRecentActivity(userId),
+                    fetchRewardsData(userId),
+                    fetchFocusSessions(userId),
+                    fetchMoods(userId),
                     loadStudyMaterials(userId)
                 ]);
+
+                // Initialize tab event listeners
+                initTabListeners();
+
+                // Render overall summary stats to card headers
+                renderStatsOverview();
+
+                // Render the active tab's details
+                renderActiveTabDetail();
+
             } catch (error) {
                 console.error('Error loading dashboard data:', error);
             }
         }
 
-        // Load rewards data from Supabase
-        async function loadRewardsData(userId) {
+        // Fetch rewards data from Supabase
+        async function fetchRewardsData(userId) {
             try {
                 const { data: rewards, error } = await supabase
                     .from('rewards')
@@ -154,139 +122,490 @@
                     .single();
 
                 if (error && error.code !== 'PGRST116') throw error;
-
-                if (rewards) {
-                    const pointsElement = document.getElementById('focus-points');
-                    const levelElement = document.getElementById('avatar-level');
-                    const progressBar = document.getElementById('level-progress');
-
-                    if (pointsElement) pointsElement.textContent = rewards.total_points || 0;
-                    if (levelElement) levelElement.textContent = `Lvl ${rewards.avatar_level || 1}`;
-
-                    const currentLevel = rewards.avatar_level || 1;
-                    const currentPoints = rewards.total_points || 0;
-                    const currentThreshold = getThresholdForLevel(currentLevel);
-                    const nextThreshold = getThresholdForLevel(currentLevel + 1);
-                    const progress = ((currentPoints - currentThreshold) / (nextThreshold - currentThreshold)) * 100;
-
-                    if (progressBar) {
-                        progressBar.style.width = `${Math.min(progress, 100)}%`;
-                    }
-                }
+                statsState.rewards = rewards || { total_points: 0, avatar_level: 1 };
             } catch (error) {
                 console.error('Error loading rewards:', error);
             }
         }
 
-        // Load mood and focus stats from Supabase
-        // Migrated from legacy Firebase architecture
-
-        async function loadFocusStats(userId) {
+        // Fetch focus sessions from Supabase
+        async function fetchFocusSessions(userId) {
             try {
                 const { data: sessions, error } = await supabase
                     .from('focus_sessions')
-                    .select('duration_minutes, timestamp')
+                    .select('*')
                     .eq('user_id', userId);
 
                 if (error) throw error;
-
-                const totalSessions = sessions.length;
-                const totalMinutes = sessions.reduce((sum, s) => sum + (s.duration_minutes || 0), 0);
-
-                const today = new Date().toDateString();
-                const todaySessions = sessions.filter(s => new Date(s.timestamp).toDateString() === today);
-                const todayMinutes = todaySessions.reduce((sum, s) => sum + (s.duration_minutes || 0), 0);
-
-                const totalSessionsEl = document.getElementById('total-sessions');
-                const totalMinutesEl = document.getElementById('total-minutes');
-                const todaySessionsEl = document.getElementById('today-sessions');
-                const todayMinutesEl = document.getElementById('today-minutes');
-
-                if (totalSessionsEl) totalSessionsEl.textContent = totalSessions;
-                if (totalMinutesEl) totalMinutesEl.textContent = totalMinutes;
-                if (todaySessionsEl) todaySessionsEl.textContent = todaySessions.length;
-                if (todayMinutesEl) todayMinutesEl.textContent = todayMinutes;
-
+                statsState.focusSessions = sessions || [];
             } catch (error) {
-                console.error('Error loading focus stats:', error);
+                console.error('Error loading focus sessions:', error);
             }
         }
 
-        async function loadMoodStats(userId) {
+        // Fetch moods from Supabase
+        async function fetchMoods(userId) {
             try {
                 const { data: moods, error } = await supabase
                     .from('moods')
-                    .select('mood, timestamp')
+                    .select('*')
                     .eq('user_id', userId)
                     .order('timestamp', { ascending: false });
 
                 if (error) throw error;
-
-                // Load recent moods list
-                const recentMoodsContainer = document.getElementById('recent-moods');
-                if (recentMoodsContainer) {
-                    recentMoodsContainer.innerHTML = '';
-                    moods.slice(0, 5).forEach(m => {
-                        const date = new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                        const div = document.createElement('div');
-                        div.className = 'flex items-center justify-between p-3 bg-primary/20 rounded-lg border border-primary/30';
-                        div.innerHTML = `
-                            <div class="flex items-center gap-3">
-                                <span class="text-2xl">${getMoodEmoji(m.mood)}</span>
-                                <span class="text-sm font-medium text-primary">${m.mood}</span>
-                            </div>
-                            <span class="text-xs text-secondary">${date}</span>
-                        `;
-                        recentMoodsContainer.appendChild(div);
-                    });
-                }
-
-                // Update average mood (simplistic)
-                const avgMoodEl = document.getElementById('avg-mood');
-                if (avgMoodEl && moods.length > 0) {
-                    avgMoodEl.textContent = getMoodEmoji(moods[0].mood);
-                }
-
+                statsState.moods = moods || [];
             } catch (error) {
-                console.error('Error loading mood stats:', error);
+                console.error('Error loading moods:', error);
             }
         }
 
-        async function loadRecentActivity(userId) {
-            try {
-                // Combine recent moods and focus sessions as "activity"
-                const { data: moods } = await supabase.from('moods').select('*').eq('user_id', userId).order('timestamp', { ascending: false }).limit(5);
-                const { data: focus } = await supabase.from('focus_sessions').select('*').eq('user_id', userId).order('timestamp', { ascending: false }).limit(5);
+        // Render overall statistics on the card headers
+        function renderStatsOverview() {
+            // 1. Focus Points
+            const rewards = statsState.rewards;
+            const pointsElement = document.getElementById('focus-points');
+            const levelElement = document.getElementById('avatar-level');
+            const progressBar = document.getElementById('level-progress');
 
+            if (pointsElement) pointsElement.textContent = rewards ? (rewards.total_points || 0) : 0;
+            if (levelElement) levelElement.textContent = rewards ? `Lvl ${rewards.avatar_level || 1}` : 'Lvl 1';
+
+            if (rewards && progressBar) {
+                const currentLevel = rewards.avatar_level || 1;
+                const currentPoints = rewards.total_points || 0;
+                const currentThreshold = getThresholdForLevel(currentLevel);
+                const nextThreshold = getThresholdForLevel(currentLevel + 1);
+                const progress = ((currentPoints - currentThreshold) / (nextThreshold - currentThreshold)) * 100;
+                progressBar.style.width = `${Math.min(Math.max(progress, 0), 100)}%`;
+            }
+
+            // 2. Focus Sessions & Today's Progress (only count completed ones for stats)
+            const sessions = statsState.focusSessions;
+            const completedSessions = sessions.filter(s => s.completed);
+            
+            const totalSessions = completedSessions.length;
+            const totalMinutes = completedSessions.reduce((sum, s) => sum + (s.duration_minutes || 0), 0);
+
+            const today = new Date().toDateString();
+            const todaySessions = completedSessions.filter(s => s.start_time && new Date(s.start_time).toDateString() === today);
+            const todayMinutes = todaySessions.reduce((sum, s) => sum + (s.duration_minutes || 0), 0);
+
+            const totalSessionsEl = document.getElementById('total-sessions');
+            const totalMinutesEl = document.getElementById('total-minutes');
+            const todaySessionsEl = document.getElementById('today-sessions');
+            const todayMinutesEl = document.getElementById('today-minutes');
+
+            if (totalSessionsEl) totalSessionsEl.textContent = totalSessions;
+            if (totalMinutesEl) totalMinutesEl.textContent = `${totalMinutes}`;
+            if (todaySessionsEl) todaySessionsEl.textContent = todaySessions.length;
+            if (todayMinutesEl) todayMinutesEl.textContent = `${todayMinutes}`;
+
+            // 3. Mood Average
+            const moods = statsState.moods;
+            const avgMoodEl = document.getElementById('avg-mood');
+            const moodTrendEl = document.getElementById('mood-trend');
+
+            // Load recent moods list (keep the original panel content updated)
+            const recentMoodsContainer = document.getElementById('recent-moods');
+            if (recentMoodsContainer) {
+                recentMoodsContainer.innerHTML = '';
+                moods.slice(0, 5).forEach(m => {
+                    const date = new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center justify-between p-3 bg-primary/20 rounded-lg border border-primary/30';
+                    div.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">${getMoodEmoji(m.mood)}</span>
+                            <span class="text-sm font-medium text-primary">${m.mood}</span>
+                        </div>
+                        <span class="text-xs text-secondary">${date}</span>
+                    `;
+                    recentMoodsContainer.appendChild(div);
+                });
+            }
+
+            if (avgMoodEl) {
+                if (moods.length > 0) {
+                    // Compute dominant mood
+                    const moodCounts = {};
+                    moods.forEach(m => {
+                        moodCounts[m.mood] = (moodCounts[m.mood] || 0) + 1;
+                    });
+                    
+                    let dominantMood = moods[0].mood;
+                    let maxCount = 0;
+                    for (const [moodName, count] of Object.entries(moodCounts)) {
+                        if (count > maxCount) {
+                            maxCount = count;
+                            dominantMood = moodName;
+                        }
+                    }
+                    avgMoodEl.textContent = getMoodEmoji(dominantMood);
+                    if (moodTrendEl) {
+                        const recentMood = moods[0].mood;
+                        moodTrendEl.textContent = `Dominant: ${dominantMood} (Recent: ${recentMood})`;
+                    }
+                } else {
+                    avgMoodEl.textContent = '😐';
+                    if (moodTrendEl) moodTrendEl.textContent = 'No logs yet';
+                }
+            }
+
+            // 4. Update Recent Activity
+            const container = document.getElementById('recent-activity');
+            if (container) {
                 const activities = [
-                    ...(moods || []).map(m => ({ type: 'mood', text: `Feeling ${m.mood}`, ts: m.timestamp, icon: 'mood' })),
-                    ...(focus || []).map(f => ({ type: 'focus', text: `Focused for ${f.duration_minutes}m`, ts: f.timestamp, icon: 'timer' }))
+                    ...moods.map(m => ({ type: 'mood', text: `Feeling ${m.mood}`, ts: m.timestamp, icon: 'mood' })),
+                    ...sessions.map(f => ({ type: 'focus', text: f.completed ? `Focused for ${f.duration_minutes}m` : `Incomplete Focus (${f.target_duration_minutes}m)`, ts: f.start_time, icon: f.completed ? 'timer' : 'timer_off' }))
                 ].sort((a, b) => new Date(b.ts) - new Date(a.ts)).slice(0, 5);
 
-                const container = document.getElementById('recent-activity');
-                if (container) {
-                    container.innerHTML = '';
-                    activities.forEach(act => {
-                        const date = new Date(act.ts).toLocaleDateString();
-                        const div = document.createElement('div');
-                        div.className = 'flex items-center gap-3 p-3 bg-primary/20 rounded-lg border border-primary/30';
-                        div.innerHTML = `
-                            <span class="material-symbols-outlined text-accent text-xl">${act.icon}</span>
-                            <div class="flex-1">
-                                <p class="text-sm text-primary font-medium">${act.text}</p>
-                                <p class="text-[10px] text-secondary uppercase tracking-widest">${date}</p>
+                container.innerHTML = '';
+                activities.forEach(act => {
+                    const date = new Date(act.ts).toLocaleDateString();
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center gap-3 p-3 bg-primary/20 rounded-lg border border-primary/30';
+                    div.innerHTML = `
+                        <span class="material-symbols-outlined text-accent text-xl">${act.icon}</span>
+                        <div class="flex-1">
+                            <p class="text-sm text-primary font-medium">${act.text}</p>
+                            <p class="text-[10px] text-secondary uppercase tracking-widest">${date}</p>
+                        </div>
+                    `;
+                    container.appendChild(div);
+                });
+            }
+        }
+
+        // Initialize Tab Click Listeners
+        function initTabListeners() {
+            if (window.tabListenersInitialized) return;
+            window.tabListenersInitialized = true;
+
+            const tabs = document.querySelectorAll('.stat-tab-btn');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const selectedTab = tab.getAttribute('data-tab');
+                    statsState.activeTab = selectedTab;
+
+                    // Update active styling on tabs
+                    tabs.forEach(t => {
+                        t.classList.remove('border-accent', 'ring-1', 'ring-accent/30', 'shadow-[0_0_15px_rgba(249,115,22,0.15)]', 'bg-secondary/85');
+                        t.classList.add('bg-secondary/50', 'backdrop-blur-sm', 'border-primary');
+                    });
+                    tab.classList.remove('bg-secondary/50', 'backdrop-blur-sm', 'border-primary');
+                    tab.classList.add('border-accent', 'ring-1', 'ring-accent/30', 'shadow-[0_0_15px_rgba(249,115,22,0.15)]', 'bg-secondary/85');
+
+                    // Render active tab panel
+                    renderActiveTabDetail();
+                });
+            });
+        }
+
+        // Render Active Tab Detail in Stats Panel
+        async function renderActiveTabDetail() {
+            const panel = document.getElementById('stats-detail-panel');
+            if (!panel) return;
+
+            // Fade out animation
+            panel.classList.remove('opacity-100', 'translate-y-0');
+            panel.classList.add('opacity-0', 'translate-y-4');
+
+            // Wait for fade transition
+            await new Promise(resolve => setTimeout(resolve, 150));
+
+            let html = '';
+            const activeTab = statsState.activeTab;
+
+            if (activeTab === 'focus-points') {
+                const rewards = statsState.rewards || { total_points: 0, avatar_level: 1 };
+                const currentLevel = rewards.avatar_level || 1;
+                const currentPoints = rewards.total_points || 0;
+                const currentThreshold = getThresholdForLevel(currentLevel);
+                const nextThreshold = getThresholdForLevel(currentLevel + 1);
+                const pointsInLevel = currentPoints - currentThreshold;
+                const totalPointsNeeded = nextThreshold - currentThreshold;
+                const progressPercentage = Math.round((pointsInLevel / totalPointsNeeded) * 100);
+                const pointsRemaining = nextThreshold - currentPoints;
+
+                html = `
+                    <div class="reveal-on-scroll">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <span class="text-xs font-bold text-accent tracking-[0.2em] uppercase">Telemetry // EXP_LOG</span>
+                                <h3 class="text-xl font-bold text-primary mt-1">Focus Points Progression</h3>
+                            </div>
+                            <span class="text-xs font-mono text-secondary">LVL_${currentLevel.toString().padStart(2, '0')} // ${getLevelName(currentLevel).toUpperCase()}</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+                            <div class="md:col-span-2 space-y-4">
+                                <div class="flex justify-between items-end text-xs font-mono">
+                                    <span class="text-secondary">${currentPoints} / ${nextThreshold} XP Total</span>
+                                    <span class="text-accent">${progressPercentage}% completed (${pointsRemaining} XP to next level)</span>
+                                </div>
+                                <div class="w-full h-3 bg-primary/20 border border-primary/50 rounded-full overflow-hidden">
+                                    <div class="bg-accent h-full rounded-full transition-all duration-1000" style="width: ${progressPercentage}%"></div>
+                                </div>
+                                <p class="text-xs text-secondary leading-relaxed">
+                                    Continue completing Focus Quests to gain experience points. As you level up, you'll unlock newer neural commended badges and higher multiplier status metrics.
+                                </p>
+                            </div>
+                            <div class="p-4 bg-primary/10 border border-primary/30 rounded-lg text-center">
+                                <div class="text-[10px] tracking-widest text-secondary uppercase mb-1">Total Points</div>
+                                <div class="text-4xl font-black text-accent">${currentPoints}</div>
+                                <div class="text-[9px] tracking-tighter text-secondary mt-1">REWARDS_NODE_ACTIVE</div>
+                            </div>
+                        </div>
+                        <div class="mt-6 pt-6 border-t border-primary/20">
+                            <h4 class="text-xs font-bold text-primary uppercase tracking-wider mb-4">Commendation Medals Preview</h4>
+                            <div id="tab-badges-container" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2">
+                                <div class="text-xs text-secondary col-span-full">Syncing badges...</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                panel.innerHTML = html;
+                setTimeout(() => renderBadgesInTabPanel(statsState.userId), 50);
+
+            } else if (activeTab === 'focus-sessions') {
+                const sessions = statsState.focusSessions.filter(s => s.completed);
+                const totalMinutes = sessions.reduce((sum, s) => sum + (s.duration_minutes || 0), 0);
+                const totalHours = (totalMinutes / 60).toFixed(1);
+                const longestSession = sessions.reduce((max, s) => s.duration_minutes > max ? s.duration_minutes : max, 0);
+
+                html = `
+                    <div class="reveal-on-scroll">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <span class="text-xs font-bold text-accent tracking-[0.2em] uppercase">Telemetry // FOCUS_LOG</span>
+                                <h3 class="text-xl font-bold text-primary mt-1">Focus Sessions Analytics</h3>
+                            </div>
+                            <span class="text-xs font-mono text-secondary">TOTAL_SESSIONS: ${sessions.length}</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                            <div class="p-4 bg-primary/10 border border-primary/30 rounded-lg">
+                                <div class="text-[9px] tracking-widest text-secondary uppercase mb-1">Focus Completed</div>
+                                <div class="text-2xl font-black text-accent">${sessions.length}</div>
+                            </div>
+                            <div class="p-4 bg-primary/10 border border-primary/30 rounded-lg">
+                                <div class="text-[9px] tracking-widest text-secondary uppercase mb-1">Total Time Focused</div>
+                                <div class="text-2xl font-black text-accent">${totalHours}h <span class="text-xs font-normal text-secondary">${totalMinutes}m</span></div>
+                            </div>
+                            <div class="p-4 bg-primary/10 border border-primary/30 rounded-lg">
+                                <div class="text-[9px] tracking-widest text-secondary uppercase mb-1">Longest Session</div>
+                                <div class="text-2xl font-black text-accent">${longestSession}m</div>
+                            </div>
+                            <div class="p-4 bg-primary/10 border border-primary/30 rounded-lg">
+                                <div class="text-[9px] tracking-widest text-secondary uppercase mb-1">Avg Session Length</div>
+                                <div class="text-2xl font-black text-accent">${sessions.length ? Math.round(totalMinutes / sessions.length) : 0}m</div>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="text-xs font-bold text-primary uppercase tracking-wider mb-3">Recent Focus History</h4>
+                            <div class="max-h-[150px] overflow-y-auto space-y-2 pr-2 custom-scrollbar">
+                                ${sessions.length === 0 ? `
+                                    <p class="text-xs text-secondary py-2 text-center border border-dashed border-primary/30 rounded-lg">No completed focus sessions recorded yet. Start a session above!</p>
+                                ` : sessions.slice(0, 10).map(s => {
+                                    const dateStr = new Date(s.start_time).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                    return `
+                                        <div class="flex justify-between items-center p-2.5 bg-primary/10 border border-primary/20 rounded-lg hover:border-accent/30 transition-colors">
+                                            <div class="flex items-center gap-2">
+                                                <span class="material-symbols-outlined text-accent text-sm">check_circle</span>
+                                                <span class="text-xs font-medium text-primary">Channeling: ${s.duration_minutes} Minutes</span>
+                                            </div>
+                                            <span class="text-[10px] font-mono text-secondary">${dateStr}</span>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                panel.innerHTML = html;
+
+            } else if (activeTab === 'today-sessions') {
+                const sessions = statsState.focusSessions.filter(s => s.completed);
+                const today = new Date().toDateString();
+                const todaySessions = sessions.filter(s => s.start_time && new Date(s.start_time).toDateString() === today);
+                const todayMinutes = todaySessions.reduce((sum, s) => sum + (s.duration_minutes || 0), 0);
+                
+                const DAILY_TARGET_MINS = 60;
+                const progressPercentage = Math.round((todayMinutes / DAILY_TARGET_MINS) * 100);
+
+                html = `
+                    <div class="reveal-on-scroll">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <span class="text-xs font-bold text-accent tracking-[0.2em] uppercase">Telemetry // DAILY_PULSE</span>
+                                <h3 class="text-xl font-bold text-primary mt-1">Today's Focus Status</h3>
+                            </div>
+                            <span class="text-xs font-mono text-secondary">TARGET: ${DAILY_TARGET_MINS} MINS</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+                            <div class="md:col-span-2 space-y-4">
+                                <div class="flex justify-between items-end text-xs font-mono">
+                                    <span class="text-secondary">${todayMinutes} mins / ${DAILY_TARGET_MINS} mins</span>
+                                    <span class="text-accent">${progressPercentage}% Achieved</span>
+                                </div>
+                                <div class="w-full h-3 bg-primary/20 border border-primary/50 rounded-full overflow-hidden">
+                                    <div class="bg-accent h-full rounded-full transition-all duration-1000" style="width: ${Math.min(progressPercentage, 100)}%"></div>
+                                </div>
+                                <p class="text-xs text-secondary leading-relaxed">
+                                    Today's Target is to maintain a sustained 60 minutes of cognitive focus. You've logged ${todaySessions.length} session${todaySessions.length === 1 ? '' : 's'} so far today. Keep up the high bandwidth sync!
+                                </p>
+                            </div>
+                            <div class="p-4 bg-primary/10 border border-primary/30 rounded-lg text-center">
+                                <div class="text-[10px] tracking-widest text-secondary uppercase mb-1">Today's Focus Time</div>
+                                <div class="text-3xl font-black text-accent">${todayMinutes} <span class="text-sm font-normal text-secondary">mins</span></div>
+                                <div class="text-[9px] tracking-tighter text-secondary mt-1">DAILY_PROGRESS_LINK</div>
+                            </div>
+                        </div>
+                        <div class="mt-6">
+                            <h4 class="text-xs font-bold text-primary uppercase tracking-wider mb-3">Today's Timeline</h4>
+                            <div class="space-y-2 max-h-[100px] overflow-y-auto pr-2 custom-scrollbar">
+                                ${todaySessions.length === 0 ? `
+                                    <p class="text-xs text-secondary py-2 text-center border border-dashed border-primary/30 rounded-lg">No focus sessions recorded yet today. Complete a quest to start your day!</p>
+                                ` : todaySessions.map(s => {
+                                    const timeStr = new Date(s.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                                    return `
+                                        <div class="flex justify-between items-center p-2.5 bg-primary/10 border border-primary/20 rounded-lg">
+                                            <div class="flex items-center gap-2">
+                                                <span class="material-symbols-outlined text-accent text-sm">schedule</span>
+                                                <span class="text-xs font-medium text-primary">Channel Session: ${s.duration_minutes}m</span>
+                                            </div>
+                                            <span class="text-[10px] font-mono text-secondary">Logged at ${timeStr}</span>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                panel.innerHTML = html;
+
+            } else if (activeTab === 'mood-average') {
+                const moods = statsState.moods;
+                let dominantMood = '😐 Neutral';
+                let moodBreakdownHtml = '';
+
+                if (moods.length > 0) {
+                    const moodCounts = {};
+                    moods.forEach(m => {
+                        moodCounts[m.mood] = (moodCounts[m.mood] || 0) + 1;
+                    });
+
+                    let maxCount = 0;
+                    for (const [moodName, count] of Object.entries(moodCounts)) {
+                        if (count > maxCount) {
+                            maxCount = count;
+                            dominantMood = `${getMoodEmoji(moodName)} ${moodName}`;
+                        }
+                    }
+
+                    moodBreakdownHtml = Object.entries(moodCounts).map(([moodName, count]) => {
+                        const pct = Math.round((count / moods.length) * 100);
+                        return `
+                            <div class="space-y-1">
+                                <div class="flex justify-between text-[10px] font-mono">
+                                    <span class="text-primary">${getMoodEmoji(moodName)} ${moodName}</span>
+                                    <span class="text-secondary">${count} logs (${pct}%)</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-primary/25 rounded-full overflow-hidden">
+                                    <div class="bg-accent h-full rounded-full" style="width: ${pct}%"></div>
+                                </div>
                             </div>
                         `;
-                        container.appendChild(div);
-                    });
+                    }).join('');
+                } else {
+                    moodBreakdownHtml = `<p class="text-xs text-secondary py-2 text-center border border-dashed border-primary/30 rounded-lg">No moods logged yet. Record a mood to see metrics.</p>`;
                 }
+
+                html = `
+                    <div class="reveal-on-scroll">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <span class="text-xs font-bold text-accent tracking-[0.2em] uppercase">Telemetry // BIO_HARMONY</span>
+                                <h3 class="text-xl font-bold text-primary mt-1">Bio-telemetry Mood Insights</h3>
+                            </div>
+                            <span class="text-xs font-mono text-secondary">LOGS_COUNT: ${moods.length}</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+                            <div class="md:col-span-2 space-y-4">
+                                <h4 class="text-xs font-bold text-primary uppercase tracking-wider mb-2">Mood Distribution Breakdown</h4>
+                                <div class="space-y-3 max-h-[150px] overflow-y-auto pr-2 custom-scrollbar">
+                                    ${moodBreakdownHtml}
+                                </div>
+                            </div>
+                            <div class="p-4 bg-primary/10 border border-primary/30 rounded-lg text-center">
+                                <div class="text-[10px] tracking-widest text-secondary uppercase mb-1">Dominant Mood</div>
+                                <div class="text-2xl font-black text-accent uppercase tracking-tighter">${dominantMood}</div>
+                                <div class="text-[9px] tracking-tighter text-secondary mt-1">BIO_RESONANCE_OK</div>
+                            </div>
+                        </div>
+                        <div class="mt-6 border-t border-primary/20 pt-4">
+                            <h4 class="text-xs font-bold text-primary uppercase tracking-wider mb-3">Recent Mood Logs</h4>
+                            <div class="flex flex-wrap gap-2 max-h-[100px] overflow-y-auto pr-2 custom-scrollbar">
+                                ${moods.length === 0 ? `
+                                    <p class="text-xs text-secondary py-2 text-center w-full">No moods logged recently.</p>
+                                ` : moods.slice(0, 10).map(m => {
+                                    const timeStr = new Date(m.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                    return `
+                                        <div class="flex items-center gap-2 px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-full text-xs hover:border-accent/40 transition-colors">
+                                            <span class="text-lg">${getMoodEmoji(m.mood)}</span>
+                                            <span class="font-medium text-primary">${m.mood}</span>
+                                            <span class="text-[8px] font-mono text-secondary border-l border-primary/30 pl-2">${timeStr}</span>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                panel.innerHTML = html;
+            }
+
+            // Animate transition fade in
+            panel.classList.remove('opacity-0', 'translate-y-4');
+            panel.classList.add('opacity-100', 'translate-y-0');
+        }
+
+        // Render earned/locked badges inside the Tab panel
+        async function renderBadgesInTabPanel(userId) {
+            const badgesSubContainer = document.getElementById('tab-badges-container');
+            if (!badgesSubContainer) return;
+
+            try {
+                const { data: earnedBadges, error } = await supabase
+                    .from('badges')
+                    .select('*')
+                    .eq('user_id', userId);
+
+                if (error) throw error;
+
+                badgesSubContainer.innerHTML = '';
+                const earnedTypes = new Set(earnedBadges?.map(b => b.type) || []);
+
+                ALL_BADGES.forEach(badge => {
+                    const isEarned = earnedTypes.has(badge.type);
+                    const badgeDiv = document.createElement('div');
+                    
+                    if (isEarned) {
+                        badgeDiv.className = 'w-9 h-9 border border-accent/45 rounded-lg flex items-center justify-center bg-accent/5 relative group cursor-default transition-all hover:bg-accent/15';
+                        badgeDiv.setAttribute('title', `${badge.name}: ${badge.description}`);
+                        badgeDiv.innerHTML = `<span class="text-lg">${badge.icon}</span>`;
+                    } else {
+                        badgeDiv.className = 'w-9 h-9 border border-white/5 rounded-lg flex items-center justify-center bg-white/5 relative opacity-30 grayscale cursor-not-allowed';
+                        badgeDiv.setAttribute('title', `${badge.name} (Locked): ${badge.description}`);
+                        badgeDiv.innerHTML = `<span class="text-xs">🔒</span>`;
+                    }
+                    badgesSubContainer.appendChild(badgeDiv);
+                });
             } catch (error) {
-                console.error('Error loading activity:', error);
+                console.error('Error loading tab badges:', error);
+                badgesSubContainer.innerHTML = '<div class="text-xs text-red-500">Failed to load badges.</div>';
             }
         }
 
         async function loadStudyMaterials(userId) {
-            // For now, list materials liked by the user
             try {
                 const { data: likes } = await supabase
                     .from('likes')
@@ -389,27 +708,35 @@
             }
         }
 
-        // Navbar sign out functionality
-        window.signOut = async () => {
-            try {
-                const { error } = await supabase.auth.signOut();
-                if (error) throw error;
-                window.location.href = '../index.html';
-            } catch (error) {
-                console.error('Sign out error:', error);
-            }
-        };
+        // Sign Out was formerly here - now handled by universal sidemenu/navbar components.
     </script>
     <!-- Inheriting classes from global.css -->
 
 <body class="bg-primary dark">
-    <!-- Side Menu Container (Injected by sidemenu.js) -->
+<body class="bg-primary dark overflow-x-hidden">
+    <!-- Containers for universal components -->
     <div id="side-menu-container"></div>
     <div id="universal-navbar-container"></div>
 
-    <div class="relative flex size-full min-h-screen flex-col group/design-root overflow-x-hidden" <!-- Side Menu
-        Container (Injected via JS) -->
-        <main class="flex-1 p-6 transition-all duration-300 w-full">
+    <div class="fixed top-4 right-8 z-[60] hidden md:flex gap-6 pointer-events-none">
+        <div class="telemetry-label !text-[8px] opacity-50">
+            Neural_Link // <span class="text-accent animate-pulse">ACTIVE</span> // SEC_01
+        </div>
+        <div class="telemetry-label !text-[8px] opacity-50" id="system-time">
+            00:00:00 // SYS_UTC
+        </div>
+    </div>
+
+    <!-- HUD Viewport Brackets -->
+    <div class="fixed inset-6 pointer-events-none z-[70] hidden xl:block">
+        <div class="absolute top-0 left-0 w-12 h-12 border-t border-l border-accent/40 hud-bracket"></div>
+        <div class="absolute top-0 right-0 w-12 h-12 border-t border-r border-accent/40 hud-bracket"></div>
+        <div class="absolute bottom-0 left-0 w-12 h-12 border-b border-l border-accent/40 hud-bracket"></div>
+        <div class="absolute bottom-0 right-0 w-12 h-12 border-b border-r border-accent/40 hud-bracket"></div>
+    </div>
+
+    <div class="relative flex size-full min-h-screen flex-col group/design-root">
+        <main class="flex-1 p-6 transition-all duration-300 w-full pt-20">
             <div class="max-w-7xl mx-auto">
                 <!-- Welcome Section -->
                 <div class="mb-8 dashboard-hide-focus">
@@ -417,10 +744,10 @@
                     <p class="text-secondary">Track your progress and stay focused on your goals.</p>
                 </div>
 
-                <!-- Stats Overview -->
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 dashboard-hide-focus">
+                <!-- Stats Overview (Interactive Tabs) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6 dashboard-hide-focus">
                     <!-- Focus Points -->
-                    <div class="bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6">
+                    <div class="stat-tab-btn select-none cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:border-accent/50 bg-secondary/85 border border-accent ring-1 ring-accent/30 shadow-[0_0_15px_rgba(249,115,22,0.15)] rounded-xl p-6" data-tab="focus-points">
                         <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-3xl text-accent">stars</span>
                             <span class="text-2xl font-bold text-accent" id="focus-points">0</span>
@@ -434,7 +761,7 @@
                     </div>
 
                     <!-- Total Sessions -->
-                    <div class="bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6">
+                    <div class="stat-tab-btn select-none cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:border-accent/50 bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6" data-tab="focus-sessions">
                         <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-3xl text-accent">timer</span>
                             <span class="text-2xl font-bold text-accent" id="total-sessions">0</span>
@@ -444,7 +771,7 @@
                     </div>
 
                     <!-- Today's Progress -->
-                    <div class="bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6">
+                    <div class="stat-tab-btn select-none cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:border-accent/50 bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6" data-tab="today-sessions">
                         <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-3xl text-accent">today</span>
                             <span class="text-2xl font-bold text-accent" id="today-sessions">0</span>
@@ -454,142 +781,139 @@
                     </div>
 
                     <!-- Mood Average -->
-                    <div class="bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6">
+                    <div class="stat-tab-btn select-none cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:border-accent/50 bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6" data-tab="mood-average">
                         <div class="flex items-center justify-between mb-4">
                             <span class="material-symbols-outlined text-3xl text-accent">mood</span>
-                            <span class="text-2xl font-bold text-accent" id="avg-mood">0</span>
+                            <span class="text-2xl font-bold text-accent" id="avg-mood">😐</span>
                         </div>
                         <h3 class="text-lg font-bold text-primary mb-1">Mood Average</h3>
                         <p class="text-sm text-secondary" id="mood-trend">→ Stable</p>
                     </div>
                 </div>
 
-                <!-- Main Content Grid -->
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    <!-- Gamified Focus Timer -->
-                    <div class="lg:col-span-2 bg-[#0D0D0E]/40 backdrop-blur-md border border-white/10 rounded-xl p-6 relative overflow-hidden bg-arcane-runes fragment-card" data-focus-section>
+                <!-- Detailed Stats Panel -->
+                <div id="stats-detail-panel" class="bg-secondary/30 backdrop-blur-md border border-primary rounded-xl p-6 mb-8 min-h-[250px] transition-all duration-300 opacity-0 translate-y-4 dashboard-hide-focus">
+                    <!-- Loaded dynamically via JavaScript -->
+                </div>
+
+                 <!-- Gamified Focus Timer -->
+                    <div id="focus-timer" class="lg:col-span-2 bg-[#0D0D0E]/40 backdrop-blur-md border border-white/10 rounded-xl p-6 relative overflow-hidden fragment-card" data-focus-section>
+                        <!-- Ambient Looping Video Background -->
+                        <video id="timer-bg-video" class="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-0 transition-opacity duration-1000 z-0" loop muted playsinline>
+                            <source src="/assets/Timer BG videos/138770-770553751.mp4" type="video/mp4">
+                        </video>
                         <!-- Fullscreen Toggle -->
-                        <button id="fullscreen-toggle-dashboard" class="absolute top-4 right-4 obsidian-button !p-2 grayscale hover:grayscale-0 hover:border-focus-gold hover:text-focus-gold transition-all duration-500 z-50 group" title="Enter Fullscreen">
+                        <button id="fullscreen-toggle" class="absolute top-4 right-4 obsidian-button !p-2 grayscale hover:grayscale-0 hover:border-[var(--accent-signal)] hover:text-[var(--accent-signal)] transition-all duration-500 z-50 group" title="Enter Fullscreen">
                             <span class="material-symbols-outlined transition-transform duration-500 group-hover:scale-110">open_in_full</span>
                         </button>
-                        <h2 class="text-2xl font-bold text-arcane-gold drop-shadow-glow mb-6 text-center" style="font-family: 'Story Script', cursive;">Arcane Focus Quest</h2>
-                        <div class="text-center relative">
-                            <div class="focus-ring-container mb-6 relative group mx-auto" style="width: 200px; height: 200px;">
-                                <!-- Layered Runic Circles (Scaled Down for Dashboard) -->
-                                 <svg class="focus-ring-svg absolute top-0 left-0 w-full h-full animate-spin-slow opacity-30" viewBox="0 0 300 300">
-                                    <circle cx="150" cy="150" r="145" fill="none" stroke="var(--bg-graphite)" stroke-width="1" stroke-dasharray="4 8" />
-                                    <polygon points="150,5 295,150 150,295 5,150" fill="none" stroke="var(--focus-gold)" stroke-width="1" opacity="0.5" />
-                                 </svg>
-                                <svg class="focus-ring-svg absolute top-0 left-0 w-full h-full animate-spin-reverse-slower opacity-50 block" viewBox="0 0 300 300">
-                                   <circle cx="150" cy="150" r="120" fill="none" stroke="var(--focus-gold)" stroke-width="2" stroke-dasharray="10 20 30 40" />
-                                   <circle cx="150" cy="30" r="3" fill="var(--focus-gold)" />
-                                   <circle cx="150" cy="270" r="3" fill="var(--focus-gold)" />
-                                   <circle cx="30" cy="150" r="3" fill="var(--focus-gold)" />
-                                   <circle cx="270" cy="150" r="3" fill="var(--focus-gold)" />
-                                </svg>
-                                
-                                <svg class="focus-ring-svg main-progress-svg" width="200" height="200" viewBox="0 0 300 300">
-                                  <circle class="focus-ring-bg arcane-bg" cx="150" cy="150" r="140"></circle>
-                                  <circle id="focus-ring-path-dashboard" class="focus-ring-path mana-bar" cx="150" cy="150" r="140" stroke-dasharray="880"
-                                    stroke-dashoffset="0"></circle>
-                                </svg>
-                                <div class="absolute inset-0 z-10 flex flex-col items-center justify-center">
-                                     <div id="quest-status-dashboard" class="text-[8px] tracking-[0.2em] uppercase text-gray-400 mb-1 font-bold drop-shadow-lg" style="font-family: 'Space Grotesk', sans-serif;">AWAITING</div>
-                                 <p id="timer-display" class="text-4xl font-bold text-arcane-gold drop-shadow-glow filter drop-shadow-[0_0_10px_rgba(249,115,22,0.5)]" style="font-family: 'Story Script', cursive;">25:00</p>
-                                 </div>
-                             </div>
+                        <div class="relative z-10 text-center timer-content-wrapper">
+                            <!-- Header Group -->
+                            <div class="timer-hide-on-active timer-header-wrapper mb-4">
+                                <h2 class="timer-hide-on-active text-xl font-bold text-primary" style="font-family: 'Space Grotesk', sans-serif;">Focus Timer</h2>
+                            </div>
 
-                             <!-- Flip Clock for Fullscreen -->
-                             <div id="flip-clock" class="flip-clock">
-                                 <div class="flip-unit" id="min-unit">
-                                     <div class="flip-card" id="min-tens">
-                                         <div class="flip-card-top"><span>2</span></div>
-                                         <div class="flip-card-bottom"><span>2</span></div>
-                                         <div class="flip-card-leaf">
-                                             <div class="flip-card-leaf-front"><span>2</span></div>
-                                             <div class="flip-card-leaf-back"><span>2</span></div>
-                                         </div>
-                                     </div>
-                                     <div class="flip-card" id="min-ones">
-                                         <div class="flip-card-top"><span>5</span></div>
-                                         <div class="flip-card-bottom"><span>5</span></div>
-                                         <div class="flip-card-leaf">
-                                             <div class="flip-card-leaf-front"><span>5</span></div>
-                                             <div class="flip-card-leaf-back"><span>5</span></div>
-                                         </div>
-                                     </div>
-                                 </div>
-                                 <div class="flip-unit" id="sec-unit">
-                                     <div class="flip-card" id="sec-tens">
-                                         <div class="flip-card-top"><span>0</span></div>
-                                         <div class="flip-card-bottom"><span>0</span></div>
-                                         <div class="flip-card-leaf">
-                                             <div class="flip-card-leaf-front"><span>0</span></div>
-                                             <div class="flip-card-leaf-back"><span>0</span></div>
-                                         </div>
-                                     </div>
-                                     <div class="flip-card" id="sec-ones">
-                                         <div class="flip-card-top"><span>0</span></div>
-                                         <div class="flip-card-bottom"><span>0</span></div>
-                                         <div class="flip-card-leaf">
-                                             <div class="flip-card-leaf-front"><span>0</span></div>
-                                             <div class="flip-card-leaf-back"><span>0</span></div>
-                                         </div>
-                                     </div>
-                             </div>
-                         </div>
-                     </div>
-                        
-                        <!-- Common Controls for Both Views -->
-                        <div class="focus-controls-container relative z-50 mt-6">
-                            
-                            <div class="flex flex-wrap justify-center gap-2 mb-6 max-w-sm mx-auto">
-                                <button id="time-15" class="quest-scroll text-xs py-1 px-3">
-                                    <span class="scroll-icon">📜</span> 15m
-                                </button>
-                                <button id="time-25" class="quest-scroll active-scroll text-xs py-1 px-3">
-                                   <span class="scroll-icon">📜</span> 25m
-                                </button>
-                                <button id="time-30" class="quest-scroll text-xs py-1 px-3">
-                                   <span class="scroll-icon">📜</span> 30m
-                                </button>
-                                <button id="time-45" class="quest-scroll text-xs py-1 px-3">
-                                   <span class="scroll-icon">📜</span> 45m
-                                </button>
-                            </div>
-                            
-                            <div class="flex gap-4 justify-center">
-                                <button id="start-btn" class="magical-button p-3 w-12 h-12 rounded-lg" title="Start Focus Quest">
-                                    <span class="material-symbols-outlined drop-shadow-glow">play_arrow</span>
-                                </button>
-                                <button id="pause-btn" class="magical-button p-3 w-12 h-12 rounded-lg" style="display: none;" title="Pause Quest">
-                                    <span class="material-symbols-outlined drop-shadow-glow">pause</span>
-                                </button>
-                                <button id="reset-btn" class="magical-button p-3 w-12 h-12 rounded-lg" title="Reset Quest">
-                                    <span class="material-symbols-outlined drop-shadow-glow">replay</span>
-                                </button>
-                            </div>
-                            
-                            <!-- Quest Legend -->
-                            <div class="mt-4 text-[10px] text-secondary/60 italic dashboard-hide-focus">
-                                Current Quest: Channeling focus to expand your arcane knowledge.
-                            </div>
-                            
-                            <!-- Session Tracker -->
-                            <div class="mt-8 bg-gray-900 border-2 border-[var(--focus-purple-glow)] p-4 relative overflow-hidden" style="border-image: linear-gradient(to right, #4c1d95, #3b82f6) 1;">
-                                <div class="flex justify-between items-center mb-2">
-                                    <span class="text-xs font-bold text-arcane-gold" style="font-family: 'Space Grotesk', sans-serif;">Focus Session XP Flow</span>
-                                    <span id="progress-text" class="text-xs font-bold text-gray-400 tracking-widest" style="font-family: 'Space Grotesk', sans-serif;">0%</span>
+                            <!-- Flip Clock — Single Minimal Timer -->
+                            <div id="flip-clock" class="flip-clock">
+                                <div class="flip-unit" id="min-unit">
+                                    <div class="flip-unit-digits">
+                                        <div class="flip-card" id="min-tens">
+                                            <div class="flip-card-top"><span>2</span></div>
+                                            <div class="flip-card-bottom"><span>2</span></div>
+                                            <div class="flip-card-leaf">
+                                                <div class="flip-card-leaf-front"><span>2</span></div>
+                                                <div class="flip-card-leaf-back"><span>2</span></div>
+                                            </div>
+                                        </div>
+                                        <div class="flip-card" id="min-ones">
+                                            <div class="flip-card-top"><span>5</span></div>
+                                            <div class="flip-card-bottom"><span>5</span></div>
+                                            <div class="flip-card-leaf">
+                                                <div class="flip-card-leaf-front"><span>5</span></div>
+                                                <div class="flip-card-leaf-back"><span>5</span></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <span class="flip-unit-label">Minutes</span>
                                 </div>
-                                <div class="w-full h-2 bg-black border border-gray-800">
-                                    <div id="progress-bar"
-                                        class="bg-gradient-to-r from-purple-600 to-blue-500 h-2 transition-all duration-500 ease-linear shadow-[0_0_10px_rgba(139,92,246,0.5)]"
-                                        style="width: 0%"></div>
+                                <div class="flip-colon text-white text-6xl font-bold font-mono self-start mt-[2.1rem] select-none animate-pulse">:</div>
+                                <div class="flip-unit" id="sec-unit">
+                                    <div class="flip-unit-digits">
+                                        <div class="flip-card" id="sec-tens">
+                                            <div class="flip-card-top"><span>0</span></div>
+                                            <div class="flip-card-bottom"><span>0</span></div>
+                                            <div class="flip-card-leaf">
+                                                <div class="flip-card-leaf-front"><span>0</span></div>
+                                                <div class="flip-card-leaf-back"><span>0</span></div>
+                                            </div>
+                                        </div>
+                                        <div class="flip-card" id="sec-ones">
+                                            <div class="flip-card-top"><span>0</span></div>
+                                            <div class="flip-card-bottom"><span>0</span></div>
+                                            <div class="flip-card-leaf">
+                                                <div class="flip-card-leaf-front"><span>0</span></div>
+                                                <div class="flip-card-leaf-back"><span>0</span></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <span class="flip-unit-label">Seconds</span>
                                 </div>
                             </div>
 
-                            <!-- Present Time Display (Visible only in Fullscreen) -->
-                            <div id="fullscreen-present-time" class="absolute bottom-10 right-10 z-[100] hidden flex-col items-end pointer-events-none">
+                            <!-- Controls -->
+                            <div class="focus-controls-container relative z-50 mt-4">
+
+                                <!-- Duration Presets -->
+                                <div class="timer-hide-on-active flex flex-wrap justify-center gap-2 mb-4 max-w-sm mx-auto">
+                                    <button id="time-15" class="sync-preset text-xs py-1 px-3">15 Min</button>
+                                    <button id="time-25" class="sync-preset active-preset text-xs py-1 px-3">25 Min</button>
+                                    <button id="time-30" class="sync-preset text-xs py-1 px-3">30 Min</button>
+                                    <button id="time-45" class="sync-preset text-xs py-1 px-3">45 Min</button>
+                                </div>
+
+                                <!-- Custom Timer Input -->
+                                <div class="timer-hide-on-active max-w-xs mx-auto mb-4 relative z-50 dashboard-hide-focus">
+                                  <div class="flex border border-[var(--bg-graphite)] bg-[#0D0D0E] focus-within:border-[var(--accent-signal)] transition-colors duration-300">
+                                    <div class="flex items-center pl-3 pr-2 border-r border-[var(--bg-graphite)] text-[9px] tracking-[0.2em] text-secondary font-mono">
+                                      CUSTOM_MINS
+                                    </div>
+                                    <input type="number" id="custom-duration-input" min="1" max="1440" placeholder="25"
+                                      class="w-full px-3 py-2 bg-transparent text-primary text-sm font-mono focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none border-0 ring-0 focus:ring-0 focus:border-0" />
+                                    <button id="custom-duration-submit" class="px-4 py-2 bg-[var(--bg-graphite)] border-l border-[var(--bg-graphite)] text-[10px] font-bold tracking-widest text-[var(--accent-signal)] hover:bg-[var(--accent-signal)] hover:text-black transition-all duration-300 uppercase">
+                                      Set
+                                    </button>
+                                  </div>
+                                </div>
+
+                                <!-- Main Buttons -->
+                                <div class="flex gap-4 justify-center">
+                                    <button id="start-btn" class="hud-control-btn p-3 w-12 h-12" title="Start Focus">
+                                        <span class="material-symbols-outlined">play_arrow</span>
+                                    </button>
+                                    <button id="pause-btn" class="hud-control-btn p-3 w-12 h-12" style="display: none;" title="Pause">
+                                        <span class="material-symbols-outlined">pause</span>
+                                    </button>
+                                    <button id="reset-btn" class="hud-control-btn p-3 w-12 h-12" title="Reset">
+                                        <span class="material-symbols-outlined">replay</span>
+                                    </button>
+                                </div>
+
+                                <!-- XP Progress Bar -->
+                                <div class="timer-hide-on-active mt-6 bg-gray-900 border border-[var(--bg-graphite)] p-4 relative overflow-hidden dashboard-hide-focus">
+                                    <div class="flex justify-between items-center mb-2">
+                                        <span class="text-xs font-bold text-[var(--accent-signal)]" style="font-family: 'Space Grotesk', sans-serif;">Session XP Flow</span>
+                                        <span id="progress-text" class="text-xs font-bold text-gray-400 tracking-widest" style="font-family: 'Space Grotesk', sans-serif;">0%</span>
+                                    </div>
+                                    <div class="w-full h-2 bg-black border border-gray-800">
+                                        <div id="progress-bar"
+                                            class="bg-gradient-to-r from-[var(--accent-signal)] to-orange-300 h-2 transition-all duration-500 ease-linear shadow-[0_0_10px_rgba(249,115,22,0.4)]"
+                                            style="width: 0%"></div>
+                                    </div>
+                                </div>
+
+                            </div>
+                            
+                            <!-- Present Time Display -->
+                            <div id="fullscreen-present-time" class="absolute bottom-6 right-6 md:bottom-10 md:right-10 z-[100] flex flex-col items-end pointer-events-none">
                                 <span class="text-secondary font-bold tracking-[0.5em] uppercase text-[10px] mb-1">Present Time</span>
                                 <div id="current-clock" class="text-secondary font-bold tracking-[0.1em] text-2xl font-mono">--:--:-- --</div>
                             </div>
@@ -692,6 +1016,20 @@
                     </div>
                 </div>
             </div>
+        </main>
+    </div>
+
+    <!-- Victory Banner Overlay -->
+    <div id="victory-banner" class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-1000">
+       <div class="bg-black/80 absolute inset-0 backdrop-blur-sm"></div>
+       <div class="relative bg-[#0D0D0E] border border-[var(--accent-signal)] p-12 text-center transform scale-90 transition-transform duration-700 ease-[cubic-bezier(0.175,0.885,0.32,1.275)]" id="victory-banner-content">
+           <div class="text-[10px] tracking-[0.3em] text-[var(--accent-signal)] mb-4 font-mono font-bold">SYNC_COMPLETE // NODE_ACTIVE</div>
+           <h2 class="text-4xl font-bold tracking-tight text-primary mb-2 uppercase" style="font-family: 'Space Grotesk', sans-serif;">SESSION SYNCHRONIZED</h2>
+           <p class="text-xl text-secondary font-mono tracking-widest">+<span id="earned-xp">250</span> XP ADDED</p>
+           <div class="mt-8 flex justify-center">
+              <span class="material-symbols-outlined text-4xl text-[var(--accent-signal)] animate-pulse">check_circle</span>
+           </div>
+       </div>
     </div>
 
     <!-- Focus Timer Script & Audio (Handled by focus.js module) -->
@@ -705,39 +1043,7 @@
        </audio>
     </div>
     <script type="module" src="/js/fullscreen.js"></script>
-    <script>
-    </script>
 
-    <!-- Global Scripts -->
-
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            // Navbar dropdown functionality
-            const dropdownToggles = document.querySelectorAll('.dropdown-toggle');
-
-            dropdownToggles.forEach(toggle => {
-                toggle.addEventListener('click', function (e) {
-                    e.stopPropagation();
-                    // Get the dropdown content which is the next sibling
-                    const dropdown = this.nextElementSibling;
-                    if (!dropdown) return;
-
-                    // Hide other dropdowns first
-                    document.querySelectorAll('.dropdown-toggle + div').forEach(d => {
-                        if (d !== dropdown) d.classList.add('hidden');
-                    });
-
-                    // Toggle this one
-                    dropdown.classList.toggle('hidden');
-                });
-            });
-
-            // Close dropdowns when clicking outside
-            document.addEventListener('click', function () {
-                document.querySelectorAll('.dropdown-toggle + div').forEach(d => d.classList.add('hidden'));
-            });
-        });
-    </script>
 </body>
 
 </html>

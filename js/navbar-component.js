@@ -17,6 +17,53 @@ async function initUniversalNavbar() {
     const htmlPfx = '/html/';
 
     const navbarHTML = `
+        <!-- Neural Flow Auth Modal Injection -->
+        <link rel="stylesheet" href="/css/auth-modal.css">
+        <div id="neural-auth-modal">
+            <div class="modal-backdrop" onclick="window.closeAuthModal()"></div>
+            <div class="modal-content-wrapper">
+                <div class="scan-line"></div>
+                
+                <div class="modal-header">
+                    <div class="modal-title-wrap">
+                        <div class="modal-telemetry" id="auth-modal-telemetry">Status // Waiting_for_Input // SEC_08</div>
+                        <h2 class="modal-h2" id="auth-modal-title">Establish Link</h2>
+                    </div>
+                    <button class="close-modal-btn" onclick="window.closeAuthModal()">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div id="auth-error-msg" class="auth-error-msg"></div>
+                    
+                    <form id="modal-auth-form">
+                        <div class="auth-input-group" id="name-group" style="display: none;">
+                            <label class="auth-label">Identity_Name</label>
+                            <input type="text" id="modal-name" class="auth-input" placeholder="Full Name">
+                        </div>
+                        <div class="auth-input-group">
+                            <label class="auth-label">Neural_Address</label>
+                            <input type="email" id="modal-email" class="auth-input" placeholder="email@nexus.com" required>
+                        </div>
+                        <div class="auth-input-group">
+                            <label class="auth-label">Access_Key</label>
+                            <input type="password" id="modal-password" class="auth-input" placeholder="••••••••" required>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="submit" form="modal-auth-form" id="modal-auth-submit" class="auth-submit-btn">
+                        Initialize Sync
+                    </button>
+                    <div class="auth-switch-mode" id="modal-auth-switch" onclick="window.toggleAuthMode()">
+                        No link? Create New Identity
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <header id="universal-navbar" class="fixed top-0 left-0 right-0 z-40 h-16 border-b border-white/5 bg-black/80 backdrop-blur-xl">
             <div class="max-w-[1600px] mx-auto h-full px-6 flex items-center justify-between">
                 <!-- Left: Branding & Site Trigger -->
@@ -33,12 +80,12 @@ async function initUniversalNavbar() {
                 <!-- Center: Primary Navigation (Desktop) -->
                 <nav class="hidden lg:flex items-center gap-8">
                     <a href="${htmlPfx}about.html" class="nav-link-std">About Us</a>
-                    <!-- Auth-only links -->
+                    <a href="${htmlPfx}dashboard.html" class="nav-link-std">Dashboard</a>
+                    <a href="${htmlPfx}study-library.html" class="nav-link-std">Vault</a>
+                    <a href="${htmlPfx}rewards.html" class="nav-link-std">Rewards</a>
+                    <a href="${htmlPfx}profile.html" class="nav-link-std">Profile</a>
+                    <!-- Auth-only links container (now empty of links, but kept for future use or layout consistency) -->
                     <div id="nav-auth-links" class="hidden items-center gap-8">
-                        <a href="${htmlPfx}dashboard.html" class="nav-link-std">Dashboard</a>
-                        <a href="${htmlPfx}study-library.html" class="nav-link-std">Vault</a>
-                        <a href="${htmlPfx}rewards.html" class="nav-link-std">Rewards</a>
-                        <a href="${htmlPfx}profile.html" class="nav-link-std">Profile</a>
                     </div>
                 </nav>
 
@@ -70,12 +117,12 @@ async function initUniversalNavbar() {
                     </div>
 
                     <!-- Auth Action (Login/Connect if not logged in) -->
-                    <a href="${htmlPfx}auth.html" id="nav-auth-btn" class="hidden h-10 px-6 items-center justify-center bg-red-600 text-black text-[10px] font-black uppercase tracking-widest hover:bg-white transition-all">
+                    <button id="nav-auth-btn" class="hidden h-10 px-6 items-center justify-center bg-red-600 text-black text-[10px] font-black uppercase tracking-widest hover:bg-white transition-all" onclick="window.openAuthModal()">
                         Connect
-                    </a>
+                    </button>
 
-                    <!-- User Profile Box (Auth only) -->
-                    <div id="nav-profile-box" class="hidden items-center gap-3 cursor-pointer group/nav-prof" onclick="window.location.href='${htmlPfx}profile.html'">
+                    <!-- User Profile Box -->
+                    <div id="nav-profile-box" class="flex items-center gap-3 cursor-pointer group/nav-prof" onclick="window.profileBoxClick()">
                         <div class="flex flex-col items-end">
                             <div id="nav-user-name" class="text-[9px] font-black text-white/90 uppercase tracking-widest group-hover/nav-prof:text-red-500 transition-colors">--</div>
                             <div id="nav-user-class" class="text-[7px] font-mono text-zinc-500 uppercase tracking-tighter">--</div>
@@ -153,6 +200,19 @@ async function initUniversalNavbar() {
     highlightActiveLink();
     setupAuthSync(pfx);
     setupThemeToggle();
+    initModalLogic();
+
+    // Global click handler for Profile Box
+    window.profileBoxClick = () => {
+        import('/js/supabase.js').then(async ({ supabase }) => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session?.user) {
+                window.location.href = `${htmlPfx}profile.html`;
+            } else {
+                window.openAuthModal();
+            }
+        });
+    };
 
     // TRIGGER SIDE MENU INTERACTIVITY
     // Ensure side menu is ready to handle the hamburger button injection
@@ -176,19 +236,23 @@ function setupAuthSync(pfx) {
     const importPath = '/js/supabase.js';
     import(importPath).then(({ supabase }) => {
         // Initial Session Check
-        handleAuthState(null, null, supabase);
-
-        supabase.auth.onAuthStateChange(async (event, session) => {
-            handleAuthState(event, session, supabase);
+        supabase.auth.getSession().then(({ data: { session } }) => {
+            handleAuthState('INITIAL_SESSION', session, supabase);
             if (session?.user) {
                 initNotifications(supabase, session.user);
             }
         });
 
-        // If already logged in on load
-        supabase.auth.getSession().then(({ data: { session } }) => {
+        supabase.auth.onAuthStateChange(async (event, session) => {
+            handleAuthState(event, session, supabase);
             if (session?.user) {
                 initNotifications(supabase, session.user);
+            } else if (event === 'SIGNED_OUT') {
+                // Clear notifications on logout
+                const list = document.getElementById('nav-notif-list');
+                const badge = document.getElementById('nav-notif-badge');
+                if (list) list.innerHTML = '<div class="p-8 text-center text-[10px] text-white/20 uppercase tracking-widest italic">No Link Established</div>';
+                if (badge) badge.classList.add('hidden');
             }
         });
     });
@@ -218,6 +282,9 @@ async function handleAuthState(event, session, supabase) {
     const profileBox = document.getElementById('nav-profile-box');
     const notifContainer = document.getElementById('nav-notif-container');
 
+    // Global state for immediate access by other scripts (prevents race conditions)
+    window.__neurosync_auth = { session, supabase, event };
+
     if (session?.user) {
         if (authBtn) {
             authBtn.classList.add('hidden');
@@ -232,8 +299,6 @@ async function handleAuthState(event, session, supabase) {
             mobileMenuBtn.classList.add('flex');
         }
         if (profileBox) {
-            profileBox.classList.remove('hidden');
-            profileBox.classList.add('flex');
             syncNavbarProfile(supabase, session.user);
         }
         if (notifContainer) {
@@ -259,14 +324,18 @@ async function handleAuthState(event, session, supabase) {
             mobileMenuBtn.classList.remove('flex');
         }
         if (profileBox) {
-            profileBox.classList.add('hidden');
-            profileBox.classList.remove('flex');
+            syncNavbarProfile(supabase, null);
         }
         if (notifContainer) {
             notifContainer.classList.add('hidden');
             notifContainer.classList.remove('block');
         }
     }
+
+    // DISPATCH SHARED EVENT for all components (SideMenu, Index, Dashboard, etc)
+    document.dispatchEvent(new CustomEvent('neurosync:auth-update', {
+        detail: { session, supabase, event }
+    }));
 }
 
 // ============ NOTIFICATION ENGINE ============
@@ -389,34 +458,44 @@ function setupNotificationRealtime(supabase, user) {
 }
 
 async function syncNavbarProfile(supabase, user) {
-    try {
-        const { data: profile } = await supabase
-            .from('profiles')
-            .select('first_name, last_name, class_grade, photo_url')
-            .eq('id', user.id)
-            .single();
+    const nameEl = document.getElementById('nav-user-name');
+    const classEl = document.getElementById('nav-user-class');
+    const photoEl = document.getElementById('nav-user-photo');
 
-        if (profile) {
-            const nameEl = document.getElementById('nav-user-name');
-            const classEl = document.getElementById('nav-user-class');
-            const photoEl = document.getElementById('nav-user-photo');
+    if (user) {
+        try {
+            const { data: profile } = await supabase
+                .from('profiles')
+                .select('first_name, last_name, class_grade, photo_url')
+                .eq('id', user.id)
+                .single();
 
-            const fullName = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || user.email.split('@')[0];
-            if (nameEl) nameEl.textContent = fullName;
-            if (classEl) classEl.textContent = profile.class_grade || 'New Student';
-            
-            if (photoEl) {
-                if (profile.photo_url) {
-                    photoEl.style.backgroundImage = `url("${profile.photo_url}")`;
-                    photoEl.innerHTML = '';
-                } else {
-                    photoEl.style.backgroundImage = 'none';
-                    photoEl.innerHTML = '<span class="material-symbols-outlined text-lg text-white/20">person</span>';
+            if (profile) {
+                const fullName = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || user.email.split('@')[0];
+                if (nameEl) nameEl.textContent = fullName;
+                if (classEl) classEl.textContent = profile.class_grade || 'New Student';
+                
+                if (photoEl) {
+                    if (profile.photo_url) {
+                        photoEl.style.backgroundImage = `url("${profile.photo_url}")`;
+                        photoEl.innerHTML = '';
+                    } else {
+                        photoEl.style.backgroundImage = 'none';
+                        photoEl.innerHTML = '<span class="material-symbols-outlined text-lg text-white/20">person</span>';
+                    }
                 }
             }
+        } catch (err) {
+            console.warn('[Navbar] Profile sync error:', err.message);
         }
-    } catch (err) {
-        console.warn('[Navbar] Profile sync error:', err.message);
+    } else {
+        // Guest State
+        if (nameEl) nameEl.textContent = 'Guest';
+        if (classEl) classEl.textContent = 'Not Connected';
+        if (photoEl) {
+            photoEl.style.backgroundImage = 'none';
+            photoEl.innerHTML = '<span class="material-symbols-outlined text-lg text-white/20">person</span>';
+        }
     }
 }
 
@@ -449,5 +528,110 @@ function setupThemeToggle() {
     const saved = localStorage.getItem('theme') || 'dark';
     if (btn.querySelector('span')) {
         btn.querySelector('span').textContent = saved === 'dark' ? 'dark_mode' : 'light_mode';
+    }
+}
+function initModalLogic() {
+    window.isSignUp = false;
+
+    window.openAuthModal = () => {
+        const modal = document.getElementById('neural-auth-modal');
+        if (modal) {
+            modal.style.display = 'flex';
+            setTimeout(() => modal.classList.add('is-active'), 10);
+        }
+    };
+
+    window.closeAuthModal = () => {
+        const modal = document.getElementById('neural-auth-modal');
+        if (modal) {
+            modal.classList.remove('is-active');
+            setTimeout(() => modal.style.display = 'none', 500);
+        }
+    };
+
+    window.toggleAuthMode = () => {
+        window.isSignUp = !window.isSignUp;
+        const title = document.getElementById('auth-modal-title');
+        const submit = document.getElementById('modal-auth-submit');
+        const switcher = document.getElementById('modal-auth-switch');
+        const nameGroup = document.getElementById('name-group');
+        const telemetry = document.getElementById('auth-modal-telemetry');
+
+        if (window.isSignUp) {
+            title.textContent = 'Create Identity';
+            submit.textContent = 'Forge Link';
+            switcher.textContent = 'Existing Link? Establish Sync';
+            nameGroup.style.display = 'block';
+            telemetry.textContent = 'Protocol // New_Identity // SEC_09';
+        } else {
+            title.textContent = 'Establish Link';
+            submit.textContent = 'Initialize Sync';
+            switcher.textContent = 'No link? Create New Identity';
+            nameGroup.style.display = 'none';
+            telemetry.textContent = 'Status // Waiting_for_Input // SEC_08';
+        }
+    };
+
+    const form = document.getElementById('modal-auth-form');
+    if (form) {
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            handleModalAuth();
+        };
+    }
+}
+
+async function handleModalAuth() {
+    const email = document.getElementById('modal-email').value.trim();
+    const password = document.getElementById('modal-password').value;
+    const name = document.getElementById('modal-name')?.value.trim();
+    const submitBtn = document.getElementById('modal-auth-submit');
+    const errorEl = document.getElementById('auth-error-msg');
+    const telemetry = document.getElementById('auth-modal-telemetry');
+
+    if (!email || !password) return;
+
+    // Loading state
+    submitBtn.classList.add('is-loading');
+    errorEl.classList.remove('is-visible');
+    telemetry.textContent = 'Processing // Cryptographic_Handshake // ...';
+
+    try {
+        const { supabase } = await import('/js/supabase.js');
+        
+        let result;
+        if (window.isSignUp) {
+            const nameParts = name.split(' ');
+            result = await supabase.auth.signUp({
+                email,
+                password,
+                options: {
+                    data: {
+                        first_name: nameParts[0] || '',
+                        last_name: nameParts.slice(1).join(' ') || '',
+                        full_name: name
+                    }
+                }
+            });
+        } else {
+            result = await supabase.auth.signInWithPassword({ email, password });
+        }
+
+        if (result.error) throw result.error;
+
+        // Success
+        telemetry.textContent = 'Success // Sync_Established // REDIRECTING';
+        setTimeout(() => {
+            window.closeAuthModal();
+            // Auth sync handled by onAuthStateChange in navbar
+        }, 1000);
+
+    } catch (err) {
+        console.error('[ModalAuth] Error:', err);
+        errorEl.textContent = err.message.toUpperCase();
+        errorEl.classList.add('is-visible');
+        telemetry.textContent = 'Error // Authentication_Failed // ABORT';
+    } finally {
+        submitBtn.classList.remove('is-loading');
     }
 }

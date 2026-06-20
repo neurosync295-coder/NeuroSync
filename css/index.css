@@ -155,54 +155,52 @@ body {
 .focus-ring-bg {
   fill: none;
   stroke: var(--bg-graphite);
-  stroke-width: 4;
+  stroke-width: 1.5;
+  opacity: 0.5;
 }
 
-.focus-ring-path.mana-bar {
+.focus-ring-path {
   fill: none;
-  stroke: var(--focus-gold);
-  /* Signal Orange */
-  stroke-width: 6;
+  stroke: var(--accent-signal);
+  stroke-width: 4;
   stroke-linecap: square;
   transition: stroke-dashoffset 0.5s linear, stroke 0.3s ease;
-  filter: drop-shadow(0 0 12px rgba(249, 115, 22, 0.6));
+  filter: drop-shadow(0 0 8px rgba(var(--accent-signal-rgb), 0.4));
 }
 
-/* Low Mana State */
+/* Low Sync State (corresponds to old low mana state) */
 .mana-low {
   stroke: #ef4444 !important;
-  /* Crimson Red */
-  filter: drop-shadow(0 0 15px #ef4444) !important;
+  filter: drop-shadow(0 0 12px #ef4444) !important;
   animation: pulse-frantic 0.5s infinite alternate !important;
 }
 
 @keyframes pulse-frantic {
   0% {
     opacity: 0.8;
-    filter: drop-shadow(0 0 10px #ef4444);
+    filter: drop-shadow(0 0 8px #ef4444);
   }
 
   100% {
     opacity: 1;
-    filter: drop-shadow(0 0 25px #ef4444) drop-shadow(0 0 10px #dc2626);
-    transform: scale(1.02);
+    filter: drop-shadow(0 0 20px #ef4444) drop-shadow(0 0 8px #dc2626);
+    transform: scale(1.01);
   }
 }
 
-/* Animations added for Arcane Core */
+/* Concentric Orbital Spin Animations */
 .animate-spin-slow {
-  animation: spin 20s linear infinite;
+  animation: spin 30s linear infinite;
 }
 
 .animate-spin-reverse-slower {
-  animation: spin-reverse 30s linear infinite;
+  animation: spin-reverse 45s linear infinite;
 }
 
 @keyframes spin {
   from {
     transform: rotate(0deg);
   }
-
   to {
     transform: rotate(360deg);
   }
@@ -212,144 +210,114 @@ body {
   from {
     transform: rotate(360deg);
   }
-
   to {
     transform: rotate(0deg);
   }
 }
 
-/* Magical Controls & Presets */
-.magical-button {
-  display: flex;
+/* Telemetry Section Controls & Presets */
+.hud-control-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 64px;
-  height: 64px;
-  background: var(--bg-graphite);
-  border: 1px solid rgba(249, 115, 22, 0.3);
-  color: var(--focus-gold);
-  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8), 0 4px 6px rgba(0, 0, 0, 0.5);
-  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  width: 60px;
+  height: 60px;
+  background: var(--bg-obsidian);
+  border: 1px solid var(--bg-graphite);
+  color: var(--text-secondary);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   overflow: hidden;
+  border-radius: 0px; /* Sharp geometry */
 }
 
-.magical-button .material-symbols-outlined {
-  filter: drop-shadow(0 0 8px rgba(249, 115, 22, 0.8));
+.hud-control-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 15px rgba(var(--accent-signal-rgb), 0.2);
+  border-color: var(--accent-signal);
+  color: var(--text-primary);
 }
 
-.magical-button::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border: 1px solid #8b5cf6;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.magical-button:hover {
-  transform: translateY(-4px) scale(1.05);
-  box-shadow: inset 0 0 15px rgba(249, 115, 22, 0.2), 0 0 20px rgba(249, 115, 22, 0.4);
-  border-color: var(--focus-gold);
-  color: #fff;
-}
-
-.magical-button:active {
+.hud-control-btn:active {
   transform: scale(0.95);
 }
 
-.quest-scroll {
-  background: rgba(30, 27, 75, 0.6);
-  border: 1px solid rgba(139, 92, 246, 0.2);
-  color: #d1d5db;
+.sync-preset {
+  background: rgba(39, 39, 42, 0.3);
+  border: 1px solid var(--bg-graphite);
+  color: var(--text-secondary);
   padding: 0.5rem 1.5rem;
   font-family: 'Space Grotesk', sans-serif;
-  font-size: 0.875rem;
+  font-size: 0.8rem;
+  font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  transition: all 0.3s ease;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   display: flex;
   align-items: center;
   gap: 0.5rem;
   position: relative;
+  border-radius: 0px; /* Sharp geometry */
 }
 
-.quest-scroll::after {
+.sync-preset::after {
   content: '';
   position: absolute;
   bottom: 0;
   left: 0;
   width: 0%;
   height: 2px;
-  background: #fbbf24;
+  background: var(--accent-signal);
   transition: width 0.3s ease;
 }
 
-.quest-scroll:hover {
-  background: rgba(30, 27, 75, 0.9);
-  color: #fbbf24;
-  border-color: #8b5cf6;
+.sync-preset:hover {
+  background: rgba(39, 39, 42, 0.7);
+  color: var(--text-primary);
+  border-color: var(--accent-signal);
   transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
 }
 
-.quest-scroll:hover::after,
-.quest-scroll.active-scroll::after {
+.sync-preset:hover::after,
+.sync-preset.active-preset::after {
   width: 100%;
 }
 
-.quest-scroll.active-scroll {
-  border-color: #fbbf24;
-  color: #fbbf24;
-  background: rgba(139, 92, 246, 0.2);
-  box-shadow: inset 0 0 10px rgba(251, 191, 36, 0.1);
+.sync-preset.active-preset {
+  border-color: var(--accent-signal);
+  color: var(--text-primary);
+  background: rgba(var(--accent-signal-rgb), 0.08);
 }
 
-.scroll-icon {
-  font-size: 1.2rem;
-  filter: grayscale(100%) brightness(1.5);
-  transition: filter 0.3s;
+/* Telemetry Grid & HUD Background */
+.bg-telemetry-hud {
+  background-color: var(--bg-primary);
+  background-image: 
+    linear-gradient(rgba(249, 115, 22, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(249, 115, 22, 0.02) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: center;
+  position: relative;
 }
 
-.quest-scroll:hover .scroll-icon,
-.quest-scroll.active-scroll .scroll-icon {
-  filter: grayscale(0%);
+.bg-telemetry-hud::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, transparent 10%, var(--bg-primary) 90%);
+  pointer-events: none;
+  z-index: 1;
 }
 
-/* Custom UI Colors & Utilities for RPG Layout */
-.bg-arcane-runes {
-  background-color: #030305;
-  background-image: radial-gradient(circle at 50% 50%, rgba(139, 92, 246, 0.05) 0%, transparent 50%),
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.01) 0px, rgba(255, 255, 255, 0.01) 2px, transparent 2px, transparent 10px);
-}
-
-.text-arcane-gold {
-  color: #F97316;
-}
-
-.text-arcane-electric {
-  color: #A1A1AA;
-}
-
-.border-arcane-glow {
-  border-color: rgba(139, 92, 246, 0.5);
-}
-
-.drop-shadow-glow {
-  filter: drop-shadow(0 0 10px rgba(139, 92, 246, 0.6));
-}
-
-/* Victory Particles */
+/* Telemetry Node Particles */
 .golden-particle {
   position: absolute;
-  width: 6px;
-  height: 6px;
-  background: #fbbf24;
-  box-shadow: 0 0 10px #fbbf24, 0 0 20px #f59e0b;
-  border-radius: 50%;
+  width: 4px;
+  height: 4px;
+  background: var(--accent-signal);
+  box-shadow: 0 0 6px var(--accent-signal), 0 0 12px var(--accent-signal);
+  border-radius: 0px; /* Sharp particles */
   pointer-events: none;
   animation: burst linear forwards;
 }
@@ -359,7 +327,6 @@ body {
     transform: translate(0, 0) scale(1);
     opacity: 1;
   }
-
   100% {
     transform: translate(var(--dx), var(--dy)) scale(0);
     opacity: 0;
@@ -1168,4 +1135,28 @@ body.focus-mode.mountain {
   line-height: 1.6;
   font-size: 1rem;
   position: relative;
+}
+
+/* Light Mode Overrides for Hardcoded Background Colors */
+body.light .bg-\[\#0A0A0B\] {
+  background-color: var(--bg-primary) !important;
+}
+body.light .bg-\[\#0D0D0E\] {
+  background-color: var(--bg-obsidian) !important;
+}
+body.light .bg-\[\#0D0D0E\]\/20 {
+  background-color: rgba(237, 244, 245, 0.2) !important;
+}
+body.light .bg-\[\#161618\] {
+  background-color: var(--bg-tertiary) !important;
+}
+body.light .bg-\[\#27272A\] {
+  background-color: var(--bg-secondary) !important;
+}
+body.light .text-mega {
+  color: rgba(9, 9, 11, 0.03) !important;
+}
+body.light .border-white\/10,
+body.light .border-white\/5 {
+  border-color: var(--border-primary) !important;
 }

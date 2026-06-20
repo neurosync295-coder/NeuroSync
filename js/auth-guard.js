@@ -8,7 +8,8 @@ import { supabase } from '/js/supabase.js';
 const PUBLIC_PATHS = [
     '/',
     '/index.html',
-    '/html/auth.html'
+    '/html/auth.html',
+    '/html/admin-login.html'
 ];
 
 async function checkAuth() {
@@ -48,10 +49,10 @@ async function checkAuth() {
     });
 
     if (!session && !isPublic) {
-        console.warn('NeuroSync Guard: Unauthorized access attempt. Redirecting to core sector.');
-        // Robust redirect to root index.html
+        console.warn('NeuroSync Guard: Unauthorized access attempt. Redirecting to auth sector.');
+        // Redirect to auth page
         const isSubdir = normalizedPath.includes('/html/');
-        window.location.href = isSubdir ? '../index.html' : 'index.html';
+        window.location.href = isSubdir ? 'auth.html' : 'html/auth.html';
         return;
     }
 
@@ -67,7 +68,19 @@ checkAuth();
 supabase.auth.onAuthStateChange((event, session) => {
     console.log(`[AuthGuard] Event: ${event}`);
     if (event === 'SIGNED_OUT') {
-        const isSubdir = window.location.pathname.includes('/html/');
-        window.location.href = isSubdir ? '../index.html' : 'index.html';
+        const currentPath = window.location.pathname;
+        let normalizedPath = currentPath;
+        if (normalizedPath === '' || normalizedPath === '/') {
+            normalizedPath = '/index.html';
+        }
+        const isPublic = PUBLIC_PATHS.some(path => {
+            if (path === '/') return normalizedPath === '/index.html' || normalizedPath === '/';
+            return normalizedPath.endsWith(path);
+        });
+
+        if (!isPublic) {
+            const isSubdir = normalizedPath.includes('/html/');
+            window.location.href = isSubdir ? 'auth.html' : 'html/auth.html';
+        }
     }
 });

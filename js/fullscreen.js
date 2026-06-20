@@ -2,11 +2,8 @@
  * Fullscreen API utility for NeuroSync Focus Timers
  */
 
-export function toggleTimerFullscreen(elementId, buttonId) {
-  const element = document.getElementById(elementId);
-  const button = document.getElementById(buttonId);
-  const icon = button ? button.querySelector('.material-symbols-outlined') : null;
-
+export function toggleTimerFullscreen() {
+  const element = document.getElementById('focus-timer');
   if (!element) return;
 
   if (!document.fullscreenElement) {
@@ -19,8 +16,8 @@ export function toggleTimerFullscreen(elementId, buttonId) {
 }
 
 // Function to update icon state
-function updateFullscreenIcon(buttonId) {
-  const button = document.getElementById(buttonId);
+function updateFullscreenIcon() {
+  const button = document.getElementById('fullscreen-toggle');
   if (!button) return;
   const icon = button.querySelector('.material-symbols-outlined');
   if (!icon) return;
@@ -34,28 +31,12 @@ function updateFullscreenIcon(buttonId) {
   }
 }
 
-// Global exposure for non-module scripts if needed, or register listeners
-document.addEventListener('fullscreenchange', () => {
-  // Update icons for all possible fullscreen buttons
-  const buttons = ['fullscreen-toggle-home', 'fullscreen-toggle-dashboard'];
-  buttons.forEach(updateFullscreenIcon);
-});
+document.addEventListener('fullscreenchange', updateFullscreenIcon);
 
-// Event listener setup helper
-export function initFullscreenButton(elementId, buttonId) {
-  const button = document.getElementById(buttonId);
-  if (button) {
-    button.addEventListener('click', () => toggleTimerFullscreen(elementId, buttonId));
-  }
-}
-
-// Auto-init if IDs are found
+// Auto-init
 document.addEventListener('DOMContentLoaded', () => {
-  initFullscreenButton('focus-timer', 'fullscreen-toggle-home');
-  // For dashboard, it might be nested-id. We handle based on page.
-  const dashboardTimer = document.querySelector('[data-focus-section]');
-  if (dashboardTimer && !dashboardTimer.id) {
-    dashboardTimer.id = 'focus-timer-dashboard';
+  const button = document.getElementById('fullscreen-toggle');
+  if (button) {
+    button.addEventListener('click', toggleTimerFullscreen);
   }
-  initFullscreenButton('focus-timer-dashboard', 'fullscreen-toggle-dashboard');
 });

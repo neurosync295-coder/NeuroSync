@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
     <title>Study Vault // Swiss Brutalism</title>
 
     <!-- Custom Fonts -->
@@ -25,16 +25,16 @@
     <script src="/js/sidemenu.js"></script>
     <script src="/js/theme.js"></script>
     <script src="/js/navbar-component.js"></script>
+    <script type="module" src="/js/auth-guard.js"></script>
     <style>
         :root {
-            --bg-obsidian: #000000;
-            --text-primary: #FFFFFF;
-            --accent-signal: #EF4444;
-            /* Signal Red */
+            --bg-obsidian: var(--bg-primary);
+            --text-primary: var(--text-primary);
+            --accent-signal: var(--accent-signal);
         }
 
         body {
-            background-color: var(--bg-obsidian);
+            background-color: var(--bg-primary);
             color: var(--text-primary);
             font-family: 'Inter', sans-serif;
             overflow-x: hidden;
@@ -64,11 +64,11 @@
         }
 
         ::-webkit-scrollbar-track {
-            background: #000;
+            background: var(--bg-primary);
         }
 
         ::-webkit-scrollbar-thumb {
-            background: #333;
+            background: var(--border-primary);
         }
 
         ::-webkit-scrollbar-thumb:hover {
@@ -95,14 +95,13 @@
     </style>
 
     <!-- Scripts -->
-    <script src="/js/sidemenu.js"></script>
-    <script src="/js/theme.js"></script>
-    <script src="/js/navbar-component.js"></script>
+
     <script type="module">
         import { supabase } from '/js/supabase.js';
 
-        // Initialize study library once session is confirmed
-        supabase.auth.getSession().then(({ data: { session } }) => {
+        // Initialize study library via shared event
+        document.addEventListener('neurosync:auth-update', (e) => {
+            const { session } = e.detail;
             if (session) {
                 import('/js/study-library.js').then(module => {
                     module.initStudyLibrary();
@@ -112,7 +111,7 @@
     </script>
 </head>
 
-<body class="bg-black text-white selection:bg-red-500 selection:text-black">
+<body class="bg-primary text-primary selection:bg-[var(--accent-signal)] selection:text-slate-950">
     <div id="side-menu-container"></div>
     <div id="universal-navbar-container"></div>
 
@@ -120,42 +119,42 @@
         <main class="flex-1 transition-all duration-300 w-full" id="main-content">
 
             <!-- Vault Header -->
-            <div class="w-full border-b border-white/10 pt-32 pb-24 px-6 lg:px-12 relative bg-black">
+            <div class="w-full border-b border-[var(--border-primary)] pt-32 pb-24 px-6 lg:px-12 relative bg-[var(--bg-secondary)]">
                 <!-- Architectural Branding -->
                 <div
-                    class="absolute top-0 right-0 p-12 text-[9px] font-black uppercase tracking-[0.6em] text-white/20 hidden lg:block">
+                    class="absolute top-0 right-0 p-12 text-[9px] font-black uppercase tracking-[0.6em] text-muted opacity-40 hidden lg:block">
                     PRO_INTEL_ARCHIVE // 0x4E2
                 </div>
 
                 <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-end justify-between gap-16">
                     <div class="flex-1">
                         <div class="flex items-center gap-4 mb-8">
-                            <span class="h-px w-12 bg-red-600"></span>
+                            <span class="h-px w-12 bg-accent"></span>
                             <span
-                                class="text-red-500 font-black tracking-[0.5em] uppercase text-[10px]">VAULT_INDEX_01</span>
+                                class="text-accent font-black tracking-[0.5em] uppercase text-[10px]">VAULT_INDEX_01</span>
                         </div>
                         <h1
                             class="text-[clamp(4.5rem,14vw,11rem)] serif-display leading-[0.82] italic font-normal tracking-tighter">
-                            Study <br> <span class="not-italic text-white">Archives.</span>
+                            Study <br> <span class="not-italic text-primary">Archives.</span>
                         </h1>
                     </div>
 
                     <!-- System Diagnostics -->
                     <div
-                        class="w-full lg:w-64 text-left lg:text-right flex flex-row lg:flex-col justify-between gap-6 border-l lg:border-l-0 lg:border-r border-white/10 lg:pr-8 pl-8 lg:pl-0">
+                        class="w-full lg:w-64 text-left lg:text-right flex flex-row lg:flex-col justify-between gap-6 border-l lg:border-l-0 lg:border-r border-primary lg:pr-8 pl-8 lg:pl-0">
                         <div>
-                            <div class="text-[9px] font-black uppercase tracking-widest text-white/30 mb-2">Sync_Status
+                            <div class="text-[9px] font-black uppercase tracking-widest text-muted mb-2">Sync_Status
                             </div>
                             <div
-                                class="text-xs font-bold text-red-500 font-mono flex items-center lg:justify-end gap-2">
-                                <span class="w-1.5 h-1.5 bg-red-600 animate-pulse"></span>
+                                class="text-xs font-bold text-accent font-mono flex items-center lg:justify-end gap-2">
+                                <span class="w-1.5 h-1.5 bg-accent animate-pulse"></span>
                                 ARCHIVING
                             </div>
                         </div>
                         <div>
-                            <div class="text-[9px] font-black uppercase tracking-widest text-white/30 mb-2">Network_Load
+                            <div class="text-[9px] font-black uppercase tracking-widest text-muted mb-2">Network_Load
                             </div>
-                            <div class="text-xs font-bold font-mono text-white/80 tracking-tighter uppercase">0x8F //
+                            <div class="text-xs font-bold font-mono text-primary tracking-tighter uppercase">0x8F //
                                 STABLE</div>
                         </div>
                     </div>
@@ -169,30 +168,30 @@
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-start">
                         <div class="lg:col-span-8 group">
                             <label for="search-input"
-                                class="block text-[9px] tracking-[0.8em] font-black uppercase text-red-500 mb-8 italic">Query_Vault_Database</label>
+                                class="block text-[9px] tracking-[0.8em] font-black uppercase text-accent mb-8 italic">Query_Vault_Database</label>
                             <input type="text" id="search-input" placeholder="INITIATE SEARCH..."
-                                class="w-full bg-transparent border-b-4 border-white text-5xl lg:text-7xl font-black text-white placeholder:text-white/5 focus:border-red-600 outline-none transition-all rounded-none serif-display p-0 pb-6 uppercase"
+                                class="w-full bg-transparent border-b-4 border-primary text-5xl lg:text-7xl font-black text-primary placeholder:text-secondary/20 focus:border-accent outline-none transition-all rounded-none serif-display p-0 pb-6 uppercase"
                                 onkeyup="searchMaterials()">
                             <div class="mt-4 flex gap-4 overflow-x-auto pb-4 no-scrollbar">
-                                <span class="text-[10px] text-white/20 font-mono whitespace-nowrap">PARAMS: [SUBJECT,
+                                <span class="text-[10px] text-muted font-mono whitespace-nowrap">PARAMS: [SUBJECT,
                                     CLASS, AUTHOR]</span>
                             </div>
                         </div>
 
                         <!-- Filter Matrix -->
                         <div class="lg:col-span-4 flex flex-col gap-12 lg:items-end">
-                            <div class="text-[9px] tracking-[0.5em] font-black uppercase text-white/20">Filter_Matrix
+                            <div class="text-[9px] tracking-[0.5em] font-black uppercase text-muted">Filter_Matrix
                             </div>
                             <div class="flex flex-wrap gap-2 lg:justify-end">
                                 <button id="filter-all" onclick="filterMaterials('all')"
-                                    class="filter-btn px-6 py-2 border-2 border-white text-[10px] font-black uppercase tracking-widest hover:bg-white hover:text-black transition-all bg-transparent">All_Index</button>
+                                    class="filter-btn px-6 py-2 border-2 border-accent text-[10px] font-black uppercase tracking-widest transition-all bg-accent text-slate-950">All_Index</button>
                                 <button id="filter-Mathematics" onclick="filterMaterials('Mathematics')"
-                                    class="filter-btn px-6 py-2 border-2 border-white text-[10px] font-black uppercase tracking-widest hover:bg-white hover:text-black transition-all bg-transparent">Mathematics</button>
+                                    class="filter-btn px-6 py-2 border-2 border-primary text-[10px] font-black uppercase tracking-widest transition-all bg-transparent text-primary">Mathematics</button>
                                 <button id="filter-Science" onclick="filterMaterials('Science')"
-                                    class="filter-btn px-6 py-2 border-2 border-white text-[10px] font-black uppercase tracking-widest hover:bg-white hover:text-black transition-all bg-transparent">Science</button>
+                                    class="filter-btn px-6 py-2 border-2 border-primary text-[10px] font-black uppercase tracking-widest transition-all bg-transparent text-primary">Science</button>
                             </div>
                             <a href="upload-material.html"
-                                class="mt-4 px-8 py-3 bg-red-600 text-black text-[10px] font-black uppercase tracking-[0.2em] hover:bg-white transition-all flex items-center gap-3 w-full lg:w-auto justify-center">
+                                class="mt-4 px-8 py-3 bg-accent text-slate-950 text-[10px] font-black uppercase tracking-[0.2em] hover:bg-secondary hover:text-accent border border-accent transition-all flex items-center gap-3 w-full lg:w-auto justify-center">
                                 <span class="material-symbols-outlined text-sm">add</span>
                                 Add_Fragment
                             </a>
@@ -203,8 +202,8 @@
                 <!-- Architectural Grid for Materials -->
                 <div class="relative">
                     <div class="flex items-center gap-6 mb-16">
-                        <div class="h-[2px] w-24 bg-red-600"></div>
-                        <h2 class="text-xs font-black uppercase tracking-[0.6em] text-white/40 italic">ARCHIVE_STREAM
+                        <div class="h-[2px] w-24 bg-accent"></div>
+                        <h2 class="text-xs font-black uppercase tracking-[0.6em] text-secondary italic">ARCHIVE_STREAM
                         </h2>
                     </div>
 
@@ -216,12 +215,12 @@
             </div>
 
             <!-- Brutalist Footer Footer -->
-            <footer class="mt-40 border-t border-white/10 py-20 px-6 lg:px-12 bg-black">
+            <footer class="mt-40 border-t border-[var(--border-primary)] py-20 px-6 lg:px-12 bg-[var(--bg-secondary)]">
                 <div class="max-w-7xl mx-auto flex flex-col lg:flex-row justify-between items-start gap-12">
-                    <div class="serif-display text-4xl italic text-white/20">
+                    <div class="serif-display text-4xl italic text-[var(--text-muted)]">
                         NeuroSync. <br> <span class="not-italic">Vault.</span>
                     </div>
-                    <div class="text-[9px] font-mono text-white/40 leading-loose uppercase tracking-widest">
+                    <div class="text-[9px] font-mono text-[var(--text-secondary)] leading-loose uppercase tracking-widest">
                         System_Time: <span id="sys-time">2026.03.06 // 14:15:32</span> <br>
                         Location: [REGION_ASIA_SOUTH_01] <br>
                         Security: [LEVEL_ALPHA_ENCRYPTED]
@@ -231,7 +230,6 @@
         </main>
     </div>
 
-    </script>
     <script type="module" src="/js/study-library.js"></script>
 </body>
 

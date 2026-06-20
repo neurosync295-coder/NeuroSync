@@ -20,7 +20,7 @@ export async function initSubjectDetails() {
     const subjectText = document.createTextNode(subject + ' ');
     const br = document.createElement('br');
     const archivesSpan = document.createElement('span');
-    archivesSpan.className = 'not-italic text-white';
+    archivesSpan.className = 'not-italic text-primary';
     archivesSpan.textContent = ' Archives.';
 
     titleEl.appendChild(subjectText);
@@ -85,14 +85,14 @@ function displaySubjectFiles(subject, userClass, user) {
   const classData = materialsStructure[userClass];
   if (!classData || !classData[subject]) {
     const errorDiv = document.createElement('div');
-    errorDiv.className = 'col-span-full border-4 border-white p-20 text-left bg-black';
+    errorDiv.className = 'col-span-full border-4 border-primary p-20 text-left bg-secondary';
 
     const h3 = document.createElement('h3');
-    h3.className = 'text-6xl serif-display italic text-white mb-6';
+    h3.className = 'text-6xl serif-display italic text-primary mb-6';
     h3.textContent = 'Archive_Empty.';
 
     const p = document.createElement('p');
-    p.className = 'text-[10px] text-red-500 font-black uppercase tracking-[0.4em]';
+    p.className = 'text-[10px] text-accent font-black uppercase tracking-[0.4em]';
     p.textContent = 'ERR_0x404 // SUBJECT_DATA_NOT_FOUND';
 
     errorDiv.appendChild(h3);
@@ -140,23 +140,23 @@ function displaySubjectFiles(subject, userClass, user) {
 
     const btn = document.createElement('button');
     btn.onclick = () => window.toggleFolder(btn);
-    btn.className = 'w-full flex flex-col lg:flex-row items-end justify-between mb-12 gap-12 text-left hover:bg-white/5 p-4 -m-4 transition-all duration-300';
+    btn.className = 'w-full flex flex-col lg:flex-row items-end justify-between mb-12 gap-12 text-left hover:bg-[var(--accent-signal-dim)] p-4 -m-4 transition-all duration-300 border-0 bg-transparent cursor-pointer';
 
     btn.innerHTML = `
         <div class="flex-1">
             <div class="flex items-center gap-4 mb-6">
-                <span class="text-[9px] font-black font-mono text-white/20 tracking-[0.4em]">FRAGMENT_0${subIdx + 1}</span>
-                <span class="h-px w-12 bg-white/10"></span>
-                <span class="text-red-500 font-black tracking-[0.5em] uppercase text-[9px] italic">CHAPTER_ARCHIVE</span>
+                <span class="text-[9px] font-black font-mono text-muted tracking-[0.4em]">FRAGMENT_0${subIdx + 1}</span>
+                <span class="h-px w-12 bg-primary"></span>
+                <span class="text-accent font-black tracking-[0.5em] uppercase text-[9px] italic">CHAPTER_ARCHIVE</span>
             </div>
             <div class="flex items-center gap-6">
-                <span class="text-4xl serif-display text-red-600 transition-transform duration-300 group-[.is-open]/folder:rotate-45">+</span>
-                <h4 class="text-5xl lg:text-6xl serif-display leading-none text-white italic">${sub.replace(/</g, '&lt;')}</h4>
+                <span class="text-4xl serif-display text-accent transition-transform duration-300 group-[.is-open]/folder:rotate-45">+</span>
+                <h4 class="text-5xl lg:text-6xl serif-display leading-none text-primary italic">${sub.replace(/</g, '&lt;')}</h4>
             </div>
         </div>
-        <div class="text-right border-r border-white/10 pr-8">
-            <div class="text-[9px] font-black uppercase tracking-widest text-white/30 mb-2">Logs_Count</div>
-            <div class="text-xs font-bold font-mono text-white tracking-widest uppercase">${subFileCount} NODES</div>
+        <div class="text-right border-r border-primary pr-8">
+            <div class="text-[9px] font-black uppercase tracking-widest text-muted mb-2">Logs_Count</div>
+            <div class="text-xs font-bold font-mono text-primary tracking-widest uppercase">${subFileCount} NODES</div>
         </div>
     `;
 
@@ -170,11 +170,11 @@ function displaySubjectFiles(subject, userClass, user) {
         grid.appendChild(temp.firstElementChild);
       } else {
         const header = document.createElement('div');
-        header.className = 'col-span-full pt-12 mt-12 border-t border-white/5 flex items-center justify-between';
+        header.className = 'col-span-full pt-12 mt-12 border-t border-primary flex items-center justify-between';
         header.innerHTML = `
-            <span class="text-[10px] font-black tracking-[0.4em] text-white/20 uppercase font-mono italic"></span>
-            <span class="h-px flex-1 mx-8 bg-white/5"></span>
-            <span class="text-[9px] font-black text-red-500 font-mono tracking-widest"></span>
+            <span class="text-[10px] font-black tracking-[0.4em] text-muted uppercase font-mono italic"></span>
+            <span class="h-px flex-1 mx-8 bg-secondary"></span>
+            <span class="text-[9px] font-black text-accent font-mono tracking-widest"></span>
         `;
         header.querySelector('span:first-child').textContent = item.text;
         header.querySelector('span:last-child').textContent = `${item.count} FILES`;
@@ -228,17 +228,17 @@ function generateFileCard(file, userClass, subject, sub, subSub, index, user) {
   initLikeButton(fileId, user);
 
   return `
-    <div class="file-card group relative p-10 border-2 border-white transition-all duration-300 flex flex-col justify-between h-full min-h-[340px] cursor-default
-                ${isAlt ? 'bg-white text-black' : 'bg-transparent text-white'}">
+    <div class="file-card group relative p-10 border-2 transition-all duration-300 flex flex-col justify-between h-full min-h-[340px] cursor-default
+                ${isAlt ? 'bg-accent text-slate-950 border-accent' : 'bg-secondary text-primary border-primary'}">
       
       <div class="relative z-10 h-full flex flex-col">
         <div class="flex items-center justify-between mb-8">
-           <span class="text-[9px] font-black px-3 py-1 border-2 ${isAlt ? 'border-black text-black' : 'border-red-500 text-red-500'} uppercase tracking-widest">${fileExt}</span>
-           <span class="text-[9px] font-bold font-mono uppercase tracking-tighter ${isAlt ? 'text-black/40' : 'text-white/40'}">0x${index.toString(16).toUpperCase()}</span>
+           <span class="text-[9px] font-black px-3 py-1 border-2 ${isAlt ? 'border-slate-950 text-slate-950' : 'border-accent text-accent'} uppercase tracking-widest">${fileExt}</span>
+           <span class="text-[9px] font-bold font-mono uppercase tracking-tighter ${isAlt ? 'text-slate-950/40' : 'text-secondary'}">0x${index.toString(16).toUpperCase()}</span>
         </div>
         
         <div class="flex-1">
-          <h5 class="text-3xl lg:text-4xl serif-display italic leading-tight mb-4 group-hover:underline decoration-red-600 decoration-3 transition-all truncate" 
+          <h5 class="text-3xl lg:text-4xl serif-display italic leading-tight mb-4 group-hover:underline decoration-accent decoration-3 transition-all truncate" 
               title="${fileName.replace(/"/g, '&quot;')}"
               style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
               data-text-filename="${fileName.replace(/"/g, '&quot;')}">${fileName.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</h5>
@@ -247,21 +247,21 @@ function generateFileCard(file, userClass, subject, sub, subSub, index, user) {
           </div>
         </div>
 
-        <div class="mt-8 pt-8 border-t-2 ${isAlt ? 'border-black/10' : 'border-white/10'} flex flex-col gap-4">
+        <div class="mt-8 pt-8 border-t-2 ${isAlt ? 'border-slate-950/10' : 'border-primary/10'} flex flex-col gap-4">
           <div class="flex gap-2">
             <button onclick="window.viewMaterial('${path.replace(/'/g, "\\'")}', '${fileName.replace(/'/g, "\\'")}')"
-                    class="bg-black text-white px-4 py-3 flex-1 text-[9px] font-black uppercase tracking-widest hover:bg-red-600 transition-all ${isAlt ? '' : 'border border-white/20'}">
+                    class="bg-primary text-primary px-4 py-3 flex-1 text-[9px] font-black uppercase tracking-widest hover:bg-accent hover:text-slate-950 hover:border-accent transition-all ${isAlt ? 'border border-slate-950/20' : 'border border-primary/20'} cursor-pointer">
               INSPECT
             </button>
-            <button id="like-${safeFileId}" 
-                    class="px-4 py-3 border-2 ${isAlt ? 'border-black text-black' : 'border-white text-white'} text-[9px] font-black uppercase flex items-center justify-center gap-2 hover:bg-red-600 hover:text-black hover:border-red-600 transition-all like-btn"
+            <button id="like-${safeId}" 
+                    class="px-4 py-3 border-2 ${isAlt ? 'border-slate-950 text-slate-950 hover:bg-slate-950 hover:text-accent' : 'border-primary text-primary hover:bg-accent hover:text-slate-950 hover:border-accent'} text-[9px] font-black uppercase flex items-center justify-center gap-2 transition-all like-btn cursor-pointer"
                     data-file-id="${fileId}">
               <span class="material-symbols-outlined text-sm">favorite</span>
               <span class="like-count">...</span>
             </button>
           </div>
           <button onclick="window.downloadMaterial('${path.replace(/'/g, "\\'")}', '${fileName.replace(/'/g, "\\'")}')"
-                  class="w-full bg-red-600 text-black py-3 text-[9px] font-black uppercase tracking-widest hover:bg-white border-2 border-red-600 hover:border-white transition-all">
+                  class="w-full bg-accent text-slate-950 py-3 text-[9px] font-black uppercase tracking-widest hover:bg-secondary hover:text-accent border-2 border-accent transition-all cursor-pointer">
             SYNCHRONIZE_DATA
           </button>
         </div>
@@ -316,8 +316,10 @@ function setupViewToggle(container) {
       grid.classList.remove('lg:grid-cols-1');
       grid.classList.add('lg:grid-cols-3');
     });
-    gridBtn.classList.add('bg-white', 'text-black');
-    listBtn.classList.remove('bg-white', 'text-black');
+    gridBtn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
+    gridBtn.classList.remove('bg-transparent', 'text-primary', 'border-primary');
+    listBtn.classList.remove('bg-accent', 'text-slate-950', 'border-accent');
+    listBtn.classList.add('bg-transparent', 'text-primary', 'border-primary');
   });
 
   listBtn.addEventListener('click', () => {
@@ -326,8 +328,10 @@ function setupViewToggle(container) {
       grid.classList.remove('lg:grid-cols-3');
       grid.classList.add('lg:grid-cols-1');
     });
-    listBtn.classList.add('bg-white', 'text-black');
-    gridBtn.classList.remove('bg-white', 'text-black');
+    listBtn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
+    listBtn.classList.remove('bg-transparent', 'text-primary', 'border-primary');
+    gridBtn.classList.remove('bg-accent', 'text-slate-950', 'border-accent');
+    gridBtn.classList.add('bg-transparent', 'text-primary', 'border-primary');
   });
 }
 
@@ -346,8 +350,7 @@ async function initLikeButton(fileId, user) {
     if (user) {
       const isLiked = await hasLiked(fileId, user.id);
       if (isLiked) {
-        likeBtn.classList.add('bg-red-600', 'text-black', 'border-red-600');
-        likeBtn.classList.remove('text-white', 'text-black');
+        likeBtn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
       }
     }
 
@@ -363,9 +366,9 @@ async function initLikeButton(fileId, user) {
       if (countEl) countEl.textContent = newCount || 0;
 
       if (res.action === 'liked') {
-        likeBtn.classList.add('bg-red-600', 'text-black', 'border-red-600');
+        likeBtn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
       } else {
-        likeBtn.classList.remove('bg-red-600', 'text-black', 'border-red-600');
+        likeBtn.classList.remove('bg-accent', 'text-slate-950', 'border-accent');
       }
     });
   }, 150);
@@ -385,17 +388,17 @@ function showLoadingSpinner(containerSelector) {
   const container = document.querySelector(containerSelector);
   if (!container) return;
   const loadingDiv = document.createElement('div');
-  loadingDiv.className = 'col-span-full py-32 flex flex-col items-start border-t-2 border-white';
+  loadingDiv.className = 'col-span-full py-32 flex flex-col items-start border-t-2 border-primary';
 
   const h = document.createElement('div');
-  h.className = 'text-8xl serif-display italic text-white animate-pulse mb-8';
+  h.className = 'text-8xl serif-display italic text-primary animate-pulse mb-8';
   h.textContent = 'Synchronizing Archive...';
 
   const barContainer = document.createElement('div');
-  barContainer.className = 'w-full h-1 bg-white/10 relative overflow-hidden';
+  barContainer.className = 'w-full h-1 bg-secondary relative overflow-hidden';
 
   const bar = document.createElement('div');
-  bar.className = 'absolute inset-y-0 h-full bg-red-600 animate-[loading-bar_2s_infinite]';
+  bar.className = 'absolute inset-y-0 h-full bg-accent animate-[loading-bar_2s_infinite]';
 
   barContainer.appendChild(bar);
   loadingDiv.appendChild(h);
@@ -417,12 +420,12 @@ function showLoadingSpinner(containerSelector) {
 // Show notification
 function showNotification(message, type) {
   const notification = document.createElement('div');
-  notification.className = `fixed bottom-0 right-0 p-12 z-50 transform translate-x-full transition-all duration-700 bg-black border-l-8 ${type === 'success' ? 'border-green-500' : 'border-red-600'} text-white shadow-2xl`;
+  notification.className = `fixed bottom-0 right-0 p-12 z-50 transform translate-x-full transition-all duration-700 bg-secondary border border-primary border-l-8 ${type === 'success' ? 'border-green-500' : 'border-accent'} text-primary shadow-2xl`;
   const flexDiv = document.createElement('div');
   flexDiv.className = 'flex flex-col gap-4';
 
   const typeSpan = document.createElement('span');
-  typeSpan.className = 'text-[9px] font-black tracking-[0.4em] uppercase text-white/40 italic';
+  typeSpan.className = 'text-[9px] font-black tracking-[0.4em] uppercase text-secondary italic';
   typeSpan.textContent = 'System_Broadcast';
 
   const msgDiv = document.createElement('div');

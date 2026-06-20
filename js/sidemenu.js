@@ -126,15 +126,15 @@ const removeSideMenu = () => {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Initial Auth Check for rendering
+    // Initial Auth Check for rendering (Always render now)
+    console.log('[SideMenu] Rendering menu.');
+    renderSideMenu();
+
     const importPath = '/js/supabase.js';
     import(importPath).then(({ supabase }) => {
         supabase.auth.getSession().then(({ data: { session } }) => {
             if (session?.user) {
-                console.log('[SideMenu] Session detected. Rendering menu.');
-                renderSideMenu();
-            } else {
-                console.log('[SideMenu] No session. Skipping render.');
+                updateSidebarFromSupabase(supabase, session.user);
             }
         });
     });
@@ -252,10 +252,10 @@ function setupSupabaseProfileUpdate() {
         const { session, supabase } = e.detail;
         console.log('[SideMenu] Received Auth Update Event');
         if (session?.user) {
-            renderSideMenu(); // Ensure menu exists
             updateSidebarFromSupabase(supabase, session.user);
         } else {
-            removeSideMenu(); // Remove menu if logged out
+            // Keep menu, but revert to guest state
+            updateSidebarFromSupabase(supabase, null);
         }
     });
 
@@ -264,15 +264,8 @@ function setupSupabaseProfileUpdate() {
     import(importPath).then(({ supabase }) => {
         // Only run if navbar hasn't handled it after 1.5s
         setTimeout(() => {
-            const sideName = document.getElementById('side-name');
-            // If side-name exists, we are already rendering; if it doesn't, check if we SHOULD render
             supabase.auth.getSession().then(({ data: { session } }) => {
-                if (session?.user) {
-                    renderSideMenu();
-                    updateSidebarFromSupabase(supabase, session.user);
-                } else {
-                    removeSideMenu();
-                }
+                updateSidebarFromSupabase(supabase, session?.user || null);
             });
         }, 2000);
     });
@@ -280,21 +273,26 @@ function setupSupabaseProfileUpdate() {
 
 async function updateSidebarFromSupabase(supabase, user) {
     try {
-        const { data: profile } = await supabase
-            .from('profiles')
-            .select('first_name, last_name, class_grade, role, photo_url')
-            .eq('id', user.id)
-            .single();
+        let p = {};
+        let displayName = 'Guest';
 
-        const p = profile || {};
-        const displayName = `${p.first_name || ''} ${p.last_name || ''}`.trim() || user.email.split('@')[0] || 'User';
+        if (user) {
+            const { data: profile } = await supabase
+                .from('profiles')
+                .select('first_name, last_name, class_grade, role, photo_url')
+                .eq('id', user.id)
+                .single();
+
+            p = profile || {};
+            displayName = `${p.first_name || ''} ${p.last_name || ''}`.trim() || user.email.split('@')[0] || 'User';
+        }
 
         const sideName = document.getElementById('side-name');
         const sideClass = document.getElementById('side-class-role');
         const sidePhoto = document.getElementById('side-profile-photo');
 
         if (sideName) sideName.textContent = displayName;
-        if (sideClass) sideClass.textContent = p.class_grade || 'Student';
+        if (sideClass) sideClass.textContent = p.class_grade || (user ? 'Student' : 'Not Connected');
 
         if (sidePhoto) {
             if (p.photo_url) {
@@ -313,6 +311,36 @@ async function updateSidebarFromSupabase(supabase, user) {
         // Dynamic Role-based Links
         const nav = document.querySelector('#side-menu nav');
         if (nav) {
+            if (user) {
+                if (!document.querySelector('a[href*="theme.html"]')) {
+                    const themeLink = document.createElement('a');
+                    themeLink.href = '/html/theme.html';
+                    themeLink.className = 'nav-item';
+                    themeLink.setAttribute('data-path', 'theme.html');
+
+                    const icon = document.createElement('span');
+                    icon.className = 'material-symbols-outlined text-accent';
+                    icon.textContent = 'palette';
+
+                    const text = document.createElement('span');
+                    text.textContent = 'Theme Settings';
+
+                    themeLink.appendChild(icon);
+                    themeLink.appendChild(text);
+
+                    const feedbackLink = nav.querySelector('a[href*="feedback.html"]');
+                    if (feedbackLink) {
+                        nav.insertBefore(themeLink, feedbackLink);
+                    } else {
+                        nav.appendChild(themeLink);
+                    }
+                    highlightActiveLink();
+                }
+            } else {
+                const themeLink = document.querySelector('a[href*="theme.html"]');
+                if (themeLink) themeLink.remove();
+            }
+
             if (p.role === 'Teacher' && !document.querySelector('a[href="teacher-dashboard.html"]')) {
                 const teacherLink = document.createElement('a');
                 teacherLink.href = 'teacher-dashboard.html';

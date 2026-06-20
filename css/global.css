@@ -282,31 +282,44 @@ body.light {
 
 /* Global legacy utility classes (used by older pages) */
 .text-primary {
-  color: var(--text-primary, #FAFAFA);
+  color: var(--text-primary, #FAFAFA) !important;
 }
 
 .text-secondary {
-  color: var(--text-secondary, #A1A1AA);
+  color: var(--text-secondary, #A1A1AA) !important;
 }
 
+.text-muted {
+  color: var(--text-muted, #71717A) !important;
+}
+
+.text-accent,
 .accent-primary {
-  color: var(--accent-signal, #F97316);
+  color: var(--accent-signal, #F97316) !important;
 }
 
 .border-primary {
-  border-color: var(--border-primary, #27272A);
+  border-color: var(--border-primary, #27272A) !important;
+}
+
+.border-accent {
+  border-color: var(--accent-signal, #F97316) !important;
 }
 
 .bg-primary {
-  background-color: var(--bg-primary, #0D0D0E);
+  background-color: var(--bg-primary, #0D0D0E) !important;
 }
 
 .bg-secondary {
-  background-color: var(--bg-secondary, #111112);
+  background-color: var(--bg-secondary, #111112) !important;
 }
 
 .bg-tertiary {
-  background-color: var(--bg-tertiary, #161618);
+  background-color: var(--bg-tertiary, #161618) !important;
+}
+
+.bg-accent {
+  background-color: var(--accent-signal, #F97316) !important;
 }
 
 /* Responsive Design */
@@ -653,4 +666,13 @@ body.light {
     transform: translate(var(--x-end), var(--y-end)) scale(1.5);
     opacity: 0;
   }
+}
+
+@keyframes hud-bracket {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.7; }
+}
+
+.hud-bracket {
+  animation: hud-bracket 4s ease-in-out infinite;
 }

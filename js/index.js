@@ -1,4 +1,7 @@
 // NeuroSync Obsidian Stream Interactivity
+import { supabase } from './supabase.js';
+import { getThresholdForLevel, getLevelName } from './rewards.js';
+import { initFocusTimer } from './focus.js';
 
 document.addEventListener('DOMContentLoaded', function () {
   // ============ REVEAL ON SCROLL ============
@@ -34,275 +37,134 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   });
 
-  // ============ GAMIFIED POMODORO ENGINE ============
-  const timerDisplay = document.getElementById('timer-display');
-  const startBtn = document.getElementById('start-btn');
-  const pauseBtn = document.getElementById('pause-btn');
-  const resetBtn = document.getElementById('reset-btn');
-  const focusRingPath = document.getElementById('focus-ring-path');
-  const questStatus = document.getElementById('quest-status');
+  // ============ INITIALIZE UNIFIED FOCUS TIMER ============
+  initFocusTimer();
 
-  // Audio Elements
-  const spellCastSound = document.getElementById('spell-cast-sound');
-  const questCompleteSound = document.getElementById('quest-complete-sound');
+  let currentUser = null;
 
-  // XP & Level Elements
-  const currentLevelDisplay = document.getElementById('current-level-display');
-  const currentXpDisplay = document.getElementById('current-xp-display');
-  const nextLevelXpDisplay = document.getElementById('next-level-xp-display');
-  const xpProgressBar = document.getElementById('xp-progress-bar');
-  const victoryBanner = document.getElementById('victory-banner');
-  const victoryBannerContent = document.getElementById('victory-banner-content');
-  const earnedXpDisplay = document.getElementById('earned-xp');
-  const victoryParticles = document.getElementById('victory-particles');
-
-  let selectedTime = 15 * 60;
-  let timeLeft = selectedTime;
-  let isRunning = false;
-  let timerInterval;
-
-  const RING_CIRCUMFERENCE = 880; // stroke-dasharray value
-
-  // XP System Logic
-  let xp = parseInt(localStorage.getItem('neurosync_xp')) || 0;
-  let level = parseInt(localStorage.getItem('neurosync_level')) || 1;
-  const XP_PER_MINUTE = 10;
-
-  function getXpForNextLevel(currentLevel) {
-    return currentLevel * 1000;
-  }
-
-  function updateXpUI() {
-    currentLevelDisplay.textContent = level;
-    currentXpDisplay.textContent = xp;
-    const nextXp = getXpForNextLevel(level);
-    nextLevelXpDisplay.textContent = nextXp;
-
-    // Previous level requirements calculate the base of the bar
-    let prevLevelXp = level > 1 ? getXpForNextLevel(level - 1) : 0;
-    // For visual progress relative to ONLY this current level gap
-    let xpInCurrentLevel = xp;
-    if (level > 1) {
-      // Simple scale: if level > 1, total XP needed for next level is actually just nextXp. 
-      // We will just show total XP / nextXp ratio for simplicity
-    }
-
-    const progressPercent = Math.min((xp / nextXp) * 100, 100);
-    xpProgressBar.style.width = `${progressPercent}%`;
-  }
-
-  async function addXp(minutesCompleted) {
-    const { data: { session } } = await supabase.auth.getSession();
-    const user = session?.user;
-    
-    // Determine activity type based on minutes
-    let activityType = 'focus';
-    if (minutesCompleted === 15) activityType = 'focus_15';
-    else if (minutesCompleted === 30) activityType = 'focus_30';
-    else if (minutesCompleted === 45) activityType = 'focus_45';
-    else if (minutesCompleted === 60) activityType = 'focus_60';
-
-    if (user) {
-      const { updateRewards } = await import('./rewards.js');
-      const result = await updateRewards(user.id, activityType);
-      
-      if (result.success) {
-        // Sync local storage and UI with what backend says (optional, but keep it for immediate feel)
-        // Note: The RPC returns total_points and level, we could use those directly
-        // But for consistency with the rest of the file's XP logic:
-        const earned = result.pointsAdded;
-        xp += earned;
+  async function checkInitialSession() {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      currentUser = session?.user || null;
+      const xpTrackingContainer = document.getElementById('xp-tracking-container');
+      if (currentUser) {
+        if (xpTrackingContainer) xpTrackingContainer.classList.remove('hidden');
         
-        // Ensure level up is handled locally too for immediate feedback
-        const nextXp = getXpForNextLevel(level);
-        if (xp >= nextXp) {
-          level++;
-          xp = xp - nextXp;
-        }
+        // Fetch and display initial XP stats
+        const { data: rewards } = await supabase
+          .from('rewards')
+          .select('total_points, avatar_level')
+          .eq('user_id', currentUser.id)
+          .single();
         
-        localStorage.setItem('neurosync_xp', xp);
-        localStorage.setItem('neurosync_level', level);
-        updateXpUI();
-        return earned;
-      }
-    } else {
-      // Fallback for anonymous users or if sync fails
-      const earned = minutesCompleted * XP_PER_MINUTE;
-      xp += earned;
-      const nextXp = getXpForNextLevel(level);
-      if (xp >= nextXp) {
-        level++;
-        xp = xp - nextXp;
-      }
-      localStorage.setItem('neurosync_xp', xp);
-      localStorage.setItem('neurosync_level', level);
-      updateXpUI();
-      return earned;
-    }
-    return 0;
-  }
-
-  updateXpUI();
-
-  function triggerVictory(earned) {
-    if (questCompleteSound) questCompleteSound.play().catch(e => console.log('Audio disabled', e));
-
-    // Particles burst
-    victoryParticles.classList.remove('hidden');
-    for (let i = 0; i < 50; i++) {
-      const particle = document.createElement('div');
-      particle.classList.add('golden-particle');
-      particle.style.left = '50%';
-      particle.style.top = '50%';
-
-      const angle = Math.random() * Math.PI * 2;
-      const distance = Math.random() * 200 + 50;
-      particle.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
-      particle.style.setProperty('--dy', `${Math.sin(angle) * distance}px`);
-
-      particle.style.animationDuration = `${Math.random() * 1 + 0.5}s`;
-      victoryParticles.appendChild(particle);
-    }
-
-    // Cleanup particles
-    setTimeout(() => {
-      victoryParticles.innerHTML = '';
-      victoryParticles.classList.add('hidden');
-    }, 2000);
-
-    // Show Banner
-    earnedXpDisplay.textContent = earned;
-    victoryBanner.classList.remove('opacity-0', 'pointer-events-none');
-    victoryBannerContent.classList.remove('scale-90');
-    victoryBannerContent.classList.add('scale-100');
-
-    // Hide banner on click anywhere
-    const hideBanner = () => {
-      victoryBanner.classList.add('opacity-0', 'pointer-events-none');
-      victoryBannerContent.classList.remove('scale-100');
-      victoryBannerContent.classList.add('scale-90');
-      document.removeEventListener('click', hideBanner);
-    };
-
-    setTimeout(() => {
-      document.addEventListener('click', hideBanner);
-    }, 500);
-  }
-
-  function updateDisplay() {
-    const minutes = Math.floor(timeLeft / 60);
-    const seconds = timeLeft % 60;
-    timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-
-    // Update SVG Ring (Mana Bar)
-    const offset = RING_CIRCUMFERENCE - (timeLeft / selectedTime) * RING_CIRCUMFERENCE;
-    focusRingPath.style.strokeDashoffset = offset;
-
-    // Low Mana State (Under 5 minutes remaining, and selected time > 5 min to not trigger instantly on 5m timers)
-    if (timeLeft <= 300 && timeLeft > 0 && selectedTime > 300) {
-        focusRingPath.classList.add('mana-low');
-        if (questStatus) {
-            questStatus.textContent = "BATTLING DISTRACTIONS...";
-            questStatus.classList.replace('text-gray-400', 'text-red-500');
-        }
-    } else {
-        focusRingPath.classList.remove('mana-low');
-        if (isRunning && questStatus) {
-            questStatus.textContent = "CHANNELING FOCUS...";
-            questStatus.classList.replace('text-red-500', 'text-gray-400');
-        }
-    }
-  }
-
-  window.setTimer = function (minutes) {
-    selectedTime = minutes * 60;
-    timeLeft = selectedTime;
-    resetTimer();
-
-    // Update active button state (Quest Scrolls)
-    document.querySelectorAll('.quest-scroll').forEach(btn => {
-      btn.classList.remove('active-scroll');
-    });
-    const target = event?.currentTarget || event?.target;
-    if (target) target.classList.add('active-scroll');
-  };
-
-  function startTimer() {
-    if (!isRunning) {
-      if (spellCastSound) spellCastSound.play().catch(e => console.log('Audio disabled', e));
-
-      isRunning = true;
-      startBtn.style.display = 'none';
-      pauseBtn.style.display = 'flex';
-      questStatus.textContent = "CHANNELING FOCUS...";
-      questStatus.classList.replace('text-red-500', 'text-gray-400'); // Ensure proper color on restart
-
-      timerInterval = setInterval(() => {
-        timeLeft--;
-        updateDisplay();
-        if (timeLeft <= 0) {
-          clearInterval(timerInterval);
-          isRunning = false;
-          startBtn.style.display = 'flex';
-          pauseBtn.style.display = 'none';
-          questStatus.textContent = "QUEST COMPLETE";
-
-          const earned = addXp(selectedTime / 60);
-          triggerVictory(earned);
-        }
-      }, 1000);
-    }
-  }
-
-  function pauseTimer() {
-    clearInterval(timerInterval);
-    isRunning = false;
-    startBtn.style.display = 'flex';
-    pauseBtn.style.display = 'none';
-    questStatus.textContent = "FOCUS SUSPENDED";
-  }
-
-  function resetTimer() {
-    clearInterval(timerInterval);
-    isRunning = false;
-    timeLeft = selectedTime;
-    updateDisplay();
-    startBtn.style.display = 'flex';
-    pauseBtn.style.display = 'none';
-    if (questStatus) {
-      questStatus.textContent = 'AWAITING CHANNELING';
-      questStatus.classList.replace('text-red-500', 'text-gray-400');
-  }
-  }
-
-  startBtn.addEventListener('click', startTimer);
-  pauseBtn.addEventListener('click', pauseTimer);
-  resetBtn.addEventListener('click', resetTimer);
-
-  // ============ THEME MANAGEMENT ============
-  // Force dark mode for Obsidian Stream aesthetic
-  document.body.classList.add('dark');
-  document.body.classList.remove('light');
-
-  // ============ AUTH STATE SYNC (SUPABASE) ============
-  import('./supabase.js').then(({ supabase }) => {
-    supabase.auth.onAuthStateChange(async (event, session) => {
-      const user = session?.user;
-      const connectBtn = document.querySelector('a[href*="auth.html"]');
-
-      if (user) {
-        if (connectBtn) {
-          connectBtn.textContent = 'Dashboard';
-          connectBtn.href = 'html/dashboard.html';
+        if (rewards) {
+          updateXpAndEvolutionUI(rewards.total_points, rewards.avatar_level);
         }
       } else {
-        if (connectBtn) {
-          connectBtn.textContent = 'Connect';
-          connectBtn.href = 'html/auth.html';
-        }
+        if (xpTrackingContainer) xpTrackingContainer.classList.add('hidden');
       }
-    });
-  }).catch(e => console.warn('Supabase not available in index.js', e));
+    } catch (err) {
+      console.warn('NeuroSync init: Session check failed:', err.message);
+    }
+  }
+  checkInitialSession();
+
+  // ============ UNIFIED XP & EVOLUTION UI ============
+  function updateXpAndEvolutionUI(points, level) {
+    // 1. Evolution section
+    const evolutionProgress = document.getElementById('index-evolution-progress');
+    const levelDisplay = document.getElementById('index-level-display');
+    const nextLevelName = document.getElementById('index-next-level-name');
+
+    if (levelDisplay) levelDisplay.textContent = `LVL_${level.toString().padStart(2, '0')}`;
+    if (nextLevelName) nextLevelName.textContent = getLevelName(level + 1);
+
+    if (evolutionProgress) {
+      const currentThreshold = getThresholdForLevel(level);
+      const nextThreshold = getThresholdForLevel(level + 1);
+      const range = nextThreshold - currentThreshold;
+      const progressWithinLevel = points - currentThreshold;
+      const percent = range > 0 ? Math.min(Math.max((progressWithinLevel / range) * 100, 0), 100) : 100;
+      evolutionProgress.style.width = `${percent}%`;
+    }
+
+    // 2. XP Tracking Bar under timer
+    const currentLevelDisplay = document.getElementById('current-level-display');
+    const currentXpDisplay = document.getElementById('current-xp-display');
+    const nextLevelXpDisplay = document.getElementById('next-level-xp-display');
+    const xpProgressBar = document.getElementById('xp-progress-bar');
+
+    if (currentLevelDisplay) currentLevelDisplay.textContent = level;
+    if (currentXpDisplay) currentXpDisplay.textContent = points;
+    
+    const nextThreshold = getThresholdForLevel(level + 1);
+    if (nextLevelXpDisplay) nextLevelXpDisplay.textContent = nextThreshold;
+
+    if (xpProgressBar) {
+      const currentThreshold = getThresholdForLevel(level);
+      const range = nextThreshold - currentThreshold;
+      const progressWithinLevel = points - currentThreshold;
+      const percent = range > 0 ? Math.min(Math.max((progressWithinLevel / range) * 100, 0), 100) : 100;
+      xpProgressBar.style.width = `${percent}%`;
+    }
+  }
+
+  // ============ AUTH STATE SYNC (SUPABASE) ============
+  document.addEventListener('neurosync:auth-update', async (e) => {
+    const { session, supabase: supabaseClient } = e.detail;
+    const user = session?.user;
+    currentUser = user || null;
+    const connectBtn = document.querySelector('a[href*="auth.html"]');
+    const evolutionSection = document.getElementById('evolution-section');
+    const activityRelay = document.getElementById('activity-relay');
+    const xpTrackingContainer = document.getElementById('xp-tracking-container');
+
+    if (user) {
+      if (connectBtn) {
+        connectBtn.textContent = 'Dashboard';
+        connectBtn.href = '/html/dashboard.html';
+      }
+      if (evolutionSection) evolutionSection.classList.remove('hidden');
+      if (activityRelay) activityRelay.classList.remove('hidden');
+      if (xpTrackingContainer) xpTrackingContainer.classList.remove('hidden');
+
+      // Fetch user rewards to update UI
+      const { data: rewards } = await supabaseClient
+        .from('rewards')
+        .select('total_points, avatar_level')
+        .eq('user_id', user.id)
+        .single();
+      
+      if (rewards) {
+        updateXpAndEvolutionUI(rewards.total_points, rewards.avatar_level);
+      }
+    } else {
+      if (connectBtn) {
+        connectBtn.textContent = 'Connect';
+        connectBtn.href = 'html/auth.html';
+      }
+      if (evolutionSection) evolutionSection.classList.add('hidden');
+      if (activityRelay) activityRelay.classList.add('hidden');
+      if (xpTrackingContainer) xpTrackingContainer.classList.add('hidden');
+    }
+  });
+
+  // ============ TIMER COMPLETION SYNC ============
+  document.addEventListener('neurosync:focus-complete', async (e) => {
+    const { userId } = e.detail;
+    if (userId) {
+      // Reload rewards to update the XP & Evolution bars
+      const { data: rewards } = await supabase
+        .from('rewards')
+        .select('total_points, avatar_level')
+        .eq('user_id', userId)
+        .single();
+      
+      if (rewards) {
+        updateXpAndEvolutionUI(rewards.total_points, rewards.avatar_level);
+      }
+    }
+  });
 
   // ============ COMMENT SYSTEM (SUPABASE) ============
   const commentForm = document.getElementById('comment-form');
@@ -311,7 +173,6 @@ document.addEventListener('DOMContentLoaded', function () {
   const commentInput = document.getElementById('comment-input');
   const postIdInput = document.getElementById('postId-input');
 
-  // Dynamically import comment service to keep it clean
   async function initComments() {
     const { addComment, getComments } = await import('./comment.js');
 
@@ -361,12 +222,20 @@ document.addEventListener('DOMContentLoaded', function () {
     if (commentForm) {
       commentForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        
+        if (!currentUser) {
+          if (window.openAuthModal) {
+            window.openAuthModal();
+          } else {
+            window.location.href = 'html/auth.html';
+          }
+          return;
+        }
 
         const name = nameInput.value.trim();
         const text = commentInput.value.trim();
         const postId = postIdInput.value;
-        const { data: { session } } = await supabase.auth.getSession();
-        const userId = session?.user?.id || 'anonymous';
+        const userId = currentUser.id;
 
         if (!name || !text) {
           alert('Identification and Message required.');
@@ -398,5 +267,29 @@ document.addEventListener('DOMContentLoaded', function () {
 
   initComments();
 
-  updateDisplay();
+  // ============ BADGE SHOWCASE ============
+  async function initBadgeShowcase() {
+    const container = document.getElementById('index-badges-container');
+    if (!container) return;
+
+    try {
+      const { ALL_BADGES } = await import('./rewards.js');
+      
+      container.innerHTML = '';
+      ALL_BADGES.forEach(badge => {
+        const badgeEl = document.createElement('div');
+        badgeEl.className = 'p-6 bg-[#161618] flex flex-col items-center justify-center text-center group hover:bg-[#1D1D20] transition-all duration-300';
+        badgeEl.innerHTML = `
+          <div class="text-4xl mb-4 grayscale group-hover:grayscale-0 transition-all transform group-hover:scale-110 duration-500">${badge.icon}</div>
+          <h3 class="text-[10px] font-black uppercase tracking-[0.2em] text-primary mb-1">${badge.name}</h3>
+          <p class="text-[8px] text-secondary uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity duration-300">${badge.description}</p>
+        `;
+        container.appendChild(badgeEl);
+      });
+    } catch (e) {
+      console.warn('Badge showcase init failed:', e);
+    }
+  }
+
+  initBadgeShowcase();
 });

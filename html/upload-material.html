@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
     <link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect" />
     <link as="style"
         href="https://fonts.googleapis.com/css2?display=swap&amp;family=Noto+Sans%3Awght%40400%3B500%3B700%3B900&amp;family=Space+Grotesk%3Awght%40400%3B500%3B700%3B900&amp;family=Story+Script%3Awght%40400"
@@ -34,7 +34,7 @@
     <link rel="stylesheet" href="/css/mobile-optimizations.css" />
 </head>
 
-<body class="bg-primary dark selection:bg-accent selection:text-white">
+<body class="bg-primary text-primary selection:bg-accent selection:text-slate-950">
     <div id="side-menu-container"></div>
     <div id="universal-navbar-container"></div>
     <div class="relative flex size-full min-h-screen flex-col group/design-root overflow-x-hidden"
@@ -47,22 +47,22 @@
 
                 <!-- Left Panel: Massive Typography -->
                 <div
-                    class="lg:w-5/12 p-8 lg:p-16 flex flex-col justify-between border-r border-primary/20 relative overflow-hidden bg-primary shadow-[inset_-20px_0_50px_-20px_rgba(0,0,0,0.5)]">
+                    class="lg:w-5/12 p-8 lg:p-16 flex flex-col justify-between border-r border-primary relative overflow-hidden bg-primary">
                     <!-- Decor -->
                     <div
-                        class="absolute -top-40 -left-40 w-96 h-96 bg-accent/20 rounded-full blur-[100px] pointer-events-none">
+                        class="absolute -top-40 -left-40 w-96 h-96 bg-[var(--accent-signal-dim)] rounded-full blur-[100px] pointer-events-none">
                     </div>
 
                     <div>
                         <div
-                            class="inline-block border border-accent text-accent text-xs font-bold uppercase tracking-[0.2em] px-3 py-1 mb-8 bg-accent/10">
+                            class="inline-block border border-accent text-accent text-xs font-bold uppercase tracking-[0.2em] px-3 py-1 mb-8 bg-[var(--accent-signal-dim)]">
                             Knowledge Transfer Module
                         </div>
                         <h1
                             class="text-6xl sm:text-7xl lg:text-8xl font-black text-primary leading-[0.85] tracking-tighter uppercase break-words mb-8 z-10 relative">
                             Upload<br />
                             <span
-                                class="text-transparent bg-clip-text bg-gradient-to-br from-accent to-orange-400">Notes.</span><br />
+                                class="text-transparent bg-clip-text bg-gradient-to-br from-[var(--accent-signal)] to-[var(--text-secondary)]">Notes.</span><br />
                             Level Up.
                         </h1>
                         <p class="text-secondary text-lg max-w-sm border-l-2 border-accent pl-4">
@@ -75,16 +75,16 @@
                         <p class="text-xs uppercase tracking-[0.3em] font-bold text-secondary mb-2">Protocol Strictures
                         </p>
                         <ul class="text-sm text-secondary space-y-1 font-mono">
-                            <li>> MAX FILE SIZE: 10MB</li>
-                            <li>> FORMAT DETECTED: PDF ONLY</li>
-                            <li>> ANONYMITY: DISABLED</li>
-                            <li>> PLAGIARISM: MONITORED</li>
+                            <li>&gt; MAX FILE SIZE: 10MB</li>
+                            <li>&gt; FORMAT DETECTED: PDF ONLY</li>
+                            <li>&gt; ANONYMITY: DISABLED</li>
+                            <li>&gt; PLAGIARISM: MONITORED</li>
                         </ul>
                     </div>
                 </div>
 
                 <!-- Right Panel: The Stream Form -->
-                <div class="lg:w-7/12 p-6 sm:p-10 lg:p-16 bg-primary/5">
+                <div class="lg:w-7/12 p-6 sm:p-10 lg:p-16 bg-secondary">
 
                     <form id="upload-form" class="max-w-xl mx-auto space-y-8 pb-20 mt-8 lg:mt-0">
 
@@ -93,7 +93,7 @@
                             <input type="file" id="file-upload" accept=".pdf"
                                 class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" required>
                             <div id="dropzone-ui"
-                                class="border-2 border-dashed border-primary/50 group-hover:border-accent group-hover:bg-accent/5 transition-all duration-300 p-12 text-center aspect-video flex flex-col items-center justify-center">
+                                class="border-2 border-dashed border-primary group-hover:border-accent group-hover:bg-[var(--accent-signal-dim)] transition-all duration-300 p-12 text-center aspect-video flex flex-col items-center justify-center">
                                 <span
                                     class="material-symbols-outlined text-6xl text-secondary group-hover:text-accent mb-4 transition-colors group-hover:scale-110 duration-300">picture_as_pdf</span>
                                 <h3 class="text-xl font-bold text-primary mb-2">Initialize PDF Upload</h3>
@@ -103,7 +103,7 @@
 
                             <!-- Success State (Hidden by default) -->
                             <div id="file-selected-ui"
-                                class="hidden border-2 border-accent bg-accent/10 p-6 flex items-center justify-between">
+                                class="hidden border-2 border-accent bg-[var(--accent-signal-dim)] p-6 flex items-center justify-between">
                                 <div class="flex items-center gap-4 overflow-hidden">
                                     <span class="material-symbols-outlined text-accent text-3xl shrink-0">task</span>
                                     <div class="truncate">
@@ -128,7 +128,7 @@
                                     class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Material
                                     Title</label>
                                 <input type="text" id="title" required placeholder="e.g., Complete Mechanics Revision"
-                                    class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary/30 focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors placeholder:text-secondary/50 rounded-none">
+                                    class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors placeholder:text-secondary/50 rounded-none">
                             </div>
 
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -138,7 +138,7 @@
                                         class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Chapter
                                         Name</label>
                                     <input type="text" id="chapter" required placeholder="e.g., Laws of Motion"
-                                        class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary/30 focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors placeholder:text-secondary/50 rounded-none">
+                                        class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors placeholder:text-secondary/50 rounded-none">
                                 </div>
 
                                 <!-- Class -->
@@ -147,12 +147,12 @@
                                         class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Class
                                         Level</label>
                                     <select id="class_level" required
-                                        class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary/30 focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
-                                        <option value="" class="bg-[#18181B]" disabled selected>Select Class</option>
-                                        <option value="Class 9" class="bg-[#18181B]">Class 9</option>
-                                        <option value="Class 10" class="bg-[#18181B]">Class 10</option>
-                                        <option value="Class 11" class="bg-[#18181B]">Class 11</option>
-                                        <option value="Class 12" class="bg-[#18181B]">Class 12</option>
+                                        class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
+                                        <option value="" class="bg-secondary text-primary" disabled selected>Select Class</option>
+                                        <option value="Class 9" class="bg-secondary text-primary">Class 9</option>
+                                        <option value="Class 10" class="bg-secondary text-primary">Class 10</option>
+                                        <option value="Class 11" class="bg-secondary text-primary">Class 11</option>
+                                        <option value="Class 12" class="bg-secondary text-primary">Class 12</option>
                                     </select>
                                 </div>
                             </div>
@@ -163,15 +163,15 @@
                                     class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">CBSE
                                     Subject</label>
                                 <select id="subject" required
-                                    class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary/30 focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
-                                    <option value="" class="bg-[#18181B]" disabled selected>Select Subject</option>
-                                    <option value="Mathematics" class="bg-[#18181B]">Mathematics</option>
-                                    <option value="Science" class="bg-[#18181B]">Science (Physics, Chem, Bio)</option>
-                                    <option value="Social Science" class="bg-[#18181B]">Social Science</option>
-                                    <option value="English" class="bg-[#18181B]">English</option>
-                                    <option value="Hindi" class="bg-[#18181B]">Hindi</option>
-                                    <option value="Computer Science" class="bg-[#18181B]">Computer Science / IT</option>
-                                    <option value="Other" class="bg-[#18181B]">Other</option>
+                                    class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
+                                    <option value="" class="bg-secondary text-primary" disabled selected>Select Subject</option>
+                                    <option value="Mathematics" class="bg-secondary text-primary">Mathematics</option>
+                                    <option value="Science" class="bg-secondary text-primary">Science (Physics, Chem, Bio)</option>
+                                    <option value="Social Science" class="bg-secondary text-primary">Social Science</option>
+                                    <option value="English" class="bg-secondary text-primary">English</option>
+                                    <option value="Hindi" class="bg-secondary text-primary">Hindi</option>
+                                    <option value="Computer Science" class="bg-secondary text-primary">Computer Science / IT</option>
+                                    <option value="Other" class="bg-secondary text-primary">Other</option>
                                 </select>
                             </div>
 
@@ -182,7 +182,7 @@
                                     / Topics Covered</label>
                                 <textarea id="description" rows="3" required
                                     placeholder="Briefly describe what these notes contain..."
-                                    class="w-full bg-primary/5 border-2 border-primary/30 focus:border-accent focus:ring-0 text-primary p-4 transition-colors placeholder:text-secondary/50 rounded-none resize-none"></textarea>
+                                    class="w-full bg-primary border-2 border-primary focus:border-accent focus:ring-0 text-primary p-4 transition-colors placeholder:text-secondary/50 rounded-none resize-none"></textarea>
                             </div>
 
                             <!-- Credit -->
@@ -191,7 +191,7 @@
                                     class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Author /
                                     Credit</label>
                                 <input type="text" id="credit" required placeholder="Your name or original author"
-                                    class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary/30 focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors placeholder:text-secondary/50 rounded-none">
+                                    class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors placeholder:text-secondary/50 rounded-none">
                             </div>
 
                         </div>
@@ -205,7 +205,7 @@
                                         class="text-[10px] uppercase tracking-widest font-bold text-accent">Initializing...</span>
                                     <span id="progress-percent" class="text-[10px] font-mono text-primary">0%</span>
                                 </div>
-                                <div class="h-1 bg-primary/10 w-full overflow-hidden">
+                                <div class="h-1 bg-secondary w-full overflow-hidden">
                                     <div id="progress-bar"
                                         class="h-full bg-accent w-0 transition-all duration-300 shadow-[0_0_10px_rgba(249,115,22,0.5)]">
                                     </div>
@@ -213,12 +213,12 @@
                             </div>
 
                             <button type="submit" id="submit-btn"
-                                class="w-full relative group overflow-hidden bg-white text-black font-black text-xl py-5 rounded-none border border-black dark:border-white transition-all hover:scale-[1.02] active:scale-[0.98]">
+                                class="w-full relative group overflow-hidden bg-white text-black font-black text-xl py-5 rounded-none border border-primary transition-all hover:scale-[1.02] active:scale-[0.98]">
                                 <div
                                     class="absolute inset-0 w-0 bg-accent transition-all duration-500 ease-out group-hover:w-full z-0">
                                 </div>
                                 <span
-                                    class="relative z-10 group-hover:text-white transition-colors flex items-center justify-center gap-2 uppercase tracking-widest">
+                                    class="relative z-10 group-hover:text-slate-950 transition-colors flex items-center justify-center gap-2 uppercase tracking-widest">
                                     <span class="material-symbols-outlined">publish</span>
                                     Execute Upload
                                 </span>
@@ -228,8 +228,8 @@
 
                     <!-- Terminal Success State -->
                     <div id="success-screen"
-                        class="hidden max-w-xl mx-auto border-2 border-accent p-8 bg-accent/5 backdrop-blur-sm mt-8 lg:mt-0 relative overflow-hidden">
-                        <div class="absolute top-0 left-0 w-full h-1 bg-accent/30 overflow-hidden">
+                        class="hidden max-w-xl mx-auto border-2 border-accent p-8 bg-[var(--accent-signal-dim)] backdrop-blur-sm mt-8 lg:mt-0 relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-full h-1 bg-[var(--accent-signal-dim)] overflow-hidden">
                             <div class="h-full bg-accent w-full animate-[shimmer_2s_infinite]"></div>
                         </div>
                         <span class="material-symbols-outlined text-6xl text-accent mb-6 block">check_circle</span>
@@ -244,7 +244,7 @@
                                 Upload Another
                             </button>
                             <a href="study-library.html"
-                                class="px-6 py-3 font-bold text-sm uppercase tracking-widest bg-transparent border border-primary/30 text-primary hover:border-accent hover:text-accent transition-colors text-center">
+                                class="px-6 py-3 font-bold text-sm uppercase tracking-widest bg-transparent border border-primary text-primary hover:border-accent hover:text-accent transition-colors text-center">
                                 View Library
                             </a>
                         </div>

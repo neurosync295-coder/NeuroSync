@@ -136,6 +136,10 @@ export function initUploadPage() {
 
             // 4. Rewards
             updateProgress(90, "Registering submission...");
+            
+            // Check for badges (e.g. Vault Contributor)
+            import('./rewards.js').then(m => m.checkAndAwardBadges(user.id)).catch(err => console.error(err));
+
             // XP is now awarded upon admin APPROVAL in admin-dashboard.js
             // This prevents reward spam and incentivizes quality content.
             console.log("[Upload] Material submitted. Reward pending admin validation.");
