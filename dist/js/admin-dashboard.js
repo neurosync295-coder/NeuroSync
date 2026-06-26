@@ -307,42 +307,43 @@ async function reorganizeStorage(material, classLevel, subject, type) {
     const fileExt = oldPath.split('.').pop() || 'pdf';
     const safeTitle = material.title.replace(/[^a-z0-9]/gi, '_');
     const uniqueSuffix = Date.now().toString().slice(-6);
-    const newPath = `${classLevel}/${subject}/${type}/${safeTitle}_${uniqueSuffix}.${fileExt}`;
+    const storageClass = classLevel.replace('Class ', '') + 'th';
+    const newPath = `${storageClass}/${subject}/${type}/${safeTitle}_${uniqueSuffix}.${fileExt}`;
 
     console.log(`[DIAGNOSTICS] Attempting Storage Move:`);
-    console.log(`- Bucket: study-library`);
+    console.log(`- Bucket: study-materials`);
     console.log(`- Source: ${oldPath}`);
     console.log(`- Destination: ${newPath}`);
 
     // 1. Verify source exists before copying
     const { data: files, error: listError } = await supabase.storage
-        .from('study-library')
+        .from('study-materials')
         .list(oldPath.split('/').slice(0, -1).join('/'), {
             search: oldPath.split('/').pop()
         });
 
     if (listError || !files || files.length === 0) {
-        throw new Error(`SOURCE_OBJECT_MISSING: The file at '${oldPath}' was not found in the 'study-library' bucket. Please verify the file still exists in your Supabase Storage dashboard.`);
+        throw new Error(`SOURCE_OBJECT_MISSING: The file at '${oldPath}' was not found in the 'study-materials' bucket. Please verify the file still exists in your Supabase Storage dashboard.`);
     }
 
     // 2. Move file in Storage (Copy + Remove)
     const { error: moveError } = await supabase.storage
-        .from('study-library')
+        .from('study-materials')
         .copy(oldPath, newPath);
 
     if (moveError) {
         if (moveError.message.includes('row-level security')) {
-            throw new Error(`STORAGE_RLS_VIOLATION: Permission denied. Ensure your policies allow INSERT/DELETE on the 'study-library' bucket.`);
+            throw new Error(`STORAGE_RLS_VIOLATION: Permission denied. Ensure your policies allow INSERT/DELETE on the 'study-materials' bucket.`);
         }
         throw new Error(`Storage Copy Failed: ${moveError.message} (From: ${oldPath} To: ${newPath})`);
     }
 
     // 3. Remove old file
-    const { error: removeError } = await supabase.storage.from('study-library').remove([oldPath]);
+    const { error: removeError } = await supabase.storage.from('study-materials').remove([oldPath]);
     if (removeError) console.warn("CLEANUP_WARNING: Moved file successfully but failed to delete original.", removeError);
 
     // 4. Get new Public URL
-    const { data: { publicUrl } } = supabase.storage.from('study-library').getPublicUrl(newPath);
+    const { data: { publicUrl } } = supabase.storage.from('study-materials').getPublicUrl(newPath);
 
     return { newPath, publicUrl };
 }

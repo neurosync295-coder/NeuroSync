@@ -22,6 +22,68 @@ export function initUploadPage() {
 
     let selectedFile = null;
 
+    const classSelect = document.getElementById('class_level');
+    const streamSelect = document.getElementById('stream');
+    const streamContainer = document.getElementById('stream-container');
+    const subjectSelect = document.getElementById('subject');
+    const subjectContainer = document.getElementById('subject-container');
+
+    const subjectsMap = {
+        'Class 9': ['Mathematics', 'Science', 'Social Science', 'English', 'Hindi', 'Computer Science', 'Other'],
+        'Class 10': ['Mathematics', 'Science', 'Social Science', 'English', 'Hindi', 'Computer Science', 'Other'],
+        'PCM': ['English', 'Physics', 'Maths', 'Chemistry', 'Computer Science', 'Hindi', 'Physical Education', 'Other'],
+        'PCB': ['English', 'Physics', 'Chemistry', 'Computer Science', 'Hindi', 'Physical Education', 'Botany', 'Zoology', 'Other'],
+        'Commerce': ['Accountancy', 'Business Studies', 'Economics', 'English', 'Applied Mathematics', 'Entrepreneurship', 'Informatics Practices', 'Legal Studies', 'Physical Education', 'Other'],
+        'Arts': ['History', 'Political Science', 'Geography', 'Sociology', 'Psychology', 'Economics', 'English', 'Legal Studies', 'Home Science', 'Fine Arts', 'Mass Media Studies', 'Other']
+    };
+
+    function updateDropdowns() {
+        const classVal = classSelect.value;
+        const isClass11or12 = classVal === 'Class 11' || classVal === 'Class 12';
+
+        if (isClass11or12) {
+            streamContainer.classList.remove('hidden');
+            streamSelect.required = true;
+            subjectContainer.classList.remove('col-span-2', 'md:col-span-2');
+            subjectContainer.classList.add('col-span-1', 'md:col-span-1');
+            
+            const streamVal = streamSelect.value;
+            if (streamVal && subjectsMap[streamVal]) {
+                populateSubjects(subjectsMap[streamVal]);
+            } else {
+                populateSubjects([]);
+            }
+        } else {
+            streamContainer.classList.add('hidden');
+            streamSelect.required = false;
+            streamSelect.value = '';
+            subjectContainer.classList.remove('col-span-1', 'md:col-span-1');
+            subjectContainer.classList.add('col-span-2', 'md:col-span-2');
+
+            if (classVal && subjectsMap[classVal]) {
+                populateSubjects(subjectsMap[classVal]);
+            } else {
+                populateSubjects([]);
+            }
+        }
+    }
+
+    function populateSubjects(subjects) {
+        subjectSelect.innerHTML = '<option value="" class="bg-secondary text-primary" disabled selected>Select Subject</option>';
+        subjects.forEach(sub => {
+            const opt = document.createElement('option');
+            opt.value = sub;
+            opt.className = 'bg-secondary text-primary';
+            opt.textContent = sub;
+            subjectSelect.appendChild(opt);
+        });
+    }
+
+    if (classSelect && streamSelect && subjectSelect) {
+        classSelect.addEventListener('change', updateDropdowns);
+        streamSelect.addEventListener('change', updateDropdowns);
+    }
+
     function updateProgress(percent, status) {
         if (progressContainer) progressContainer.classList.remove('hidden');
         if (progressBar) progressBar.style.width = `${percent}%`;
@@ -99,7 +161,7 @@ export function initUploadPage() {
             const fileName = `${user.id}/${Date.now()}_${selectedFile.name.replace(/[^a-z0-9]/gi, '_')}.${fileExt}`;
 
             const { error: uploadError } = await supabase.storage
-                .from('study-library')
+                .from('study-materials')
                 .upload(fileName, selectedFile);
 
             if (uploadError) throw new Error(`Storage Breach: ${uploadError.message}`);
@@ -108,7 +170,7 @@ export function initUploadPage() {
             updateProgress(75, "Synchronizing Metadata...");
 
             // Get Public URL for the file_url column
-            const { data: { publicUrl } } = supabase.storage.from('study-library').getPublicUrl(fileName);
+            const { data: { publicUrl } } = supabase.storage.from('study-materials').getPublicUrl(fileName);
 
             const { error: dbError } = await supabase
                 .from('study_materials')
@@ -130,7 +192,7 @@ export function initUploadPage() {
 
             if (dbError) {
                 // Rollback storage
-                await supabase.storage.from('study-library').remove([fileName]);
+                await supabase.storage.from('study-materials').remove([fileName]);
                 throw new Error(`Database Rejection: ${dbError.message} (Code: ${dbError.code})`);
             }
 

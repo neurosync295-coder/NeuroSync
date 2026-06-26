@@ -337,31 +337,27 @@
     min-height: 520px !important;
     width: 100% !important;
     margin: 0 auto !important;
+    gap: 2.5rem !important; /* Added gap to prevent overlaps between elements in flex flow */
 }
 
 /* On mobile/smaller screens, adjust height to prevent overflow/crowding */
 @media (max-width: 640px) {
     .timer-content-wrapper {
-        min-height: 460px !important;
+        min-height: auto !important;
+        gap: 1.5rem !important;
     }
 }
 
 /* Position header group at the top of the wrapper */
 .timer-content-wrapper > .timer-header-wrapper {
-    position: absolute !important;
-    top: 0 !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
+    position: relative !important; /* Changed from absolute to relative to stack naturally */
     width: 100% !important;
     z-index: 10 !important;
 }
 
 /* Position controls at the bottom of the wrapper */
 .timer-content-wrapper > .focus-controls-container {
-    position: absolute !important;
-    bottom: 0 !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
+    position: relative !important; /* Changed from absolute to relative to stack naturally */
     width: 100% !important;
     margin-top: 0 !important;
     z-index: 10 !important;
@@ -369,7 +365,7 @@
 
 /* Center flip-clock inside wrapper */
 .timer-content-wrapper > .flip-clock {
-    margin: auto !important;
+    margin: 0 auto !important; /* Removed auto vertical margin to allow flexbox layout spacing */
 }
 
 /* ============================================
@@ -503,3 +499,28 @@
 .timer-active .flip-clock {
     animation: fade-in 0.3s ease-out;
 }
+
+/* Mobile responsive scaling overrides for Flip Clock */
+@media (max-width: 640px) {
+    .flip-clock {
+        transform: scale(0.75) !important;
+        transform-origin: center center !important;
+        margin: 1rem auto !important;
+    }
+}
+
+@media (max-width: 380px) {
+    .flip-clock {
+        transform: scale(0.62) !important;
+        transform-origin: center center !important;
+        margin: 0.5rem auto !important;
+    }
+}
+
+@media (max-width: 768px) {
+    :fullscreen .flip-clock {
+        transform: scale(1.1) !important;
+        margin: auto !important;
+    }
+}
+

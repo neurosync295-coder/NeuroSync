@@ -79,11 +79,11 @@ async function initUniversalNavbar() {
 
                 <!-- Center: Primary Navigation (Desktop) -->
                 <nav class="hidden lg:flex items-center gap-8">
-                    <a href="${htmlPfx}about.html" class="nav-link-std">About Us</a>
+                    <a href="${htmlPfx}profile.html" class="nav-link-std">Profile</a>
                     <a href="${htmlPfx}dashboard.html" class="nav-link-std">Dashboard</a>
                     <a href="${htmlPfx}study-library.html" class="nav-link-std">Vault</a>
                     <a href="${htmlPfx}rewards.html" class="nav-link-std">Rewards</a>
-                    <a href="${htmlPfx}profile.html" class="nav-link-std">Profile</a>
+                    <a href="${htmlPfx}about.html" class="nav-link-std">About Us</a>
                     <!-- Auth-only links container (now empty of links, but kept for future use or layout consistency) -->
                     <div id="nav-auth-links" class="hidden items-center gap-8">
                     </div>
@@ -606,6 +606,7 @@ async function handleModalAuth() {
                 email,
                 password,
                 options: {
+                    emailRedirectTo: window.location.origin + '/html/profile.html',
                     data: {
                         first_name: nameParts[0] || '',
                         last_name: nameParts.slice(1).join(' ') || '',

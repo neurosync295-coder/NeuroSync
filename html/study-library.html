@@ -182,7 +182,7 @@
                         <div class="lg:col-span-4 flex flex-col gap-12 lg:items-end">
                             <div class="text-[9px] tracking-[0.5em] font-black uppercase text-muted">Filter_Matrix
                             </div>
-                            <div class="flex flex-wrap gap-2 lg:justify-end">
+                            <div class="flex flex-wrap gap-2 lg:justify-end" id="filter-buttons-container">
                                 <button id="filter-all" onclick="filterMaterials('all')"
                                     class="filter-btn px-6 py-2 border-2 border-accent text-[10px] font-black uppercase tracking-widest transition-all bg-accent text-slate-950">All_Index</button>
                                 <button id="filter-Mathematics" onclick="filterMaterials('Mathematics')"
@@ -208,7 +208,7 @@
                     </div>
 
                     <div id="materials-container"
-                        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-24 gap-x-12">
+                        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-24 gap-x-12 mobile-carousel">
                         <!-- Dynamic Injection -->
                     </div>
                 </div>

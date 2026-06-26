@@ -157,22 +157,38 @@
                                 </div>
                             </div>
 
-                            <!-- Subject -->
-                            <div>
-                                <label for="subject"
-                                    class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">CBSE
-                                    Subject</label>
-                                <select id="subject" required
-                                    class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
-                                    <option value="" class="bg-secondary text-primary" disabled selected>Select Subject</option>
-                                    <option value="Mathematics" class="bg-secondary text-primary">Mathematics</option>
-                                    <option value="Science" class="bg-secondary text-primary">Science (Physics, Chem, Bio)</option>
-                                    <option value="Social Science" class="bg-secondary text-primary">Social Science</option>
-                                    <option value="English" class="bg-secondary text-primary">English</option>
-                                    <option value="Hindi" class="bg-secondary text-primary">Hindi</option>
-                                    <option value="Computer Science" class="bg-secondary text-primary">Computer Science / IT</option>
-                                    <option value="Other" class="bg-secondary text-primary">Other</option>
-                                </select>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <!-- Stream (Hidden for Class 9/10) -->
+                                <div id="stream-container" class="hidden">
+                                    <label for="stream"
+                                        class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Academic Stream</label>
+                                    <select id="stream"
+                                        class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
+                                        <option value="" class="bg-secondary text-primary" disabled selected>Select Stream</option>
+                                        <option value="PCM" class="bg-secondary text-primary">PCM (Science)</option>
+                                        <option value="PCB" class="bg-secondary text-primary">PCB (Science)</option>
+                                        <option value="Commerce" class="bg-secondary text-primary">Commerce</option>
+                                        <option value="Arts" class="bg-secondary text-primary">Arts / Humanities</option>
+                                    </select>
+                                </div>
+
+                                <!-- Subject -->
+                                <div id="subject-container" class="col-span-1 md:col-span-2">
+                                    <label for="subject"
+                                        class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">CBSE
+                                        Subject</label>
+                                    <select id="subject" required
+                                        class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
+                                        <option value="" class="bg-secondary text-primary" disabled selected>Select Subject</option>
+                                        <option value="Mathematics" class="bg-secondary text-primary">Mathematics</option>
+                                        <option value="Science" class="bg-secondary text-primary">Science (Physics, Chem, Bio)</option>
+                                        <option value="Social Science" class="bg-secondary text-primary">Social Science</option>
+                                        <option value="English" class="bg-secondary text-primary">English</option>
+                                        <option value="Hindi" class="bg-secondary text-primary">Hindi</option>
+                                        <option value="Computer Science" class="bg-secondary text-primary">Computer Science / IT</option>
+                                        <option value="Other" class="bg-secondary text-primary">Other</option>
+                                    </select>
+                                </div>
                             </div>
 
                             <!-- Description -->

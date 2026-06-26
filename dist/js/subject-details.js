@@ -45,28 +45,133 @@ export async function loadSubjectDetails(subject, userClass, user) {
   try {
     showLoadingSpinner('#files-container');
 
-    // Fetch dynamic data from Supabase
-    const classVariants = [userClass];
-    if (userClass.toString().startsWith('Class ')) {
-        classVariants.push(userClass.replace('Class ', '') + 'th');
-    }
-
-    const { data: approvedFiles, error } = await supabase
-        .from('study_materials')
-        .select('*')
-        .eq('status', 'approved')
-        .in('class_level', classVariants)
-        .eq('subject', subject);
-
-    if (error) throw error;
-
-    // Group by material_type to build the legacy materialsStructure-like object
     const types = {};
-    (approvedFiles || []).forEach(f => {
-        const type = f.material_type || 'General';
-        if (!types[type]) types[type] = [];
-        types[type].push(f);
-    });
+    const storageClass = userClass.replace('Class ', '') + 'th';
+
+    // 1. Try to list folders (material types) inside [storageClass]/[subject] in Storage
+    try {
+        const { data: storageTypes, error: typeErr } = await supabase.storage
+            .from('study-materials')
+            .list(`${storageClass}/${subject}`, { limit: 100 });
+            
+        if (!typeErr && storageTypes && storageTypes.length > 0) {
+            // Fetch all approved files from DB for this subject and class level to merge metadata
+            const classVariants = [userClass];
+            if (userClass.startsWith('Class ')) {
+                classVariants.push(userClass.replace('Class ', '') + 'th');
+            }
+            const { data: dbFiles } = await supabase
+                .from('study_materials')
+                .select('*')
+                .eq('status', 'approved')
+                .in('class_level', classVariants)
+                .eq('subject', subject);
+                
+            const dbLookup = {};
+            (dbFiles || []).forEach(f => {
+                if (f.file_path) {
+                    dbLookup[f.file_path.toLowerCase()] = f;
+                    // Also lookup by just filename as fallback
+                    const parts = f.file_path.split('/');
+                    dbLookup[parts[parts.length - 1].toLowerCase()] = f;
+                }
+            });
+
+            const directFiles = [];
+            const subfolders = [];
+
+            storageTypes.forEach(item => {
+                if (item.name !== '.keep' && item.name !== '.emptyFolderPlaceholder') {
+                    if (item.id === null) {
+                        subfolders.push(item.name);
+                    } else if (item.name.toLowerCase().endsWith('.pdf')) {
+                        directFiles.push(item);
+                    }
+                }
+            });
+
+            // 1. Process files placed directly inside the subject folder
+            if (directFiles.length > 0) {
+                const defaultType = 'Notes';
+                if (!types[defaultType]) types[defaultType] = [];
+                
+                for (const file of directFiles) {
+                    const filePath = `${storageClass}/${subject}/${file.name}`;
+                    const { data: { publicUrl } } = supabase.storage
+                        .from('study-materials')
+                        .getPublicUrl(filePath);
+                        
+                    const matchedDbRow = dbLookup[filePath.toLowerCase()] || dbLookup[file.name.toLowerCase()];
+                    if (matchedDbRow) {
+                        types[defaultType].push({
+                            ...matchedDbRow,
+                            file_url: publicUrl
+                        });
+                    } else {
+                        types[defaultType].push({
+                            id: 'storage-' + Math.random().toString(36).substr(2, 9),
+                            title: file.name.replace(/\.pdf$/i, '').replace(/_/g, ' ').replace(/%20/g, ' '),
+                            description: 'Manually uploaded study notes module.',
+                            material_type: defaultType,
+                            class_level: userClass,
+                            subject: subject,
+                            file_url: publicUrl,
+                            file_path: filePath,
+                            file_size_bytes: file.metadata?.size || 0,
+                            credit_author: 'System Admin',
+                            uploader_name: 'Admin',
+                            uploader_email: 'admin@neurosync.com',
+                            created_at: file.created_at || new Date().toISOString()
+                        });
+                    }
+                }
+            }
+
+            // 2. Process folders inside the subject folder
+            for (const folderName of subfolders) {
+                const { data: filesInFolder, error: filesErr } = await supabase.storage
+                    .from('study-materials')
+                    .list(`${storageClass}/${subject}/${folderName}`, { limit: 100 });
+                    
+                if (!filesErr && filesInFolder && filesInFolder.length > 0) {
+                    if (!types[folderName]) types[folderName] = [];
+                    
+                    for (const file of filesInFolder) {
+                        if (file.id !== null && file.name !== '.keep' && file.name !== '.emptyFolderPlaceholder' && file.name.toLowerCase().endsWith('.pdf')) {
+                            const filePath = `${storageClass}/${subject}/${folderName}/${file.name}`;
+                            const { data: { publicUrl } } = supabase.storage
+                                .from('study-materials')
+                                .getPublicUrl(filePath);
+                                
+                            const matchedDbRow = dbLookup[filePath.toLowerCase()] || dbLookup[file.name.toLowerCase()];
+                            if (matchedDbRow) {
+                                types[folderName].push({
+                                    ...matchedDbRow,
+                                    file_url: publicUrl
+                                });
+                            } else {
+                                types[folderName].push({
+                                    id: 'storage-' + Math.random().toString(36).substr(2, 9),
+                                    title: file.name.replace(/\.pdf$/i, '').replace(/_/g, ' ').replace(/%20/g, ' '),
+                                    description: 'Manually uploaded study notes module.',
+                                    material_type: folderName,
+                                    class_level: userClass,
+                                    subject: subject,
+                                    file_url: publicUrl,
+                                    file_path: filePath,
+                                    file_size_bytes: file.metadata?.size || 0,
+                                    credit_author: 'System Admin',
+                                    uploader_name: 'Admin',
+                                    uploader_email: 'admin@neurosync.com',
+                                    created_at: file.created_at || new Date().toISOString()
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     materialsStructure[userClass] = { [subject]: types };
     displaySubjectFiles(subject, userClass, user);
@@ -253,7 +358,7 @@ function generateFileCard(file, userClass, subject, sub, subSub, index, user) {
                     class="bg-primary text-primary px-4 py-3 flex-1 text-[9px] font-black uppercase tracking-widest hover:bg-accent hover:text-slate-950 hover:border-accent transition-all ${isAlt ? 'border border-slate-950/20' : 'border border-primary/20'} cursor-pointer">
               INSPECT
             </button>
-            <button id="like-${safeId}" 
+            <button id="like-${safeFileId}" 
                     class="px-4 py-3 border-2 ${isAlt ? 'border-slate-950 text-slate-950 hover:bg-slate-950 hover:text-accent' : 'border-primary text-primary hover:bg-accent hover:text-slate-950 hover:border-accent'} text-[9px] font-black uppercase flex items-center justify-center gap-2 transition-all like-btn cursor-pointer"
                     data-file-id="${fileId}">
               <span class="material-symbols-outlined text-sm">favorite</span>
@@ -338,12 +443,23 @@ function setupViewToggle(container) {
 // Initialize like button functionality
 async function initLikeButton(fileId, user) {
   setTimeout(async () => {
-    const { getLikeCount, hasLiked, toggleLike } = await import('./likes.js');
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fileId);
     const safeId = fileId.replace(/\./g, '-');
     const likeBtn = document.getElementById(`like-${safeId}`);
     if (!likeBtn) return;
 
     const countEl = likeBtn.querySelector('.like-count');
+
+    if (!isUuid) {
+      if (countEl) countEl.textContent = '0';
+      likeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showNotification('Likes only available for registered database nodes.', 'error');
+      });
+      return;
+    }
+
+    const { getLikeCount, hasLiked, toggleLike } = await import('./likes.js');
     const { count } = await getLikeCount(fileId);
     if (countEl) countEl.textContent = count || 0;
 

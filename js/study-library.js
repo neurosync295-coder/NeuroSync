@@ -32,26 +32,23 @@ export async function loadStudyMaterials() {
 
     showLoadingSpinner('#materials-container');
 
-    // Fetch dynamic structure from Supabase
-    // We use .in() to handle both "Class 10" and legacy "10th" formats during the migration
-    const classVariants = [userClass];
-    if (userClass.startsWith('Class ')) {
-        classVariants.push(userClass.replace('Class ', '') + 'th');
-    }
-
-    const { data: approvedMaterials, error } = await supabase
-        .from('study_materials')
-        .select('subject')
-        .eq('status', 'approved')
-        .in('class_level', classVariants);
-
-    if (error) throw error;
-
-    // Group by subject to build the legacy materialsStructure-like object
+    // 1. List folders from Supabase Storage
     const subjects = {};
-    (approvedMaterials || []).forEach(m => {
-        if (!subjects[m.subject]) subjects[m.subject] = {};
-    });
+    const storageClass = userClass.replace('Class ', '') + 'th';
+    const { data: storageItems, error: storageErr } = await supabase.storage
+        .from('study-materials')
+        .list(storageClass, { limit: 100 });
+        
+    if (storageErr) throw storageErr;
+        
+    if (storageItems && storageItems.length > 0) {
+        // Find all folders (id === null)
+        storageItems.forEach(item => {
+            if (item.id === null && item.name !== '.keep') {
+                subjects[item.name] = {};
+            }
+        });
+    }
 
     materialsStructure[userClass] = subjects;
     displayLocalMaterials(userClass);
@@ -89,6 +86,30 @@ function displayLocalMaterials(userClass) {
   }
 
   const subjects = Object.keys(classData);
+
+  // Update filter buttons dynamically
+  const filterContainer = document.getElementById('filter-buttons-container');
+  if (filterContainer) {
+    filterContainer.innerHTML = '';
+    // Add "All_Index"
+    const allBtn = document.createElement('button');
+    allBtn.id = 'filter-all';
+    allBtn.onclick = () => filterMaterials('all');
+    allBtn.className = 'filter-btn px-6 py-2 border-2 border-accent text-[10px] font-black uppercase tracking-widest transition-all bg-accent text-slate-950';
+    allBtn.textContent = 'All_Index';
+    filterContainer.appendChild(allBtn);
+
+    // Add buttons for each subject
+    subjects.forEach(subject => {
+      const btn = document.createElement('button');
+      btn.id = `filter-${subject}`;
+      btn.onclick = () => filterMaterials(subject);
+      btn.className = 'filter-btn px-6 py-2 border-2 border-primary text-[10px] font-black uppercase tracking-widest transition-all bg-transparent text-primary';
+      btn.textContent = subject;
+      filterContainer.appendChild(btn);
+    });
+  }
+
   subjects.forEach((subject, idx) => {
     const card = document.createElement('div');
     card.className = 'group relative flex flex-col cursor-pointer border-t-2 border-primary pt-12 transition-all hover:border-accent';
