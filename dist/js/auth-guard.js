@@ -52,7 +52,7 @@ async function checkAuth() {
         console.warn('NeuroSync Guard: Unauthorized access attempt. Redirecting to auth sector.');
         // Redirect to auth page
         const isSubdir = normalizedPath.includes('/html/');
-        window.location.href = isSubdir ? 'auth.html' : 'html/auth.html';
+        window.location.href = '/html/auth.html';
         return;
     }
 
@@ -80,7 +80,7 @@ supabase.auth.onAuthStateChange((event, session) => {
 
         if (!isPublic) {
             const isSubdir = normalizedPath.includes('/html/');
-            window.location.href = isSubdir ? 'auth.html' : 'html/auth.html';
+            window.location.href = '/html/auth.html';
         }
     }
 });

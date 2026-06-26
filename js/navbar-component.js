@@ -17,53 +17,6 @@ async function initUniversalNavbar() {
     const htmlPfx = '/html/';
 
     const navbarHTML = `
-        <!-- Neural Flow Auth Modal Injection -->
-        <link rel="stylesheet" href="/css/auth-modal.css">
-        <div id="neural-auth-modal">
-            <div class="modal-backdrop" onclick="window.closeAuthModal()"></div>
-            <div class="modal-content-wrapper">
-                <div class="scan-line"></div>
-                
-                <div class="modal-header">
-                    <div class="modal-title-wrap">
-                        <div class="modal-telemetry" id="auth-modal-telemetry">Status // Waiting_for_Input // SEC_08</div>
-                        <h2 class="modal-h2" id="auth-modal-title">Establish Link</h2>
-                    </div>
-                    <button class="close-modal-btn" onclick="window.closeAuthModal()">
-                        <span class="material-symbols-outlined">close</span>
-                    </button>
-                </div>
-
-                <div class="modal-body">
-                    <div id="auth-error-msg" class="auth-error-msg"></div>
-                    
-                    <form id="modal-auth-form">
-                        <div class="auth-input-group" id="name-group" style="display: none;">
-                            <label class="auth-label">Identity_Name</label>
-                            <input type="text" id="modal-name" class="auth-input" placeholder="Full Name">
-                        </div>
-                        <div class="auth-input-group">
-                            <label class="auth-label">Neural_Address</label>
-                            <input type="email" id="modal-email" class="auth-input" placeholder="email@nexus.com" required>
-                        </div>
-                        <div class="auth-input-group">
-                            <label class="auth-label">Access_Key</label>
-                            <input type="password" id="modal-password" class="auth-input" placeholder="••••••••" required>
-                        </div>
-                    </form>
-                </div>
-
-                <div class="modal-footer">
-                    <button type="submit" form="modal-auth-form" id="modal-auth-submit" class="auth-submit-btn">
-                        Initialize Sync
-                    </button>
-                    <div class="auth-switch-mode" id="modal-auth-switch" onclick="window.toggleAuthMode()">
-                        No link? Create New Identity
-                    </div>
-                </div>
-            </div>
-        </div>
-
         <header id="universal-navbar" class="fixed top-0 left-0 right-0 z-40 h-16 border-b border-white/5 bg-black/80 backdrop-blur-xl">
             <div class="max-w-[1600px] mx-auto h-full px-6 flex items-center justify-between">
                 <!-- Left: Branding & Site Trigger -->
@@ -531,108 +484,9 @@ function setupThemeToggle() {
     }
 }
 function initModalLogic() {
-    window.isSignUp = false;
-
     window.openAuthModal = () => {
-        const modal = document.getElementById('neural-auth-modal');
-        if (modal) {
-            modal.style.display = 'flex';
-            setTimeout(() => modal.classList.add('is-active'), 10);
-        }
+        window.location.href = '/html/auth.html';
     };
-
-    window.closeAuthModal = () => {
-        const modal = document.getElementById('neural-auth-modal');
-        if (modal) {
-            modal.classList.remove('is-active');
-            setTimeout(() => modal.style.display = 'none', 500);
-        }
-    };
-
-    window.toggleAuthMode = () => {
-        window.isSignUp = !window.isSignUp;
-        const title = document.getElementById('auth-modal-title');
-        const submit = document.getElementById('modal-auth-submit');
-        const switcher = document.getElementById('modal-auth-switch');
-        const nameGroup = document.getElementById('name-group');
-        const telemetry = document.getElementById('auth-modal-telemetry');
-
-        if (window.isSignUp) {
-            title.textContent = 'Create Identity';
-            submit.textContent = 'Forge Link';
-            switcher.textContent = 'Existing Link? Establish Sync';
-            nameGroup.style.display = 'block';
-            telemetry.textContent = 'Protocol // New_Identity // SEC_09';
-        } else {
-            title.textContent = 'Establish Link';
-            submit.textContent = 'Initialize Sync';
-            switcher.textContent = 'No link? Create New Identity';
-            nameGroup.style.display = 'none';
-            telemetry.textContent = 'Status // Waiting_for_Input // SEC_08';
-        }
-    };
-
-    const form = document.getElementById('modal-auth-form');
-    if (form) {
-        form.onsubmit = async (e) => {
-            e.preventDefault();
-            handleModalAuth();
-        };
-    }
-}
-
-async function handleModalAuth() {
-    const email = document.getElementById('modal-email').value.trim();
-    const password = document.getElementById('modal-password').value;
-    const name = document.getElementById('modal-name')?.value.trim();
-    const submitBtn = document.getElementById('modal-auth-submit');
-    const errorEl = document.getElementById('auth-error-msg');
-    const telemetry = document.getElementById('auth-modal-telemetry');
-
-    if (!email || !password) return;
-
-    // Loading state
-    submitBtn.classList.add('is-loading');
-    errorEl.classList.remove('is-visible');
-    telemetry.textContent = 'Processing // Cryptographic_Handshake // ...';
-
-    try {
-        const { supabase } = await import('/js/supabase.js');
-        
-        let result;
-        if (window.isSignUp) {
-            const nameParts = name.split(' ');
-            result = await supabase.auth.signUp({
-                email,
-                password,
-                options: {
-                    emailRedirectTo: window.location.origin + '/html/profile.html',
-                    data: {
-                        first_name: nameParts[0] || '',
-                        last_name: nameParts.slice(1).join(' ') || '',
-                        full_name: name
-                    }
-                }
-            });
-        } else {
-            result = await supabase.auth.signInWithPassword({ email, password });
-        }
-
-        if (result.error) throw result.error;
-
-        // Success
-        telemetry.textContent = 'Success // Sync_Established // REDIRECTING';
-        setTimeout(() => {
-            window.closeAuthModal();
-            // Auth sync handled by onAuthStateChange in navbar
-        }, 1000);
-
-    } catch (err) {
-        console.error('[ModalAuth] Error:', err);
-        errorEl.textContent = err.message.toUpperCase();
-        errorEl.classList.add('is-visible');
-        telemetry.textContent = 'Error // Authentication_Failed // ABORT';
-    } finally {
-        submitBtn.classList.remove('is-loading');
-    }
+    window.closeAuthModal = () => {};
+    window.toggleAuthMode = () => {};
 }

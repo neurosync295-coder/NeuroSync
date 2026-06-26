@@ -141,7 +141,7 @@ document.addEventListener('DOMContentLoaded', function () {
     } else {
       if (connectBtn) {
         connectBtn.textContent = 'Connect';
-        connectBtn.href = 'html/auth.html';
+        connectBtn.href = '/html/auth.html';
       }
       if (evolutionSection) evolutionSection.classList.add('hidden');
       if (activityRelay) activityRelay.classList.add('hidden');
@@ -227,7 +227,7 @@ document.addEventListener('DOMContentLoaded', function () {
           if (window.openAuthModal) {
             window.openAuthModal();
           } else {
-            window.location.href = 'html/auth.html';
+            window.location.href = '/html/auth.html';
           }
           return;
         }
