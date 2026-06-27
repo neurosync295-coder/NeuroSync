@@ -101,12 +101,9 @@
 
         // Initialize study library via shared event
         document.addEventListener('neurosync:auth-update', (e) => {
-            const { session } = e.detail;
-            if (session) {
-                import('/js/study-library.js').then(module => {
-                    module.initStudyLibrary();
-                });
-            }
+            import('/js/study-library.js').then(module => {
+                module.initStudyLibrary();
+            });
         });
     </script>
 </head>
@@ -165,6 +162,11 @@
 
                 <!-- Query / Search Section -->
                 <div class="mb-32 relative">
+                    <!-- Dynamic Breadcrumbs -->
+                    <div id="breadcrumbs-container" class="mb-12 flex flex-wrap items-center gap-4 text-xs font-mono uppercase tracking-[0.2em] text-muted">
+                        <!-- Dynamic breadcrumbs will be injected here -->
+                    </div>
+
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-start">
                         <div class="lg:col-span-8 group">
                             <label for="search-input"
@@ -173,22 +175,36 @@
                                 class="w-full bg-transparent border-b-4 border-primary text-5xl lg:text-7xl font-black text-primary placeholder:text-secondary/20 focus:border-accent outline-none transition-all rounded-none serif-display p-0 pb-6 uppercase"
                                 onkeyup="searchMaterials()">
                             <div class="mt-4 flex gap-4 overflow-x-auto pb-4 no-scrollbar">
-                                <span class="text-[10px] text-muted font-mono whitespace-nowrap">PARAMS: [SUBJECT,
-                                    CLASS, AUTHOR]</span>
+                                <span class="text-[10px] text-muted font-mono whitespace-nowrap">PARAMS: [SUBJECT, CLASS, AUTHOR, FOLDER]</span>
                             </div>
                         </div>
 
-                        <!-- Filter Matrix -->
+                        <!-- Filter & Topology Matrix -->
                         <div class="lg:col-span-4 flex flex-col gap-12 lg:items-end">
-                            <div class="text-[9px] tracking-[0.5em] font-black uppercase text-muted">Filter_Matrix
-                            </div>
-                            <div class="flex flex-wrap gap-2 lg:justify-end" id="filter-buttons-container">
-                                <button id="filter-all" onclick="filterMaterials('all')"
-                                    class="filter-btn px-6 py-2 border-2 border-accent text-[10px] font-black uppercase tracking-widest transition-all bg-accent text-slate-950">All_Index</button>
-                                <button id="filter-Mathematics" onclick="filterMaterials('Mathematics')"
-                                    class="filter-btn px-6 py-2 border-2 border-primary text-[10px] font-black uppercase tracking-widest transition-all bg-transparent text-primary">Mathematics</button>
-                                <button id="filter-Science" onclick="filterMaterials('Science')"
-                                    class="filter-btn px-6 py-2 border-2 border-primary text-[10px] font-black uppercase tracking-widest transition-all bg-transparent text-primary">Science</button>
+                            <div class="flex flex-row justify-between w-full lg:justify-end gap-12 items-start">
+                                <div class="flex flex-col gap-4 items-start lg:items-end">
+                                    <div class="text-[9px] tracking-[0.5em] font-black uppercase text-muted text-[10px]">Topology</div>
+                                    <div class="flex gap-2">
+                                        <button id="view-toggle-grid" onclick="setTopology('grid')"
+                                            class="p-4 border-2 border-accent text-slate-950 bg-accent transition-all font-black"
+                                            title="Grid Topology">
+                                            <span class="material-symbols-outlined text-base block">grid_view</span>
+                                        </button>
+                                        <button id="view-toggle-list" onclick="setTopology('list')"
+                                            class="p-4 border-2 border-primary text-primary bg-transparent transition-all font-black"
+                                            title="List Topology">
+                                            <span class="material-symbols-outlined text-base block">list</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col gap-4 items-start lg:items-end">
+                                    <div class="text-[9px] tracking-[0.5em] font-black uppercase text-muted text-[10px]">Navigation</div>
+                                    <button id="back-button" onclick="navigateUp()"
+                                        class="px-6 py-3 border-2 border-primary text-[10px] font-black uppercase tracking-widest transition-all bg-transparent text-primary hover:bg-accent hover:text-slate-950 hover:border-accent disabled:opacity-30 disabled:pointer-events-none flex items-center gap-2 cursor-pointer" disabled>
+                                        <span class="material-symbols-outlined text-sm">arrow_upward</span>
+                                        UP_LEVEL
+                                    </button>
+                                </div>
                             </div>
                             <a href="upload-material.html"
                                 class="mt-4 px-8 py-3 bg-accent text-slate-950 text-[10px] font-black uppercase tracking-[0.2em] hover:bg-secondary hover:text-accent border border-accent transition-all flex items-center gap-3 w-full lg:w-auto justify-center">
@@ -203,13 +219,13 @@
                 <div class="relative">
                     <div class="flex items-center gap-6 mb-16">
                         <div class="h-[2px] w-24 bg-accent"></div>
-                        <h2 class="text-xs font-black uppercase tracking-[0.6em] text-secondary italic">ARCHIVE_STREAM
-                        </h2>
+                        <h2 class="text-xs font-black uppercase tracking-[0.6em] text-secondary italic">ARCHIVE_STREAM</h2>
                     </div>
 
+                    <!-- Dynamic Directory/File Explorer Container -->
                     <div id="materials-container"
-                        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-24 gap-x-12 mobile-carousel">
-                        <!-- Dynamic Injection -->
+                        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-24 gap-x-12 transition-all duration-500 ease-in-out opacity-100 transform translate-y-0">
+                        <!-- Dynamic Injection of Folders and Files -->
                     </div>
                 </div>
             </div>

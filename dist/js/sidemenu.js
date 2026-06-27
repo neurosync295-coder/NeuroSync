@@ -63,6 +63,10 @@ const renderSideMenu = () => {
                         <span class="material-symbols-outlined text-accent">emoji_events</span>
                         <span>Rewards</span>
                     </a>
+                    <a href="${htmlPfx}social.html" data-path="social.html" class="nav-item">
+                        <span class="material-symbols-outlined text-accent">group</span>
+                        <span>Social Sync</span>
+                    </a>
                     <a href="${htmlPfx}profile.html" data-path="profile.html" class="nav-item">
                         <span class="material-symbols-outlined text-accent">person</span>
                         <span>Profile</span>
@@ -78,6 +82,10 @@ const renderSideMenu = () => {
                     <a href="${htmlPfx}upload-material.html" data-path="upload-material.html" class="nav-item">
                         <span class="material-symbols-outlined text-accent">upload</span>
                         <span>Upload Study Material</span>
+                    </a>
+                    <a href="${htmlPfx}about.html" data-path="about.html" class="nav-item">
+                        <span class="material-symbols-outlined text-accent">info</span>
+                        <span>About Us</span>
                     </a>
                     <a href="${htmlPfx}feedback.html" data-path="feedback.html" class="nav-item">
                         <span class="material-symbols-outlined text-accent">feedback</span>
@@ -198,8 +206,8 @@ function setupMobileMenu() {
         }
     });
 
-    // Invisible left edge hover trigger
-    if (!document.getElementById('side-menu-hover-trigger')) {
+    // Invisible left edge hover trigger (only on devices with pointer/hover capability to prevent mobile touch issues)
+    if (window.matchMedia('(hover: hover)').matches && !document.getElementById('side-menu-hover-trigger')) {
         const hoverTrigger = document.createElement('div');
         hoverTrigger.id = 'side-menu-hover-trigger';
         hoverTrigger.className = 'fixed top-0 left-0 w-5 h-full z-40';

@@ -1,14 +1,29 @@
 import { supabase } from './supabase.js';
 
-// Materials structure will be loaded dynamically from JSON files
-let materialsStructure = {};
+// Explorer State
+let currentPath = []; // Navigation path stack (e.g. ['Mathematics', 'Algebra'])
+let storageClass = '10th'; // Fallback base class directory
+let userClassLevel = 'Class 10';
+let dbFilesLookup = {}; // Lookup for approved database materials keyed by lowercase storage path
+let viewMode = 'grid'; // 'grid' or 'list'
+let rawItemsList = []; // Storage items in current directory (folders & files)
 
 // Initialize study library functionality
 export function initStudyLibrary() {
+  // Bind global functions to window for onclick handlers
+  window.navigateInto = navigateInto;
+  window.navigateUp = navigateUp;
+  window.navigateToPathIndex = navigateToPathIndex;
+  window.setTopology = setTopology;
+  window.searchMaterials = searchMaterials;
+  window.viewMaterial = viewMaterial;
+  window.downloadMaterial = downloadMaterial;
+  window.shareMaterial = shareMaterial;
+
   loadStudyMaterials();
 }
 
-// Load and display study materials based on user class
+// Load database metadata and initial root path
 export async function loadStudyMaterials() {
   try {
     const { data: { session } } = await supabase.auth.getSession();
@@ -25,33 +40,38 @@ export async function loadStudyMaterials() {
       if (profile?.class_grade) {
           const grade = profile.class_grade.toString();
           userClass = grade.startsWith('Class') ? grade : `Class ${grade}`;
-          // Fallback normalization for legacy "10th" style
           if (grade.endsWith('th')) userClass = `Class ${grade.replace('th', '')}`;
       }
     }
+    userClassLevel = userClass;
+    storageClass = userClass.replace('Class ', '') + 'th';
 
-    showLoadingSpinner('#materials-container');
+    // Fetch all approved database records for the user's class level to build lookup map
+    const classVariants = [userClass];
+    if (userClass.startsWith('Class ')) {
+        classVariants.push(userClass.replace('Class ', '') + 'th');
+    }
+    const { data: dbFiles } = await supabase
+        .from('study_materials')
+        .select('*')
+        .eq('status', 'approved')
+        .in('class_level', classVariants);
 
-    // 1. List folders from Supabase Storage
-    const subjects = {};
-    const storageClass = userClass.replace('Class ', '') + 'th';
-    const { data: storageItems, error: storageErr } = await supabase.storage
-        .from('study-materials')
-        .list(storageClass, { limit: 100 });
-        
-    if (storageErr) throw storageErr;
-        
-    if (storageItems && storageItems.length > 0) {
-        // Find all folders (id === null)
-        storageItems.forEach(item => {
-            if (item.id === null && item.name !== '.keep') {
-                subjects[item.name] = {};
-            }
-        });
+    dbFilesLookup = {};
+    (dbFiles || []).forEach(f => {
+        if (f.file_path) {
+            dbFilesLookup[f.file_path.toLowerCase()] = f;
+        }
+    });
+
+    // Load topology view preference from localStorage if set
+    const savedTopology = localStorage.getItem('ns-library-topology');
+    if (savedTopology === 'list') {
+      setTopology('list', false);
     }
 
-    materialsStructure[userClass] = subjects;
-    displayLocalMaterials(userClass);
+    // Render root path
+    await fetchAndRenderCurrentPath();
 
   } catch (error) {
     console.error('Error loading study materials:', error);
@@ -59,25 +79,120 @@ export async function loadStudyMaterials() {
   }
 }
 
-// Display local materials
-function displayLocalMaterials(userClass) {
+// Fetch items from Supabase Storage and render them
+async function fetchAndRenderCurrentPath() {
+  const container = document.getElementById('materials-container');
+  if (!container) return;
+
+  // 1. Add transition class (fade & slide out)
+  container.classList.add('opacity-0', 'translate-y-4');
+  
+  // Wait for fade-out animation to complete
+  await new Promise(resolve => setTimeout(resolve, 200));
+
+  try {
+    const fullPath = [storageClass, ...currentPath].join('/');
+
+    // List folders & files at the current path
+    const { data: storageItems, error: storageErr } = await supabase.storage
+        .from('study-materials')
+        .list(fullPath, { limit: 100 });
+        
+    if (storageErr) throw storageErr;
+
+    // Filter out hidden files
+    rawItemsList = (storageItems || []).filter(item => item.name !== '.keep' && item.name !== '.emptyFolderPlaceholder');
+
+    // Render components
+    renderBreadcrumbs();
+    renderBackControl();
+    renderExplorerItems();
+
+  } catch (error) {
+    console.error('Error fetching directory items:', error);
+    showNotification('Error loading folder contents.', 'error');
+  } finally {
+    // 2. Remove transition class (fade & slide back in)
+    container.classList.remove('opacity-0', 'translate-y-4');
+  }
+}
+
+// Render breadcrumbs navigation
+function renderBreadcrumbs() {
+  const breadcrumbsContainer = document.getElementById('breadcrumbs-container');
+  if (!breadcrumbsContainer) return;
+
+  breadcrumbsContainer.innerHTML = '';
+
+  // Root link
+  const rootLink = document.createElement('button');
+  rootLink.className = 'hover:text-accent font-black transition-colors border-0 bg-transparent cursor-pointer';
+  rootLink.textContent = `VAULT_INDEX // ${userClassLevel.toUpperCase()}`;
+  rootLink.onclick = () => navigateToPathIndex(-1);
+  breadcrumbsContainer.appendChild(rootLink);
+
+  // Subfolder links
+  currentPath.forEach((folder, idx) => {
+    const separator = document.createElement('span');
+    separator.className = 'text-primary/30 mx-2 select-none';
+    separator.textContent = '//';
+    breadcrumbsContainer.appendChild(separator);
+
+    const folderLink = document.createElement('button');
+    folderLink.className = 'hover:text-accent font-black transition-colors border-0 bg-transparent cursor-pointer';
+    folderLink.textContent = folder.toUpperCase();
+    folderLink.onclick = () => navigateToPathIndex(idx);
+    breadcrumbsContainer.appendChild(folderLink);
+  });
+}
+
+// Render back button control
+function renderBackControl() {
+  const backBtn = document.getElementById('back-button');
+  if (!backBtn) return;
+
+  if (currentPath.length > 0) {
+    backBtn.disabled = false;
+    backBtn.classList.remove('opacity-30', 'pointer-events-none');
+  } else {
+    backBtn.disabled = true;
+    backBtn.classList.add('opacity-30', 'pointer-events-none');
+  }
+}
+
+// Render folder and file items based on current view mode
+function renderExplorerItems() {
   const container = document.getElementById('materials-container');
   if (!container) return;
 
   container.innerHTML = '';
 
-  const classData = materialsStructure[userClass];
-  if (!classData) {
+  // Update layout classes on the container based on viewMode
+  if (viewMode === 'list') {
+    container.className = 'flex flex-col gap-6 w-full col-span-full';
+  } else {
+    container.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-24 gap-x-12';
+  }
+
+  // Filter elements matching search query in real-time
+  const searchQuery = (document.getElementById('search-input')?.value || '').toLowerCase().trim();
+  const itemsToRender = rawItemsList.filter(item => {
+    if (!searchQuery) return true;
+    const cleanName = item.name.replace(/\.pdf$/i, '').replace(/_/g, ' ').toLowerCase();
+    return cleanName.includes(searchQuery) || item.name.toLowerCase().includes(searchQuery);
+  });
+
+  if (itemsToRender.length === 0) {
     const errorDiv = document.createElement('div');
     errorDiv.className = 'col-span-full border-4 border-primary p-20 text-left bg-secondary';
 
     const h3 = document.createElement('h3');
     h3.className = 'text-6xl serif-display italic text-primary mb-6';
-    h3.textContent = 'Database_Empty.';
+    h3.textContent = 'Directory_Empty.';
 
     const p = document.createElement('p');
     p.className = 'text-[10px] text-accent font-black uppercase tracking-[0.4em]';
-    p.textContent = 'ERR_0x404 // DATASET_NOT_REGISTERED';
+    p.textContent = 'NO_ITEMS_FOUND';
 
     errorDiv.appendChild(h3);
     errorDiv.appendChild(p);
@@ -85,76 +200,325 @@ function displayLocalMaterials(userClass) {
     return;
   }
 
-  const subjects = Object.keys(classData);
+  // Separate folders and files
+  const folders = itemsToRender.filter(item => item.id === null);
+  const files = itemsToRender.filter(item => item.id !== null);
 
-  // Update filter buttons dynamically
-  const filterContainer = document.getElementById('filter-buttons-container');
-  if (filterContainer) {
-    filterContainer.innerHTML = '';
-    // Add "All_Index"
-    const allBtn = document.createElement('button');
-    allBtn.id = 'filter-all';
-    allBtn.onclick = () => filterMaterials('all');
-    allBtn.className = 'filter-btn px-6 py-2 border-2 border-accent text-[10px] font-black uppercase tracking-widest transition-all bg-accent text-slate-950';
-    allBtn.textContent = 'All_Index';
-    filterContainer.appendChild(allBtn);
+  // Render Folders first
+  folders.forEach((folder, idx) => {
+    if (viewMode === 'list') {
+      container.appendChild(createFolderListItem(folder, idx));
+    } else {
+      container.appendChild(createFolderGridCard(folder, idx));
+    }
+  });
 
-    // Add buttons for each subject
-    subjects.forEach(subject => {
-      const btn = document.createElement('button');
-      btn.id = `filter-${subject}`;
-      btn.onclick = () => filterMaterials(subject);
-      btn.className = 'filter-btn px-6 py-2 border-2 border-primary text-[10px] font-black uppercase tracking-widest transition-all bg-transparent text-primary';
-      btn.textContent = subject;
-      filterContainer.appendChild(btn);
-    });
-  }
-
-  subjects.forEach((subject, idx) => {
-    const card = document.createElement('div');
-    card.className = 'group relative flex flex-col cursor-pointer border-t-2 border-primary pt-12 transition-all hover:border-accent';
-    card.onclick = () => {
-      window.location.href = `subject-details.html?subject=${encodeURIComponent(subject)}&class=${userClass}`;
-    };
-
-    const metaDiv = document.createElement('div');
-    metaDiv.className = 'flex items-start justify-between mb-8';
-
-    const archiveSpan = document.createElement('div');
-    archiveSpan.className = 'text-[9px] font-black font-mono text-muted tracking-[0.4em]';
-    archiveSpan.textContent = `0${idx + 1} // ARCHIVE`;
-
-    const accessSpan = document.createElement('span');
-    accessSpan.className = 'text-[10px] font-black text-accent italic uppercase tracking-widest group-hover:translate-x-4 transition-transform';
-    accessSpan.textContent = 'ACCESS_DIR';
-
-    metaDiv.appendChild(archiveSpan);
-    metaDiv.appendChild(accessSpan);
-
-    const h3 = document.createElement('h3');
-    h3.className = 'text-6xl lg:text-7xl serif-display leading-none text-primary italic group-hover:text-accent transition-colors mb-6';
-    h3.textContent = subject;
-
-    const p = document.createElement('p');
-    p.className = 'text-[10px] text-secondary leading-relaxed uppercase font-medium max-w-sm';
-    p.textContent = `Initialize synchronization with ${subject} logic modules. Accessing distributed archive vectors for level 0${userClass} academic sync.`;
-
-    const progressDiv = document.createElement('div');
-    progressDiv.className = 'mt-12 h-1 bg-secondary w-full overflow-hidden';
-    const progressBar = document.createElement('div');
-    progressBar.className = 'h-full bg-accent transform -translate-x-full group-hover:translate-x-0 transition-transform duration-700 ease-in-out';
-    progressDiv.appendChild(progressBar);
-
-    card.appendChild(metaDiv);
-    card.appendChild(h3);
-    card.appendChild(p);
-    card.appendChild(progressDiv);
-
-    container.appendChild(card);
+  // Render Files next
+  files.forEach((file, idx) => {
+    if (viewMode === 'list') {
+      container.appendChild(createFileListItem(file, idx));
+    } else {
+      container.appendChild(createFileGridCard(file, idx));
+    }
   });
 }
 
-// View material
+// Folder Card UI creator (Grid View)
+function createFolderGridCard(folder, idx) {
+  const card = document.createElement('div');
+  card.className = 'group relative flex flex-col cursor-pointer border-t-2 border-primary pt-12 transition-all hover:border-accent transform hover:-translate-y-1 duration-300';
+  card.onclick = () => navigateInto(folder.name);
+
+  const metaDiv = document.createElement('div');
+  metaDiv.className = 'flex items-start justify-between mb-8';
+
+  const archiveSpan = document.createElement('div');
+  archiveSpan.className = 'text-[9px] font-black font-mono text-muted tracking-[0.4em]';
+  archiveSpan.textContent = `0${idx + 1} // FOLDER`;
+
+  const accessSpan = document.createElement('span');
+  accessSpan.className = 'text-[10px] font-black text-accent italic uppercase tracking-widest group-hover:translate-x-4 transition-transform';
+  accessSpan.textContent = 'OPEN_DIR';
+
+  metaDiv.appendChild(archiveSpan);
+  metaDiv.appendChild(accessSpan);
+
+  const h3 = document.createElement('h3');
+  h3.className = 'text-5xl lg:text-6xl serif-display leading-none text-primary italic group-hover:text-accent transition-colors mb-6 flex items-center gap-4';
+  h3.innerHTML = `<span class="material-symbols-outlined text-4xl group-hover:scale-110 transition-transform">folder</span> ${folder.name}`;
+
+  const p = document.createElement('p');
+  p.className = 'text-[10px] text-secondary leading-relaxed uppercase font-medium max-w-sm';
+  p.textContent = `Navigate inside ${folder.name} sub-directory. Accessing nested archive modules.`;
+
+  const progressDiv = document.createElement('div');
+  progressDiv.className = 'mt-12 h-1 bg-secondary w-full overflow-hidden';
+  const progressBar = document.createElement('div');
+  progressBar.className = 'h-full bg-accent transform -translate-x-full group-hover:translate-x-0 transition-transform duration-700 ease-in-out';
+  progressDiv.appendChild(progressBar);
+
+  card.appendChild(metaDiv);
+  card.appendChild(h3);
+  card.appendChild(p);
+  card.appendChild(progressDiv);
+
+  return card;
+}
+
+// Folder UI creator (List View)
+function createFolderListItem(folder, idx) {
+  const item = document.createElement('div');
+  item.className = 'flex flex-col md:flex-row items-center justify-between p-6 border-2 border-primary bg-secondary hover:border-accent hover:bg-accent/5 transition-all w-full gap-6 cursor-pointer duration-300 transform hover:-translate-y-0.5';
+  item.onclick = () => navigateInto(folder.name);
+
+  item.innerHTML = `
+    <div class="flex items-center gap-6 flex-1 w-full">
+        <span class="material-symbols-outlined text-4xl text-accent">folder</span>
+        <div>
+            <h4 class="text-2xl font-black font-mono tracking-wide">${folder.name.toUpperCase()}</h4>
+            <p class="text-[10px] text-secondary">ACCESS NESTED MODULES // FOLDER</p>
+        </div>
+    </div>
+    <span class="text-[10px] font-black text-accent tracking-widest font-mono hidden md:block">0${idx + 1} // DIR_NODE</span>
+  `;
+  return item;
+}
+
+// File Card UI creator (Grid View)
+function createFileGridCard(file, idx) {
+  const fileExt = file.name.split('.').pop().toUpperCase();
+  const filePath = [storageClass, ...currentPath, file.name].join('/');
+  const matchedDbRow = dbFilesLookup[filePath.toLowerCase()];
+
+  const fileId = matchedDbRow ? matchedDbRow.id : 'storage-' + Math.random().toString(36).substr(2, 9);
+  const title = matchedDbRow ? matchedDbRow.title : file.name.replace(/\.pdf$/i, '').replace(/_/g, ' ').replace(/%20/g, ' ');
+  const description = matchedDbRow ? matchedDbRow.description : 'Manually uploaded study notes module.';
+  const uploaderName = matchedDbRow ? matchedDbRow.uploader_name : 'System Upload';
+
+  const { data: { publicUrl } } = supabase.storage
+      .from('study-materials')
+      .getPublicUrl(filePath);
+
+  const card = document.createElement('div');
+  const isAlt = idx % 2 === 1;
+  const safeFileId = fileId.toString().replace(/\./g, '-');
+
+  card.className = `file-card group relative p-10 border-2 transition-all duration-300 flex flex-col justify-between h-full min-h-[340px] cursor-default transform hover:-translate-y-1
+                    ${isAlt ? 'bg-accent text-slate-950 border-accent' : 'bg-secondary text-primary border-primary'}`;
+
+  card.innerHTML = `
+    <div class="relative z-10 h-full flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-8">
+           <span class="text-[9px] font-black px-3 py-1 border-2 ${isAlt ? 'border-slate-950 text-slate-950' : 'border-accent text-accent'} uppercase tracking-widest">${fileExt}</span>
+           <span class="text-[9px] font-bold font-mono uppercase tracking-tighter ${isAlt ? 'text-slate-950/40' : 'text-secondary'}">0x${idx.toString(16).toUpperCase()}</span>
+        </div>
+        
+        <div>
+          <h5 class="text-3xl lg:text-4xl serif-display italic leading-tight mb-4 group-hover:underline decoration-accent decoration-3 transition-all truncate" 
+              title="${title.replace(/"/g, '&quot;')}"
+              style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${title}</h5>
+          <div class="flex items-center gap-2 mb-8">
+            <span class="text-[40px] grayscale contrast-125">${getFileIcon(fileExt.toLowerCase())}</span>
+          </div>
+          <p class="text-[10px] leading-relaxed uppercase opacity-80 mb-6">${description}</p>
+          <div class="text-[8px] font-mono tracking-wider opacity-60">UPLOADER: ${uploaderName.toUpperCase()}</div>
+        </div>
+      </div>
+
+      <div class="mt-8 pt-8 border-t-2 ${isAlt ? 'border-slate-950/10' : 'border-primary/10'} flex flex-col gap-4">
+        <div class="flex gap-2">
+          <button onclick="window.viewMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}')"
+                  class="bg-primary text-primary px-3 py-3 flex-1 text-[9px] font-black uppercase tracking-widest hover:bg-accent hover:text-slate-950 hover:border-accent transition-all ${isAlt ? 'border border-slate-950/20' : 'border border-primary/20'} cursor-pointer">
+            INSPECT
+          </button>
+          <button onclick="window.shareMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}', ${matchedDbRow ? 'true' : 'false'})"
+                  class="bg-primary text-primary px-3 py-3 border border-primary/20 hover:border-accent hover:bg-accent hover:text-slate-950 text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer" title="Share Notes">
+            SHARE
+          </button>
+          <button id="like-${safeFileId}" 
+                  class="px-3 py-3 border-2 ${isAlt ? 'border-slate-950 text-slate-950 hover:bg-slate-950 hover:text-accent' : 'border-primary text-primary hover:bg-accent hover:text-slate-950 hover:border-accent'} text-[9px] font-black uppercase flex items-center justify-center gap-1 transition-all like-btn cursor-pointer"
+                  data-file-id="${fileId}">
+            <span class="material-symbols-outlined text-sm">favorite</span>
+            <span class="like-count">...</span>
+          </button>
+        </div>
+        <button onclick="window.downloadMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}')"
+                class="w-full bg-accent text-slate-950 py-3 text-[9px] font-black uppercase tracking-widest hover:bg-secondary hover:text-accent border-2 border-accent transition-all cursor-pointer">
+          SYNCHRONIZE_DATA
+        </button>
+      </div>
+    </div>
+  `;
+
+  initLikeButton(fileId, matchedDbRow ? true : false);
+
+  return card;
+}
+
+// File UI creator (List View)
+function createFileListItem(file, idx) {
+  const fileExt = file.name.split('.').pop().toUpperCase();
+  const filePath = [storageClass, ...currentPath, file.name].join('/');
+  const matchedDbRow = dbFilesLookup[filePath.toLowerCase()];
+
+  const title = matchedDbRow ? matchedDbRow.title : file.name.replace(/\.pdf$/i, '').replace(/_/g, ' ').replace(/%20/g, ' ');
+  const uploaderName = matchedDbRow ? matchedDbRow.uploader_name : 'System Upload';
+
+  const { data: { publicUrl } } = supabase.storage
+      .from('study-materials')
+      .getPublicUrl(filePath);
+
+  const item = document.createElement('div');
+  item.className = 'flex flex-col lg:flex-row items-start lg:items-center justify-between p-6 border-2 border-primary bg-secondary hover:border-accent hover:bg-accent/5 transition-all w-full gap-6 duration-300 transform hover:-translate-y-0.5';
+
+  item.innerHTML = `
+    <div class="flex items-center gap-6 flex-1 w-full">
+        <span class="text-4xl select-none">${getFileIcon(fileExt.toLowerCase())}</span>
+        <div class="truncate flex-1">
+            <h4 class="text-2xl font-black font-mono tracking-wide truncate" title="${title.replace(/"/g, '&quot;')}">${title.toUpperCase()}</h4>
+            <p class="text-[10px] text-secondary">UPLOADER: ${uploaderName.toUpperCase()} // FORMAT: ${fileExt}</p>
+        </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-4 w-full lg:w-auto justify-start lg:justify-end">
+        <button onclick="window.viewMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}')"
+                class="px-4 py-2 border border-primary/20 hover:border-accent hover:bg-accent hover:text-slate-950 text-[9px] font-black uppercase transition-all cursor-pointer">
+            INSPECT
+        </button>
+        <button onclick="window.shareMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}', ${matchedDbRow ? 'true' : 'false'})"
+                class="px-4 py-2 border border-primary/20 hover:border-accent hover:bg-accent hover:text-slate-950 text-[9px] font-black uppercase transition-all cursor-pointer">
+            SHARE
+        </button>
+        <button onclick="window.downloadMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}')"
+                class="px-4 py-2 bg-accent text-slate-950 hover:bg-secondary hover:text-accent border border-accent text-[9px] font-black uppercase transition-all cursor-pointer">
+            DOWNLOAD
+        </button>
+    </div>
+  `;
+  return item;
+}
+
+// Navigation functionality
+export function navigateInto(folderName) {
+  currentPath.push(folderName);
+  fetchAndRenderCurrentPath();
+}
+
+export function navigateUp() {
+  if (currentPath.length > 0) {
+    currentPath.pop();
+    fetchAndRenderCurrentPath();
+  }
+}
+
+export function navigateToPathIndex(index) {
+  if (index === -1) {
+    currentPath = [];
+  } else {
+    currentPath = currentPath.slice(0, index + 1);
+  }
+  fetchAndRenderCurrentPath();
+}
+
+// Topology styling switcher
+export function setTopology(mode, triggerRender = true) {
+  viewMode = mode;
+  localStorage.setItem('ns-library-topology', mode);
+
+  const gridBtn = document.getElementById('view-toggle-grid');
+  const listBtn = document.getElementById('view-toggle-list');
+
+  if (gridBtn && listBtn) {
+    if (mode === 'grid') {
+      gridBtn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
+      gridBtn.classList.remove('bg-transparent', 'text-primary', 'border-primary');
+      listBtn.classList.remove('bg-accent', 'text-slate-950', 'border-accent');
+      listBtn.classList.add('bg-transparent', 'text-primary', 'border-primary');
+    } else {
+      listBtn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
+      listBtn.classList.remove('bg-transparent', 'text-primary', 'border-primary');
+      gridBtn.classList.remove('bg-accent', 'text-slate-950', 'border-accent');
+      gridBtn.classList.add('bg-transparent', 'text-primary', 'border-primary');
+    }
+  }
+
+  if (triggerRender) {
+    renderExplorerItems();
+  }
+}
+
+// Search function filtering
+export function searchMaterials() {
+  renderExplorerItems();
+}
+
+// Dynamic likes setup
+async function initLikeButton(fileId, isRegistered) {
+  setTimeout(async () => {
+    const safeId = fileId.replace(/\./g, '-');
+    const likeBtn = document.getElementById(`like-${safeId}`);
+    if (!likeBtn) return;
+
+    const countEl = likeBtn.querySelector('.like-count');
+
+    if (!isRegistered) {
+      if (countEl) countEl.textContent = '0';
+      likeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showNotification('Likes only available for registered database nodes.', 'error');
+      });
+      return;
+    }
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user;
+
+      const { getLikeCount, hasLiked, toggleLike } = await import('./likes.js');
+      const { count } = await getLikeCount(fileId);
+      if (countEl) countEl.textContent = count || 0;
+
+      if (user) {
+        const isLiked = await hasLiked(fileId, user.id);
+        if (isLiked) {
+          likeBtn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
+        }
+      }
+
+      likeBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!user) {
+          showNotification('Identification required for node sync.', 'error');
+          return;
+        }
+
+        const res = await toggleLike(fileId, user.id);
+        const { count: newCount } = await getLikeCount(fileId);
+        if (countEl) countEl.textContent = newCount || 0;
+
+        if (res.action === 'liked') {
+          likeBtn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
+        } else {
+          likeBtn.classList.remove('bg-accent', 'text-slate-950', 'border-accent');
+        }
+      });
+    } catch (err) {
+      console.error('Error loading likes component:', err);
+      if (countEl) countEl.textContent = '0';
+    }
+  }, 150);
+}
+
+// File icon selector
+function getFileIcon(fileType) {
+  const icons = {
+    'pdf': '📄', 'doc': '📝', 'docx': '📝', 'ppt': '📊', 'pptx': '📊',
+    'xls': '📈', 'xlsx': '📈', 'jpg': '🖼️', 'png': '🖼️', 'txt': '📝'
+  };
+  return icons[fileType] || '📄';
+}
+
+// View material logic with telemetry
 export function viewMaterial(fileUrl, fileName) {
   const link = document.createElement('a');
   link.href = fileUrl;
@@ -162,6 +526,80 @@ export function viewMaterial(fileUrl, fileName) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+
+  import('./supabase.js').then(async ({ supabase: supabaseClient }) => {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (session?.user) {
+      const todayStr = new Date().toDateString();
+      let firstDay = localStorage.getItem('ns-first-day');
+      if (!firstDay) {
+        localStorage.setItem('ns-first-day', todayStr);
+        firstDay = todayStr;
+      }
+      if (firstDay === todayStr) {
+        const viewsToday = parseInt(localStorage.getItem('ns-first-day-views') || '0') + 1;
+        localStorage.setItem('ns-first-day-views', viewsToday.toString());
+        if (viewsToday >= 5) {
+          import('./rewards.js').then(({ awardBadgeDirect }) => {
+            awardBadgeDirect(session.user.id, 'speedy_notes');
+          });
+        }
+      }
+      
+      const views = parseInt(localStorage.getItem('ns-vault-views') || '0') + 1;
+      localStorage.setItem('ns-vault-views', views.toString());
+      if (views >= 10) {
+        import('./rewards.js').then(({ awardBadgeDirect }) => {
+          awardBadgeDirect(session.user.id, 'vault_visitor');
+        });
+      }
+    }
+  });
+}
+
+// Download material with telemetry
+export function downloadMaterial(fileUrl, fileName) {
+  const link = document.createElement('a');
+  link.href = fileUrl;
+  link.download = fileName;
+  link.target = '_blank';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  import('./supabase.js').then(async ({ supabase: supabaseClient }) => {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (session?.user) {
+      const downloads = parseInt(localStorage.getItem('ns-vault-downloads') || '0') + 1;
+      localStorage.setItem('ns-vault-downloads', downloads.toString());
+      if (downloads >= 25) {
+        import('./rewards.js').then(({ awardBadgeDirect }) => {
+          awardBadgeDirect(session.user.id, 'vault_leecher');
+        });
+      }
+    }
+  });
+}
+
+// Share material with telemetry
+export function shareMaterial(fileUrl, fileName, isRegistered) {
+  navigator.clipboard.writeText(fileUrl).then(() => {
+    if (isRegistered) {
+      showNotification('Material link copied to clipboard!', 'success');
+      import('./supabase.js').then(async ({ supabase: supabaseClient }) => {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (session?.user) {
+          import('./rewards.js').then(({ awardBadgeDirect }) => {
+            awardBadgeDirect(session.user.id, 'study_buddy');
+          });
+        }
+      });
+    } else {
+      showNotification('Link copied! Likes/Rewards unavailable for system uploads.', 'success');
+    }
+  }).catch(err => {
+    console.error('Clipboard copy failed:', err);
+  });
 }
 
 // Show loading spinner
@@ -226,52 +664,3 @@ function showNotification(message, type) {
     setTimeout(() => notification.remove(), 700);
   }, 4000);
 }
-
-// Search and filter functions
-export function searchMaterials() {
-  const searchInput = document.getElementById('search-input');
-  if (!searchInput) return;
-  const query = searchInput.value.toLowerCase();
-
-  const allCards = document.querySelectorAll('#materials-container > div');
-
-  allCards.forEach(card => {
-    const title = card.querySelector('h3')?.textContent.toLowerCase() || '';
-    const description = card.querySelector('p')?.textContent.toLowerCase() || '';
-    const isVisible = title.includes(query) || description.includes(query);
-    card.style.display = isVisible ? 'flex' : 'none';
-  });
-}
-
-export function filterMaterials(subject) {
-  const localCards = document.querySelectorAll('#materials-container > div');
-  const communityCards = document.querySelectorAll('#community-grid > div');
-  const filterButtons = document.querySelectorAll('.filter-btn');
-
-  filterButtons.forEach(btn => {
-    const isTarget = btn.id === `filter-${subject}` || (subject === 'all' && btn.id === 'filter-all');
-    if (isTarget) {
-      btn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
-      btn.classList.remove('bg-transparent', 'text-primary', 'border-primary');
-    } else {
-      btn.classList.remove('bg-accent', 'text-slate-950', 'border-accent');
-      btn.classList.add('bg-transparent', 'text-primary', 'border-primary');
-    }
-  });
-
-  [...localCards, ...communityCards].forEach(card => {
-    if (subject === 'all') {
-      card.style.display = 'flex';
-    } else {
-      const cardSubject = card.querySelector('span:nth-child(2)')?.textContent || card.querySelector('h3')?.textContent;
-      const isMatch = cardSubject?.toLowerCase().includes(subject.toLowerCase()) || cardSubject === subject;
-      card.style.display = isMatch ? 'flex' : 'none';
-    }
-  });
-}
-
-// Make functions globally available
-window.viewMaterial = viewMaterial;
-window.searchMaterials = searchMaterials;
-window.filterMaterials = filterMaterials;
-window.initStudyLibrary = initStudyLibrary;

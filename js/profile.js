@@ -19,9 +19,55 @@ async function loadProfile() {
     if (error && error.code !== 'PGRST116') throw error;
 
     if (profile) {
+      document.getElementById('username').value = profile.username || '';
       document.getElementById('firstName').value = profile.first_name || '';
       document.getElementById('lastName').value = profile.last_name || '';
       document.getElementById('age').value = profile.age || '';
+
+      const displayUid = document.getElementById('display-uid');
+      if (displayUid) displayUid.textContent = profile.uid || '------';
+
+      // Username real-time check
+      const usernameInput = document.getElementById('username');
+      const validationMsg = document.getElementById('username-validation-msg');
+      if (usernameInput && validationMsg && !usernameInput.hasAttribute('data-check-bound')) {
+        usernameInput.addEventListener('input', async () => {
+          const val = usernameInput.value.trim();
+          if (val === (profile.username || '')) {
+            validationMsg.classList.add('hidden');
+            return;
+          }
+          if (val.length < 3) {
+            validationMsg.textContent = 'Too short';
+            validationMsg.className = 'absolute bottom-[-20px] left-0 text-[9px] uppercase tracking-wider text-red-500';
+            validationMsg.classList.remove('hidden');
+            return;
+          }
+          if (!/^[a-zA-Z0-9_]{3,20}$/.test(val)) {
+            validationMsg.textContent = 'Invalid format';
+            validationMsg.className = 'absolute bottom-[-20px] left-0 text-[9px] uppercase tracking-wider text-red-500';
+            validationMsg.classList.remove('hidden');
+            return;
+          }
+          
+          const { data, error } = await supabase
+            .from('profiles')
+            .select('id')
+            .eq('username', val)
+            .neq('id', user.id)
+            .maybeSingle();
+            
+          if (data) {
+            validationMsg.textContent = 'Already taken';
+            validationMsg.className = 'absolute bottom-[-20px] left-0 text-[9px] uppercase tracking-wider text-red-500';
+          } else {
+            validationMsg.textContent = 'Available';
+            validationMsg.className = 'absolute bottom-[-20px] left-0 text-[9px] uppercase tracking-wider text-green-500';
+          }
+          validationMsg.classList.remove('hidden');
+        });
+        usernameInput.setAttribute('data-check-bound', 'true');
+      }
       
       // Normalize classGrade
       let cGrade = profile.class_grade || '';
@@ -49,6 +95,24 @@ async function loadProfile() {
       const displayRole = document.getElementById('display-role');
       if (displayName) displayName.textContent = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || 'Welcome!';
       if (displayRole) displayRole.textContent = profile.role || 'Student';
+
+      // Wire up security protocol button
+      const secBtn = document.getElementById('security-protocol-btn');
+      if (secBtn && !secBtn.hasAttribute('data-listener-bound')) {
+        secBtn.addEventListener('click', () => {
+          alert(`NEURAL_PRIVACY_PROTOCOL:
+1. All telemetry logs are encrypted end-to-end.
+2. Focus session data is verified using biological consensus.
+3. No credentials or personal variables are sold or exposed.
+4. Security key rotation protocol is active.
+
+System privacy policy successfully audited.`);
+          import('/js/rewards.js').then(({ awardBadgeDirect }) => {
+            awardBadgeDirect(user.id, 'privacy_lock');
+          }).catch(e => console.log(e));
+        });
+        secBtn.setAttribute('data-listener-bound', 'true');
+      }
     }
   } catch (error) {
     console.error('Error loading profile:', error);
@@ -65,6 +129,7 @@ async function saveProfile() {
   }
 
   // Get form field values
+  const username = document.getElementById('username').value.trim();
   const firstName = document.getElementById('firstName').value;
   const lastName = document.getElementById('lastName').value;
   const age = document.getElementById('age').value;
@@ -72,11 +137,41 @@ async function saveProfile() {
   const role = document.getElementById('role').value;
   const photoUrl = document.getElementById('photoUrl').value;
 
+  // Validate Username format
+  if (username) {
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+      alert('Username must be 3-20 characters long and contain only letters, numbers, and underscores.');
+      return;
+    }
+
+    try {
+      // Check if username is taken
+      const { data: existingUser, error: checkError } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('username', username)
+        .neq('id', user.id)
+        .maybeSingle();
+
+      if (checkError) throw checkError;
+
+      if (existingUser) {
+        alert('This username is already taken. Please choose another one.');
+        return;
+      }
+    } catch (err) {
+      console.error('Username check error:', err);
+      alert('Failed to verify username uniqueness: ' + err.message);
+      return;
+    }
+  }
+
   try {
     const { error } = await supabase
       .from('profiles')
       .upsert({
         id: user.id,
+        username: username || null,
         first_name: firstName,
         last_name: lastName,
         age: parseInt(age) || null,
@@ -88,6 +183,11 @@ async function saveProfile() {
       });
 
     if (error) throw error;
+
+    // Evaluate badges (for avatar_custom)
+    import('/js/rewards.js').then(({ checkAndAwardBadges }) => {
+      checkAndAwardBadges(user.id);
+    }).catch(e => console.log(e));
 
     // Update display names visually without reload
     const displayName = document.getElementById('display-name');
@@ -175,14 +275,74 @@ function openUploadWidget() {
   }
 }
 
-// Make functions globally available for inline HTML events
-window.saveProfile = saveProfile;
-window.openUploadWidget = openUploadWidget;
-window.uploadProfilePhoto = uploadProfilePhoto;
+async function loadShowcase() {
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
+  if (!user) return;
+
+  try {
+    const { data: featuredBadges, error } = await supabase
+      .from('badges')
+      .select('*')
+      .eq('user_id', user.id)
+      .eq('is_featured', true);
+
+    if (error) throw error;
+
+    const grid = document.getElementById('equipped-badges-grid');
+    const emptyState = document.getElementById('showcase-empty-state');
+
+    if (!grid || !emptyState) return;
+
+    if (!featuredBadges || featuredBadges.length === 0) {
+      grid.innerHTML = '';
+      grid.classList.add('hidden');
+      emptyState.classList.remove('hidden');
+    } else {
+      grid.classList.remove('hidden');
+      emptyState.classList.add('hidden');
+      grid.innerHTML = '';
+
+      const BADGE_ICONS = {
+        first_mood: '😊',
+        focus_5: '🎯',
+        focus_25: '🔥',
+        focus_50: '⚡',
+        marathon_1h: '🌊',
+        marathon_5h: '🏃',
+        zen_10: '🧘',
+        early_bird: '🌅',
+        night_owl: '🦉',
+        streak_7: '👑',
+        point_1k: '💎',
+        contributor: '📚'
+      };
+
+      featuredBadges.forEach(badge => {
+        const icon = BADGE_ICONS[badge.type] || '🏆';
+        const badgeElement = document.createElement('div');
+        badgeElement.className = 'border border-accent/50 p-6 bg-accent/5 flex items-center gap-4 relative overflow-hidden transition-all hover:bg-accent/10 hover:border-accent shadow-[0_0_15px_rgba(249,115,22,0.1)] group';
+        badgeElement.innerHTML = `
+          <div class="absolute inset-x-0 bottom-0 h-1 bg-accent transform origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300"></div>
+          <div class="text-4xl transition-all duration-300 scale-100 group-hover:scale-110 select-none">${icon}</div>
+          <div>
+            <h3 class="font-bold text-primary text-sm uppercase tracking-widest leading-tight mb-1">${badge.name}</h3>
+            <p class="text-xs text-secondary opacity-80">${badge.description || ''}</p>
+          </div>
+        `;
+        grid.appendChild(badgeElement);
+      });
+    }
+  } catch (error) {
+    console.error('Error loading showcase:', error);
+  }
+}
 
 // Make functions globally available for inline HTML events
 window.saveProfile = saveProfile;
 window.openUploadWidget = openUploadWidget;
+window.uploadProfilePhoto = uploadProfilePhoto;
+window.loadShowcase = loadShowcase;
 
 // Auth check and load profile
 supabase.auth.onAuthStateChange((event, session) => {

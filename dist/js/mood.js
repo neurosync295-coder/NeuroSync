@@ -167,12 +167,25 @@ export async function handleUserMessage(message, chatWindow, chatInput) {
     await new Promise(r => setTimeout(r, 800 + Math.random() * 400));
     typing.remove();
 
-    // AI Response
-    const reply = localResponses[conversationState.convStep]?.(conversationState.currentMood || 'Calm') || localResponses.default();
+    // AI Response (check for coping widget commands)
+    let reply = '';
+    const cleanMsg = message.trim().toUpperCase();
+    if (cleanMsg === 'BREATH_SYNC') {
+        reply = `INITIATING_BREATH_SYNC: Respiration synchronization sequence active. Follow the breathing node guidelines.\n\n[WIDGET:BREATHING]`;
+    } else if (cleanMsg === 'SENSORY_GROUNDING') {
+        reply = `INITIATING_SENSORY_GROUNDING: Activating 5-4-3-2-1 spatial grounding sensors.\n\n[WIDGET:ANXIETY_COPING]`;
+    } else if (cleanMsg === 'MUSCLE_RELAX') {
+        reply = `INITIATING_MUSCLE_RELAXATION: Commencing nodal physical decompression.\n\n[WIDGET:STRESS_COPING]`;
+    } else if (cleanMsg === 'COOL_DOWN') {
+        reply = `INITIATING_COOL_DOWN: Thermal cooling sequence active. Please initiate countdown.\n\n[WIDGET:ANGER_COPING]`;
+    } else {
+        reply = localResponses[conversationState.convStep]?.(conversationState.currentMood || 'Calm') || localResponses.default();
+        conversationState.convStep++;
+    }
+    
     appendMessageToUI(reply, 'bot', chatWindow);
     conversationState.conversationHistory.push({ role: 'bot', content: reply, ts: new Date() });
 
-    conversationState.convStep++;
     updateQuickReplies();
 }
 
@@ -193,11 +206,36 @@ function appendMessageToUI(text, role, chatWindow) {
     wrap.className = `msg-wrap msg-anim role-${role}`;
 
     if (role === 'bot') {
+        let cleanText = text;
+        let widgetType = null;
+        
+        if (text.includes('[WIDGET:BREATHING]')) {
+            cleanText = text.replace('[WIDGET:BREATHING]', '');
+            widgetType = 'BREATHING';
+        } else if (text.includes('[WIDGET:ANXIETY_COPING]')) {
+            cleanText = text.replace('[WIDGET:ANXIETY_COPING]', '');
+            widgetType = 'ANXIETY_COPING';
+        } else if (text.includes('[WIDGET:STRESS_COPING]')) {
+            cleanText = text.replace('[WIDGET:STRESS_COPING]', '');
+            widgetType = 'STRESS_COPING';
+        } else if (text.includes('[WIDGET:ANGER_COPING]')) {
+            cleanText = text.replace('[WIDGET:ANGER_COPING]', '');
+            widgetType = 'ANGER_COPING';
+        }
+
         wrap.innerHTML = `
             <div class="bot-avatar-mini">
                 <span class="material-symbols-outlined">smart_toy</span>
             </div>
-            <div class="msg-bubble bot-bubble">${formatTacticalText(text)}</div>`;
+            <div class="msg-bubble bot-bubble">
+                <div class="message-text-content">${formatTacticalText(cleanText)}</div>
+                <div class="widget-container mt-4"></div>
+            </div>`;
+            
+        if (widgetType) {
+            const widgetContainer = wrap.querySelector('.widget-container');
+            renderCopingWidget(widgetType, widgetContainer);
+        }
     } else {
         wrap.innerHTML = `<div class="msg-bubble user-bubble">${escapeTacticalHtml(text)}</div>`;
     }
@@ -236,9 +274,23 @@ function updateQuickReplies() {
 
     qrContainer.innerHTML = '';
     let options = [];
-    if (conversationState.convStep === 1) options = ["TELL_ME_MORE", "WHAT_CAN_I_DO", "I_AM_SYNCED"];
-    else if (conversationState.convStep === 2) options = ["EXEC_JOURNAL", "PROPOSE_TIPS", "LOG_ANOTHER"];
-    else options = ["NEW_SCAN", "VIEW_TELEMETRY", "TERMINATE"];
+    const mood = conversationState.currentMood;
+
+    if (conversationState.convStep === 1) {
+        if (mood === 'Anxious') {
+            options = ["SENSORY_GROUNDING", "BREATH_SYNC", "EXEC_JOURNAL"];
+        } else if (mood === 'Stressed') {
+            options = ["MUSCLE_RELAX", "BREATH_SYNC", "EXEC_JOURNAL"];
+        } else if (mood === 'Angry') {
+            options = ["COOL_DOWN", "BREATH_SYNC", "EXEC_JOURNAL"];
+        } else {
+            options = ["TELL_ME_MORE", "WHAT_CAN_I_DO", "I_AM_SYNCED"];
+        }
+    } else if (conversationState.convStep === 2) {
+        options = ["EXEC_JOURNAL", "PROPOSE_TIPS", "LOG_ANOTHER"];
+    } else {
+        options = ["NEW_SCAN", "VIEW_TELEMETRY", "TERMINATE"];
+    }
 
     options.forEach(opt => {
         const btn = document.createElement('button');
@@ -259,4 +311,229 @@ export function resetConversationUI() {
     const qrContainer = document.getElementById('quick-replies');
     if (qrContainer) qrContainer.classList.add('hidden');
     document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+}
+
+function renderCopingWidget(type, container) {
+    if (type === 'BREATHING') {
+        container.innerHTML = `
+            <div class="border border-accent p-6 bg-accent/5 font-mono text-xs w-full max-w-sm space-y-4">
+                <div class="text-[10px] uppercase font-black text-accent tracking-[0.2em]">Coping Protocol: Breath_Sync</div>
+                <div class="flex items-center justify-center py-6">
+                    <div id="breath-circle" class="w-16 h-16 rounded-full border-4 border-accent flex items-center justify-center text-[8px] font-bold text-accent transition-all duration-[4000ms] ease-in-out">
+                        READY
+                    </div>
+                </div>
+                <div id="breath-instructions" class="text-center font-bold uppercase tracking-wider text-primary">Click Start to Begin</div>
+                <div id="breath-progress" class="text-center text-[10px] text-secondary">Cycles: 0/4</div>
+                <button type="button" id="start-breath-btn" class="w-full border border-accent bg-accent/10 text-accent font-black py-2 uppercase hover:bg-accent hover:text-white transition-all cursor-pointer">Start Protocol</button>
+            </div>
+        `;
+        const startBtn = container.querySelector('#start-breath-btn');
+        const circle = container.querySelector('#breath-circle');
+        const instructions = container.querySelector('#breath-instructions');
+        const progress = container.querySelector('#breath-progress');
+        
+        let cycle = 0;
+        let breathInterval = null;
+        
+        startBtn.addEventListener('click', () => {
+            startBtn.style.display = 'none';
+            instructions.textContent = 'Breathe In...';
+            circle.style.transform = 'scale(2)';
+            
+            let phase = 0; // 0: inhale, 1: hold, 2: exhale
+            breathInterval = setInterval(() => {
+                phase = (phase + 1) % 3;
+                if (phase === 0) {
+                    cycle++;
+                    progress.textContent = `Cycles: ${cycle}/4`;
+                    if (cycle >= 4) {
+                        clearInterval(breathInterval);
+                        instructions.textContent = 'Sync Complete. Respiration balanced.';
+                        circle.style.transform = 'scale(1)';
+                        circle.textContent = 'DONE';
+                        awardCopingBadge('breath');
+                        return;
+                    }
+                    instructions.textContent = 'Breathe In...';
+                    circle.style.transform = 'scale(2)';
+                } else if (phase === 1) {
+                    instructions.textContent = 'Hold...';
+                } else if (phase === 2) {
+                    instructions.textContent = 'Breathe Out...';
+                    circle.style.transform = 'scale(1)';
+                }
+            }, 4000);
+        });
+    } else if (type === 'ANXIETY_COPING') {
+        const prompts = [
+            "Identify 5 things you can see around you.",
+            "Identify 4 things you can feel / touch.",
+            "Identify 3 things you can hear.",
+            "Identify 2 things you can smell.",
+            "Identify 1 thing you can taste."
+        ];
+        container.innerHTML = `
+            <div class="border border-accent p-6 bg-accent/5 font-mono text-xs w-full max-w-sm space-y-4">
+                <div class="text-[10px] uppercase font-black text-accent tracking-[0.2em]">Coping Protocol: Sensory Grounding</div>
+                <div class="space-y-2">
+                    <p id="grounding-prompt" class="font-bold text-primary uppercase">${prompts[0]}</p>
+                    <input type="text" id="grounding-input" class="w-full bg-obsidian border border-primary p-2 text-primary focus:border-accent outline-none" placeholder="Type here..." />
+                </div>
+                <div class="flex justify-between items-center text-[10px] text-secondary">
+                    <span id="grounding-step-display">Step 1/5</span>
+                    <button type="button" id="next-grounding-btn" class="border border-accent px-4 py-1 hover:bg-accent hover:text-slate-950 transition-all uppercase cursor-pointer">Next</button>
+                </div>
+            </div>
+        `;
+        const promptEl = container.querySelector('#grounding-prompt');
+        const inputEl = container.querySelector('#grounding-input');
+        const stepEl = container.querySelector('#grounding-step-display');
+        const nextBtn = container.querySelector('#next-grounding-btn');
+        
+        let step = 0;
+        nextBtn.addEventListener('click', () => {
+            if (!inputEl.value.trim()) {
+                alert('Please input sensory telemetry.');
+                return;
+            }
+            step++;
+            if (step < 5) {
+                promptEl.textContent = prompts[step];
+                inputEl.value = '';
+                stepEl.textContent = `Step ${step+1}/5`;
+            } else {
+                container.innerHTML = `
+                    <div class="border border-accent p-6 bg-accent/5 font-mono text-xs w-full max-w-sm text-center space-y-2">
+                        <span class="text-3xl select-none">🛡️</span>
+                        <div class="text-[10px] uppercase font-black text-accent tracking-[0.2em]">Sensory Sync Complete</div>
+                        <p class="text-primary uppercase font-bold">Panic Defused. Sensory telemetry stable.</p>
+                    </div>
+                `;
+                awardCopingBadge('coping_anxiety');
+            }
+        });
+    } else if (type === 'STRESS_COPING') {
+        container.innerHTML = `
+            <div class="border border-accent p-6 bg-accent/5 font-mono text-xs w-full max-w-sm space-y-4">
+                <div class="text-[10px] uppercase font-black text-accent tracking-[0.2em]">Coping Protocol: Progressive Release</div>
+                <div class="space-y-2 text-center py-4">
+                    <p id="stress-instruction" class="font-bold text-primary uppercase">Tense your shoulders tightly for 5 seconds...</p>
+                    <div id="stress-timer" class="text-3xl font-black text-accent">5</div>
+                </div>
+                <button type="button" id="stress-next-btn" class="w-full border border-accent bg-accent/10 text-accent font-black py-2 uppercase hover:bg-accent hover:text-white transition-all cursor-pointer">Begin Release</button>
+            </div>
+        `;
+        const instructionEl = container.querySelector('#stress-instruction');
+        const timerEl = container.querySelector('#stress-timer');
+        const nextBtn = container.querySelector('#stress-next-btn');
+        
+        let phase = 0;
+        let timer = 5;
+        let interval = null;
+        
+        const steps = [
+            { text: "Tense your shoulders and neck tightly...", t: 5 },
+            { text: "Release and breathe out slowly. Feel the tension melt.", t: 5 },
+            { text: "Clench your fists and forearms tightly...", t: 5 },
+            { text: "Release completely. Let your hands go limp.", t: 5 },
+            { text: "Tense your jaw and facial muscles...", t: 5 },
+            { text: "Release. Take a deep breath and let everything drop.", t: 5 }
+        ];
+        
+        nextBtn.addEventListener('click', () => {
+            nextBtn.style.display = 'none';
+            runStressPhase();
+        });
+        
+        function runStressPhase() {
+            if (phase >= steps.length) {
+                container.innerHTML = `
+                    <div class="border border-accent p-6 bg-accent/5 font-mono text-xs w-full max-w-sm text-center space-y-2">
+                        <span class="text-3xl select-none">🍃</span>
+                        <div class="text-[10px] uppercase font-black text-accent tracking-[0.2em]">Stress Release Complete</div>
+                        <p class="text-primary uppercase font-bold">Stress Relieved. Load balancing active.</p>
+                    </div>
+                `;
+                awardCopingBadge('coping_stress');
+                return;
+            }
+            
+            instructionEl.textContent = steps[phase].text;
+            timer = steps[phase].t;
+            timerEl.textContent = timer;
+            
+            interval = setInterval(() => {
+                timer--;
+                timerEl.textContent = timer;
+                if (timer <= 0) {
+                    clearInterval(interval);
+                    phase++;
+                    runStressPhase();
+                }
+            }, 1000);
+        }
+    } else if (type === 'ANGER_COPING') {
+        container.innerHTML = `
+            <div class="border border-accent p-6 bg-accent/5 font-mono text-xs w-full max-w-sm space-y-4">
+                <div class="text-[10px] uppercase font-black text-accent tracking-[0.2em]">Coping Protocol: Cool Down</div>
+                <div class="space-y-2 text-center py-4">
+                    <p id="anger-instruction" class="font-bold text-primary uppercase">Thermal cooling required. Prepare for sys pause.</p>
+                    <div id="anger-timer" class="text-4xl font-black text-accent">10</div>
+                </div>
+                <button type="button" id="anger-start-btn" class="w-full border border-accent bg-accent/10 text-accent font-black py-2 uppercase hover:bg-accent hover:text-white transition-all cursor-pointer">Initiate Cooling</button>
+            </div>
+        `;
+        const instructionEl = container.querySelector('#anger-instruction');
+        const timerEl = container.querySelector('#anger-timer');
+        const startBtn = container.querySelector('#anger-start-btn');
+        
+        let timer = 10;
+        let interval = null;
+        
+        startBtn.addEventListener('click', () => {
+            startBtn.style.display = 'none';
+            instructionEl.textContent = 'SYSTEM_PAUSE: Inhaling and cooling. Do not react.';
+            
+            interval = setInterval(() => {
+                timer--;
+                timerEl.textContent = timer;
+                
+                // Color cooling visual effect
+                const progressPct = timer / 10;
+                container.firstElementChild.style.borderColor = `rgba(249, 115, 22, ${progressPct})`;
+                
+                if (timer <= 0) {
+                    clearInterval(interval);
+                    container.innerHTML = `
+                        <div class="border border-accent p-6 bg-accent/5 font-mono text-xs w-full max-w-sm text-center space-y-2">
+                            <span class="text-3xl select-none">❄️</span>
+                            <div class="text-[10px] uppercase font-black text-accent tracking-[0.2em]">Anger Cool Down Complete</div>
+                            <p class="text-primary uppercase font-bold">Cool Head. Thermal dissipation complete.</p>
+                        </div>
+                    `;
+                    awardCopingBadge('coping_anger');
+                }
+            }, 1000);
+        });
+    }
+}
+
+function awardCopingBadge(badgeType) {
+    import('/js/supabase.js').then(async ({ supabase: supabaseClient }) => {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (session?.user) {
+            import('/js/rewards.js').then(({ awardBadgeDirect }) => {
+                if (badgeType === 'breath') {
+                    const count = parseInt(localStorage.getItem('ns-breathing-count') || '0') + 1;
+                    localStorage.setItem('ns-breathing-count', count.toString());
+                    awardBadgeDirect(session.user.id, 'breath_1');
+                    if (count >= 10) awardBadgeDirect(session.user.id, 'breath_10');
+                    if (count >= 30) awardBadgeDirect(session.user.id, 'breather_pro');
+                } else {
+                    awardBadgeDirect(session.user.id, badgeType);
+                }
+            });
+        }
+    });
 }

@@ -47,7 +47,7 @@
     <main class="flex-1 p-6 transition-all duration-300 w-full" id="main-content">
         <div class="max-w-5xl mx-auto space-y-8 lg:space-y-12 pb-12">
             <!-- Header -->
-            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-primary pb-6">
                 <div>
                     <h1 class="text-4xl md:text-5xl font-bold tracking-tight text-primary mb-2 flex items-center gap-3">
                         <span
@@ -55,6 +55,12 @@
                         Your Rewards
                     </h1>
                     <p class="text-secondary text-lg">Track your progress, unlock achievements, and level up.</p>
+                </div>
+                <div>
+                    <button id="share-progress-btn" class="border border-accent bg-[var(--accent-signal-dim)] text-accent hover:bg-accent hover:text-white py-3 px-6 rounded-none text-xs font-bold uppercase tracking-widest transition-all focus:outline-none flex items-center gap-2 cursor-pointer shadow-[0_0_15px_rgba(249,115,22,0.15)]">
+                        <span class="material-symbols-outlined text-sm font-bold">share</span>
+                        Share Stats
+                    </button>
                 </div>
             </div>
 
@@ -231,6 +237,38 @@
             </div>
         </div>
     </main>
+
+    <!-- Badge Detail Modal -->
+    <div id="badge-detail-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center z-[999] hidden p-4 animate-fade-in">
+        <div class="bg-black border-2 border-primary max-w-md w-full p-8 relative shadow-[0_0_50px_rgba(0,0,0,0.8)]">
+            <!-- Asymmetric Close Button -->
+            <button id="close-modal-btn" class="absolute -top-3 -right-3 bg-primary border border-primary text-secondary hover:text-accent hover:border-accent w-10 h-10 flex items-center justify-center font-black transition-all">
+                <span class="material-symbols-outlined font-bold text-sm">close</span>
+            </button>
+            
+            <!-- Content -->
+            <div class="text-center space-y-6">
+                <!-- Large Icon -->
+                <div id="modal-badge-icon" class="text-8xl select-none animate-pulse">🔒</div>
+                
+                <div class="space-y-2">
+                    <span id="modal-badge-status-tag" class="inline-block text-[10px] uppercase font-black tracking-[0.2em] px-2 py-0.5 border border-primary text-muted">Locked</span>
+                    <h2 id="modal-badge-name" class="text-3xl font-black text-primary uppercase tracking-tight">Badge Name</h2>
+                </div>
+                
+                <p id="modal-badge-description" class="text-secondary text-sm leading-relaxed">This is the badge description explaining how it is earned or what it signifies.</p>
+                
+                <!-- Action Buttons -->
+                <div class="pt-4 space-y-3">
+                    <button id="modal-feature-btn" class="w-full border-2 border-accent bg-[var(--accent-signal-dim)] text-accent hover:bg-accent hover:text-white font-black py-3 uppercase tracking-widest transition-colors flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined font-bold text-sm">workspace_premium</span>
+                        Feature on Profile
+                    </button>
+                    <p id="modal-feature-limit-msg" class="text-[10px] text-accent uppercase font-bold tracking-wider hidden">Showcase Limit (Max 4) Reached</p>
+                </div>
+            </div>
+        </div>
+    </div>
 </body>
 
 </html>

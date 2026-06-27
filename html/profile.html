@@ -61,6 +61,7 @@
             <div class="border-l-4 border-accent pl-5 mb-8">
               <h2 class="text-4xl font-bold text-primary tracking-tight" id="display-name">Loading...</h2>
               <p class="text-secondary text-xs uppercase tracking-widest font-black mt-2" id="display-role">Student</p>
+              <p class="text-accent text-xs font-mono mt-2 select-all">UID: <span id="display-uid">------</span></p>
             </div>
 
             <!-- Decorative tech details -->
@@ -68,6 +69,10 @@
               <p>ID_SEC: 0x892A</p>
               <p>STATUS: ACTIVE</p>
               <p>SYNC_RATE: 100%</p>
+              <button id="security-protocol-btn" class="mt-6 border border-accent bg-[var(--accent-signal-dim)] text-accent hover:bg-accent hover:text-white py-3 px-4 rounded-none text-[9px] font-bold uppercase tracking-widest transition-all focus:outline-none w-full text-left flex items-center justify-between cursor-pointer shadow-[0_0_15px_rgba(249,115,22,0.15)]">
+                <span>SECURITY_PROTOCOLS</span>
+                <span class="material-symbols-outlined text-xs">vpn_key</span>
+              </button>
               <div class="w-full h-px bg-white/10 mt-6 pt-4 border-b border-primary"></div>
             </div>
           </div>
@@ -79,9 +84,16 @@
               class="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-12 border-b border-primary pb-6">
               <div>
                 <h1 class="text-[10px] uppercase tracking-[0.2em] text-accent font-bold mb-2">Systems / Identity</h1>
-                <h3 class="text-3xl font-bold text-primary">Personal Data</h3>
+                <div class="flex gap-6 mt-2">
+                  <button id="tab-personal-data" class="text-3xl font-bold text-primary border-b-2 border-accent pb-1 focus:outline-none transition-all">
+                    Personal Data
+                  </button>
+                  <button id="tab-showcase" class="text-3xl font-bold text-muted pb-1 focus:outline-none transition-all">
+                    Showcase
+                  </button>
+                </div>
               </div>
-              <div class="flex gap-3 mt-6 sm:mt-0">
+              <div class="flex gap-3 mt-6 sm:mt-0 transition-opacity duration-300" id="profile-action-buttons">
                 <button id="edit-button"
                   class="border border-primary text-secondary hover:text-primary hover:border-accent hover:bg-[var(--accent-signal-dim)] py-2 px-6 rounded-none text-xs font-bold uppercase tracking-widest transition-all focus:outline-none">
                   Access Data
@@ -94,70 +106,102 @@
               </div>
             </div>
 
-            <form id="profile-form" class="space-y-8">
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10">
+            <!-- Tab 1: Personal Data Form Container -->
+            <div id="personal-data-container">
+              <form id="profile-form" class="space-y-8">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10">
 
-                <!-- Brutalist Input 1 -->
-                <div class="relative group">
-                  <input type="text" id="firstName" readonly placeholder=" "
-                    class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-muted transition-colors">
-                  <label for="firstName"
-                    class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">First
-                    Name</label>
+                  <!-- Username Brutalist Input -->
+                  <div class="relative group">
+                    <input type="text" id="username" readonly placeholder=" "
+                      class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-muted transition-colors">
+                    <label for="username"
+                      class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Username</label>
+                    <span id="username-validation-msg" class="absolute bottom-[-20px] left-0 text-[9px] uppercase tracking-wider hidden"></span>
+                  </div>
+
+                  <!-- Brutalist Input 1 -->
+                  <div class="relative group">
+                    <input type="text" id="firstName" readonly placeholder=" "
+                      class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-muted transition-colors">
+                    <label for="firstName"
+                      class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">First
+                      Name</label>
+                  </div>
+
+                  <!-- Brutalist Input 2 -->
+                  <div class="relative group">
+                    <input type="text" id="lastName" readonly placeholder=" "
+                      class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-muted transition-colors">
+                    <label for="lastName"
+                      class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Last
+                      Name</label>
+                  </div>
+
+                  <!-- Brutalist Input 3 -->
+                  <div class="relative group">
+                    <input type="number" id="age" readonly placeholder=" "
+                      class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-muted transition-colors">
+                    <label for="age"
+                      class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Age
+                      / Cycle</label>
+                  </div>
+
+                  <!-- Brutalist Select: Class -->
+                  <div class="relative group">
+                    <select id="classGrade" disabled
+                      class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer disabled:text-muted transition-colors cursor-pointer">
+                      <option value="" class="bg-secondary text-primary" disabled selected>Select Class</option>
+                      <option value="Class 9" class="bg-secondary text-primary">Class 9</option>
+                      <option value="Class 10" class="bg-secondary text-primary">Class 10</option>
+                      <option value="Class 11" class="bg-secondary text-primary">Class 11</option>
+                      <option value="Class 12" class="bg-secondary text-primary">Class 12</option>
+                    </select>
+                    <label for="classGrade"
+                      class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Class
+                      Level</label>
+                  </div>
+
+                  <!-- Brutalist Select -->
+                  <div class="relative group md:col-span-2 mt-4 pt-4 border-t border-dashed border-primary">
+                    <p class="text-[10px] uppercase font-bold tracking-[0.2em] text-muted mb-4 opacity-70">System
+                      Privileges</p>
+                    <select id="role" disabled
+                      class="block w-full bg-transparent border-l-4 border-y-0 border-r-0 border-primary text-primary text-xl px-4 py-3 focus:outline-none focus:ring-0 focus:border-accent peer disabled:text-muted transition-colors appearance-none cursor-pointer">
+                      <option value="Student" class="bg-secondary text-primary">Student User</option>
+                      <option value="Teacher" class="bg-secondary text-primary">Teacher Admin</option>
+                      <option value="Parent" class="bg-secondary text-primary">Parent Observer</option>
+                    </select>
+                  </div>
+
+                  <input id="photoUrl" type="hidden" />
+                  <input type="file" id="profile-photo-input" accept="image/*" class="hidden" />
                 </div>
-
-                <!-- Brutalist Input 2 -->
-                <div class="relative group">
-                  <input type="text" id="lastName" readonly placeholder=" "
-                    class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-muted transition-colors">
-                  <label for="lastName"
-                    class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Last
-                    Name</label>
+                <div id="message"
+                  class="hidden p-4 bg-[var(--accent-signal-dim)] border-l-4 border-accent text-primary uppercase text-xs tracking-widest font-bold font-mono">
                 </div>
+              </form>
+            </div>
 
-                <!-- Brutalist Input 3 -->
-                <div class="relative group">
-                  <input type="number" id="age" readonly placeholder=" "
-                    class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer readonly:text-muted transition-colors">
-                  <label for="age"
-                    class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Age
-                    / Cycle</label>
+            <!-- Tab 2: Badge Showcase Container -->
+            <div id="badge-showcase-container" class="hidden space-y-8">
+              <div class="flex flex-col gap-6">
+                <!-- Grid for equipped badges -->
+                <div id="equipped-badges-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <!-- Dynamic content populated via JS -->
                 </div>
-
-                <!-- Brutalist Select: Class -->
-                <div class="relative group">
-                  <select id="classGrade" disabled
-                    class="block w-full bg-transparent border-0 border-b border-primary text-primary text-xl px-0 py-3 appearance-none focus:outline-none focus:ring-0 focus:border-accent peer disabled:text-muted transition-colors cursor-pointer">
-                    <option value="" class="bg-secondary text-primary" disabled selected>Select Class</option>
-                    <option value="Class 9" class="bg-secondary text-primary">Class 9</option>
-                    <option value="Class 10" class="bg-secondary text-primary">Class 10</option>
-                    <option value="Class 11" class="bg-secondary text-primary">Class 11</option>
-                    <option value="Class 12" class="bg-secondary text-primary">Class 12</option>
-                  </select>
-                  <label for="classGrade"
-                    class="absolute text-xs uppercase font-bold tracking-widest text-muted duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-accent peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Class
-                    Level</label>
+                
+                <!-- Empty state if no badges equipped -->
+                <div id="showcase-empty-state" class="border border-dashed border-primary p-12 text-center flex flex-col items-center justify-center hidden">
+                  <span class="text-6xl mb-4 opacity-30 select-none">🏆</span>
+                  <h4 class="text-xl font-bold uppercase tracking-widest text-primary mb-2">No Showcased Badges</h4>
+                  <p class="text-secondary text-sm max-w-sm mb-6">Equip earned achievements from your Rewards page to display them on your profile card.</p>
+                  <a href="/html/rewards.html" class="border border-accent text-accent hover:bg-accent hover:text-white py-2.5 px-6 rounded-none text-xs font-bold uppercase tracking-widest transition-all">
+                    Go to Rewards
+                  </a>
                 </div>
-
-                <!-- Brutalist Select -->
-                <div class="relative group md:col-span-2 mt-4 pt-4 border-t border-dashed border-primary">
-                  <p class="text-[10px] uppercase font-bold tracking-[0.2em] text-muted mb-4 opacity-70">System
-                    Privileges</p>
-                  <select id="role" disabled
-                    class="block w-full bg-transparent border-l-4 border-y-0 border-r-0 border-primary text-primary text-xl px-4 py-3 focus:outline-none focus:ring-0 focus:border-accent peer disabled:text-muted transition-colors appearance-none cursor-pointer">
-                    <option value="Student" class="bg-secondary text-primary">Student User</option>
-                    <option value="Teacher" class="bg-secondary text-primary">Teacher Admin</option>
-                    <option value="Parent" class="bg-secondary text-primary">Parent Observer</option>
-                  </select>
-                </div>
-
-                <input id="photoUrl" type="hidden" />
-                <input type="file" id="profile-photo-input" accept="image/*" class="hidden" />
               </div>
-              <div id="message"
-                class="hidden p-4 bg-[var(--accent-signal-dim)] border-l-4 border-accent text-primary uppercase text-xs tracking-widest font-bold font-mono">
-              </div>
-            </form>
+            </div>
           </div>
         </div>
       </div>
@@ -205,6 +249,40 @@
 
       changePhotoBtn.addEventListener('click', () => {
         if (typeof openUploadWidget === 'function') openUploadWidget();
+      });
+
+      // Tab switching
+      const tabPersonalData = document.getElementById('tab-personal-data');
+      const tabShowcase = document.getElementById('tab-showcase');
+      const personalDataContainer = document.getElementById('personal-data-container');
+      const badgeShowcaseContainer = document.getElementById('badge-showcase-container');
+      const profileActionButtons = document.getElementById('profile-action-buttons');
+
+      tabPersonalData.addEventListener('click', () => {
+        tabPersonalData.classList.add('border-b-2', 'border-accent', 'text-primary');
+        tabPersonalData.classList.remove('text-muted');
+        tabShowcase.classList.remove('border-b-2', 'border-accent', 'text-primary');
+        tabShowcase.classList.add('text-muted');
+        
+        personalDataContainer.classList.remove('hidden');
+        badgeShowcaseContainer.classList.add('hidden');
+        profileActionButtons.style.opacity = '1';
+        profileActionButtons.style.pointerEvents = 'auto';
+      });
+
+      tabShowcase.addEventListener('click', () => {
+        tabShowcase.classList.add('border-b-2', 'border-accent', 'text-primary');
+        tabShowcase.classList.remove('text-muted');
+        tabPersonalData.classList.remove('border-b-2', 'border-accent', 'text-primary');
+        tabPersonalData.classList.add('text-muted');
+        
+        personalDataContainer.classList.add('hidden');
+        badgeShowcaseContainer.classList.remove('hidden');
+        profileActionButtons.style.opacity = '0';
+        profileActionButtons.style.pointerEvents = 'none';
+        
+        // Trigger load showcase
+        if (typeof loadShowcase === 'function') loadShowcase();
       });
     });
   </script>

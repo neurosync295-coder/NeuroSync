@@ -138,6 +138,9 @@ document.addEventListener('DOMContentLoaded', function () {
       if (rewards) {
         updateXpAndEvolutionUI(rewards.total_points, rewards.avatar_level);
       }
+      
+      // Load active challenge banner if present
+      loadActiveChallengeBanner(user.id, 'active-challenge-banner-container', supabaseClient);
     } else {
       if (connectBtn) {
         connectBtn.textContent = 'Connect';
@@ -270,13 +273,22 @@ document.addEventListener('DOMContentLoaded', function () {
   // ============ BADGE SHOWCASE ============
   async function initBadgeShowcase() {
     const container = document.getElementById('index-badges-container');
-    if (!container) return;
+    const extraContainer = document.getElementById('extra-badges-container');
+    const showMoreBtn = document.getElementById('show-more-badges-btn');
+    const showMoreIcon = document.getElementById('show-more-icon');
+    if (!container || !extraContainer || !showMoreBtn) return;
 
     try {
       const { ALL_BADGES } = await import('./rewards.js');
       
       container.innerHTML = '';
-      ALL_BADGES.forEach(badge => {
+      extraContainer.innerHTML = '';
+
+      // First 24 badges
+      const visibleBadges = ALL_BADGES.slice(0, 24);
+      const remainingBadges = ALL_BADGES.slice(24);
+
+      visibleBadges.forEach(badge => {
         const badgeEl = document.createElement('div');
         badgeEl.className = 'p-6 bg-[#161618] flex flex-col items-center justify-center text-center group hover:bg-[#1D1D20] transition-all duration-300';
         badgeEl.innerHTML = `
@@ -286,10 +298,176 @@ document.addEventListener('DOMContentLoaded', function () {
         `;
         container.appendChild(badgeEl);
       });
+
+      remainingBadges.forEach(badge => {
+        const badgeEl = document.createElement('div');
+        badgeEl.className = 'p-6 bg-[#161618] flex flex-col items-center justify-center text-center group hover:bg-[#1D1D20] transition-all duration-300';
+        badgeEl.innerHTML = `
+          <div class="text-4xl mb-4 grayscale group-hover:grayscale-0 transition-all transform group-hover:scale-110 duration-500">${badge.icon}</div>
+          <h3 class="text-[10px] font-black uppercase tracking-[0.2em] text-primary mb-1">${badge.name}</h3>
+          <p class="text-[8px] text-secondary uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity duration-300">${badge.description}</p>
+        `;
+        extraContainer.appendChild(badgeEl);
+      });
+
+      // Show More Toggle Logic
+      showMoreBtn.addEventListener('click', () => {
+        const isHidden = extraContainer.classList.contains('hidden');
+        if (isHidden) {
+          extraContainer.classList.remove('hidden');
+          // Trigger reflow to start transition
+          extraContainer.offsetHeight;
+          extraContainer.classList.add('opacity-100');
+          if (showMoreBtn.childNodes[0]) {
+            showMoreBtn.childNodes[0].nodeValue = 'Show Less ';
+          }
+          if (showMoreIcon) showMoreIcon.classList.add('rotate-180');
+        } else {
+          extraContainer.classList.add('hidden');
+          extraContainer.classList.remove('opacity-100');
+          if (showMoreBtn.childNodes[0]) {
+            showMoreBtn.childNodes[0].nodeValue = 'Show More ';
+          }
+          if (showMoreIcon) showMoreIcon.classList.remove('rotate-180');
+        }
+      });
+
     } catch (e) {
       console.warn('Badge showcase init failed:', e);
     }
   }
 
   initBadgeShowcase();
+
+  // ============ AMBIENT SOUND CONTROLS ============
+  const btnRain = document.getElementById('btn-rain');
+  const btnNature = document.getElementById('btn-nature');
+  const btnWhiteNoise = document.getElementById('btn-white-noise');
+  const rainSound = document.getElementById('rain-sound');
+  const natureSound = document.getElementById('nature-sound');
+  const whiteNoiseSound = document.getElementById('white-noise-sound');
+  const audioActiveIndicator = document.getElementById('audio-active-indicator');
+
+  function toggleAmbientSound(audioEl, btnEl) {
+    if (!audioEl || !btnEl) return;
+    const audios = [rainSound, natureSound, whiteNoiseSound];
+    const buttons = [btnRain, btnNature, btnWhiteNoise];
+    
+    const wasPlaying = !audioEl.paused;
+    
+    // Stop all first
+    audios.forEach(a => { if (a) { a.pause(); } });
+    buttons.forEach(b => { if (b) { b.classList.remove('border-accent', 'text-accent'); b.classList.add('border-primary', 'text-secondary'); } });
+    if (audioActiveIndicator) audioActiveIndicator.classList.add('hidden');
+    
+    if (!wasPlaying) {
+      audioEl.play().catch(err => console.log('Audio playback blocked by browser:', err));
+      btnEl.classList.remove('border-primary', 'text-secondary');
+      btnEl.classList.add('border-accent', 'text-accent');
+      if (audioActiveIndicator) audioActiveIndicator.classList.remove('hidden');
+      
+      // Track playing state for rewards
+      window.ambientSoundPlaying = audioEl.id;
+    } else {
+      window.ambientSoundPlaying = null;
+    }
+  }
+
+  if (btnRain && rainSound) btnRain.addEventListener('click', () => toggleAmbientSound(rainSound, btnRain));
+  if (btnNature && natureSound) btnNature.addEventListener('click', () => toggleAmbientSound(natureSound, btnNature));
+  if (btnWhiteNoise && whiteNoiseSound) btnWhiteNoise.addEventListener('click', () => toggleAmbientSound(whiteNoiseSound, btnWhiteNoise));
 });
+
+async function loadActiveChallengeBanner(userId, containerId, supabaseClient) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  try {
+    const { data: challenges, error } = await supabaseClient
+      .from('challenges')
+      .select('*')
+      .eq('status', 'active')
+      .or(`creator_id.eq.${userId},competitor_id.eq.${userId}`)
+      .limit(1);
+
+    if (error) throw error;
+
+    if (!challenges || challenges.length === 0) {
+      container.classList.add('hidden');
+      container.innerHTML = '';
+      return;
+    }
+
+    const c = challenges[0];
+
+    const { data: profiles, error: profErr } = await supabaseClient
+      .from('profiles')
+      .select('id, first_name, last_name, username')
+      .in('id', [c.creator_id, c.competitor_id]);
+
+    if (profErr) throw profErr;
+
+    const p1 = profiles?.find(p => p.id === c.creator_id) || { first_name: 'Unknown', last_name: 'User', username: 'user' };
+    const p2 = profiles?.find(p => p.id === c.competitor_id) || { first_name: 'Unknown', last_name: 'User', username: 'user' };
+
+    const isCreator = c.creator_id === userId;
+    const opponent = isCreator ? p2 : p1;
+    const myPoints = isCreator ? c.creator_points : c.competitor_points;
+    const oppPoints = isCreator ? c.competitor_points : c.creator_points;
+
+    // Time left
+    const end = new Date(c.end_date);
+    const now = new Date();
+    const diffMs = end - now;
+    let timeLeftText = 'EXPIRED';
+    if (diffMs > 0) {
+      const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+      timeLeftText = days > 0 ? `${days}d ${hours}h left` : `${hours}h ${mins}m left`;
+    }
+
+    const maxPoints = Math.max(myPoints, oppPoints, 10);
+    const myPercent = (myPoints / maxPoints) * 100;
+    const oppPercent = (oppPoints / maxPoints) * 100;
+
+    const challengeTypesNames = {
+      highest_focus_time: 'Highest Focus Time',
+      most_focus_sessions: 'Most Focus Sessions',
+      longest_single_session: 'Longest Focus Session'
+    };
+
+    container.innerHTML = `
+      <div class="border border-accent/40 bg-accent/5 p-4 flex flex-col md:flex-row justify-between items-center gap-6 shadow-[0_0_15px_rgba(249,115,22,0.05)] rounded-none">
+        <div class="flex-grow w-full md:w-auto">
+          <div class="flex items-center gap-3 mb-1">
+            <span class="text-[9px] font-black uppercase tracking-[0.2em] text-accent animate-pulse">COGNITIVE SYNC CHALLENGE // ACTIVE_RELAY</span>
+            <span class="text-[8px] font-mono text-zinc-500 uppercase">${timeLeftText}</span>
+          </div>
+          <h4 class="text-xs font-bold text-primary uppercase">VS ${opponent.first_name || ''} ${opponent.last_name || ''} // ${challengeTypesNames[c.challenge_type]}</h4>
+          
+          <!-- Progress bar comparing both -->
+          <div class="mt-3 flex items-center gap-3 w-full max-w-md">
+            <span class="text-[9px] font-mono font-bold text-accent min-w-[30px]">YOU (${myPoints})</span>
+            <div class="flex-grow h-2 bg-primary/20 border border-primary/40 flex">
+              <div class="bg-accent h-full text-right" style="width: ${myPercent}%"></div>
+            </div>
+            <div class="flex-grow h-2 bg-primary/20 border border-primary/40 flex justify-end">
+              <div class="bg-zinc-600 h-full" style="width: ${oppPercent}%"></div>
+            </div>
+            <span class="text-[9px] font-mono text-secondary min-w-[30px] text-right">${opponent.first_name ? opponent.first_name.toUpperCase() : 'OPP'} (${oppPoints})</span>
+          </div>
+        </div>
+        
+        <div class="w-full md:w-auto flex justify-end">
+          <a href="/html/social.html" class="border border-accent text-accent hover:bg-accent hover:text-black py-2 px-5 text-[9px] font-bold uppercase tracking-widest transition-all">
+            Open Social Sync
+          </a>
+        </div>
+      </div>
+    `;
+    container.classList.remove('hidden');
+  } catch (err) {
+    console.error('Error loading active challenge banner:', err);
+  }
+}

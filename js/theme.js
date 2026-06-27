@@ -316,6 +316,16 @@ function applyTheme(themeKey) {
                 // Toggle: if currently light, switch to last saved dark theme; if currently dark, switch to light.
                 const newTheme = (current === 'light') ? (localStorage.getItem('ns-last-dark-theme') || 'dark') : 'light';
                 applyTheme(newTheme);
+
+                // Award Chameleon badge if user is logged in
+                import('/js/supabase.js').then(async ({ supabase }) => {
+                    const { data: { session } } = await supabase.auth.getSession();
+                    if (session?.user) {
+                        import('/js/rewards.js').then(({ awardBadgeDirect }) => {
+                            awardBadgeDirect(session.user.id, 'theme_switch');
+                        }).catch(e => console.log(e));
+                    }
+                }).catch(e => {});
             });
         });
     });

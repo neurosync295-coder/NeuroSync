@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+  <link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;700&family=Fira+Code:wght@400;700&display=swap"
+    rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+  <title>Social Sync - NeuroSync</title>
+  <link href="data:image/x-icon;base64," rel="icon" type="image/x-icon" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link rel="stylesheet" href="/css/global.css" />
+  <link rel="stylesheet" href="/css/mobile-optimizations.css" />
+  <script src="/js/sidemenu.js"></script>
+  <script src="/js/theme.js"></script>
+  <script src="/js/navbar-component.js"></script>
+  <script type="module" src="/js/auth-guard.js"></script>
+  <style>
+    /* Premium custom scrollbar for chat */
+    .chat-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .chat-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .chat-scroll::-webkit-scrollbar-thumb {
+      background: rgba(249, 115, 22, 0.3);
+      border-radius: 0px;
+    }
+    .chat-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(249, 115, 22, 0.8);
+    }
+    
+    /* Active tab style override */
+    .tab-active {
+      color: #FFFFFF !important;
+      border-color: #F97316 !important;
+      background-color: rgba(249, 115, 22, 0.05) !important;
+      box-shadow: 0 0 15px rgba(249, 115, 22, 0.15);
+    }
+  </style>
+</head>
+
+<body class="bg-primary text-primary">
+  <div id="side-menu-container"></div>
+  <div id="universal-navbar-container"></div>
+
+  <div class="relative flex size-full min-h-screen flex-col overflow-x-hidden"
+    style='font-family: "Space Grotesk", "Noto Sans", sans-serif;'>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-4 lg:p-8 bg-primary">
+      <div class="max-w-7xl mx-auto pt-4">
+        <!-- Section Header -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 border-b border-primary pb-6 gap-4">
+          <div>
+            <h1 class="text-[10px] uppercase tracking-[0.2em] text-accent font-bold mb-1">Systems / Network Relay</h1>
+            <h2 class="text-3xl lg:text-4xl font-bold text-primary tracking-tight">Social Sync Protocols</h2>
+          </div>
+          <!-- Sub-header user status -->
+          <div class="font-mono text-[10px] text-muted uppercase tracking-widest flex items-center gap-4 bg-secondary/35 border border-primary px-4 py-2">
+            <span>MY_UID: <span id="my-uid-display" class="text-accent font-bold select-all">------</span></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
+            <span>SYNCED</span>
+          </div>
+        </div>
+
+        <!-- Social Navigation Side Menu Tabs Layout -->
+        <div class="flex flex-col lg:flex-row gap-8 w-full items-stretch">
+          <!-- Side Tabs Panel (Desktop 20%, Mobile Full) -->
+          <div class="w-full lg:w-[22%] flex flex-col gap-2">
+            <button id="tab-search" class="w-full flex items-center gap-3 border border-primary bg-secondary/30 hover:bg-secondary/60 hover:border-accent text-secondary p-4 text-sm font-bold uppercase tracking-widest transition-all text-left">
+              <span class="material-symbols-outlined text-accent">search</span>
+              <span>Search & Leader</span>
+            </button>
+            <button id="tab-friends" class="w-full flex items-center justify-between border border-primary bg-secondary/30 hover:bg-secondary/60 hover:border-accent text-secondary p-4 text-sm font-bold uppercase tracking-widest transition-all text-left">
+              <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-accent">group</span>
+                <span>Friends & Requests</span>
+              </div>
+              <span id="friends-badge" class="hidden text-[10px] bg-red-600 text-white font-black px-2 py-0.5 animate-pulse">0</span>
+            </button>
+            <button id="tab-chat" class="w-full flex items-center justify-between border border-primary bg-secondary/30 hover:bg-secondary/60 hover:border-accent text-secondary p-4 text-sm font-bold uppercase tracking-widest transition-all text-left">
+              <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-accent">chat_bubble</span>
+                <span>Encrypted Chat</span>
+              </div>
+              <span id="chat-badge" class="hidden text-[10px] bg-red-600 text-white font-black px-2 py-0.5 animate-pulse">0</span>
+            </button>
+            <button id="tab-challenges" class="w-full flex items-center justify-between border border-primary bg-secondary/30 hover:bg-secondary/60 hover:border-accent text-secondary p-4 text-sm font-bold uppercase tracking-widest transition-all text-left">
+              <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-accent">sword_rose</span>
+                <span>Focus Challenges</span>
+              </div>
+              <span id="challenges-badge" class="hidden text-[10px] bg-red-600 text-white font-black px-2 py-0.5 animate-pulse">0</span>
+            </button>
+
+            <!-- Diagnostic Block -->
+            <div class="mt-4 border border-dashed border-primary/40 p-4 font-mono text-[9px] text-muted space-y-1 hidden lg:block uppercase tracking-wider">
+              <p class="text-accent font-bold">// SEC_DIAGNOSTICS</p>
+              <p>RELAY_SERVER: SUPABASE_WS</p>
+              <p>ENCRYPTION: AES_256_GCM</p>
+              <p>SYNC_RATE: Realtime Active</p>
+            </div>
+          </div>
+
+          <!-- Content Panel (Desktop 78%, Mobile Full) -->
+          <div class="w-full lg:w-[78%] border border-primary bg-secondary/15 p-6 lg:p-8 relative min-h-[600px] flex flex-col">
+            <!-- Loading Indicator Overlay -->
+            <div id="social-loading" class="absolute inset-0 bg-primary/95 flex items-center justify-center z-30 transition-opacity duration-300">
+              <div class="text-center font-mono space-y-4">
+                <div class="w-12 h-12 border-2 border-accent border-t-transparent animate-spin mx-auto"></div>
+                <div class="text-xs uppercase tracking-widest text-accent font-bold animate-pulse">Connecting to Hive Network...</div>
+              </div>
+            </div>
+
+            <!-- TAB 1: SEARCH & LEADERBOARD -->
+            <div id="content-search" class="hidden flex-1 flex flex-col gap-6">
+              <!-- Search bar -->
+              <div class="relative w-full">
+                <div class="flex border-2 border-primary bg-secondary/45 focus-within:border-accent transition-colors">
+                  <input type="text" id="user-search-input" placeholder="SEARCH NODE BY USERNAME OR UID (e.g. ABCDEF)..." 
+                    class="w-full px-4 py-3 bg-transparent text-primary text-sm font-mono focus:outline-none border-0 ring-0 focus:ring-0 placeholder:text-muted/40 uppercase" />
+                  <button id="user-search-btn" class="px-6 bg-secondary/50 border-l border-primary text-xs font-black uppercase tracking-widest text-accent hover:bg-accent hover:text-white transition-all">
+                    Search
+                  </button>
+                </div>
+              </div>
+
+              <!-- Search Results Panel -->
+              <div id="search-results-section" class="hidden border border-accent/40 bg-accent/5 p-4 space-y-3">
+                <h3 class="text-xs font-bold text-accent uppercase tracking-widest flex items-center gap-2">
+                  <span class="w-1.5 h-1.5 bg-accent"></span> Search Query Result
+                </h3>
+                <div id="search-results-container" class="space-y-2">
+                  <!-- Injected by JS -->
+                </div>
+              </div>
+
+              <!-- Leaderboard (Top Scoring Nodes) -->
+              <div class="flex-1 flex flex-col gap-4 mt-2">
+                <div class="flex justify-between items-center border-b border-primary pb-3">
+                  <h3 class="text-xs font-bold text-primary uppercase tracking-widest flex items-center gap-2">
+                    <span class="material-symbols-outlined text-sm text-accent">leaderboard</span>
+                    Top scoring user nodes
+                  </h3>
+                  <span class="font-mono text-[9px] text-muted">RANKED BY TOTAL XP</span>
+                </div>
+
+                <div id="leaderboard-container" class="space-y-3 overflow-y-auto max-h-[500px] pr-2 chat-scroll">
+                  <!-- Injected by JS -->
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 2: FRIENDS & REQUESTS -->
+            <div id="content-friends" class="hidden flex-1 flex flex-col gap-8">
+              <!-- Incoming Friend Requests -->
+              <div class="flex flex-col gap-4">
+                <div class="flex justify-between items-center border-b border-primary pb-3">
+                  <h3 class="text-xs font-bold text-primary uppercase tracking-widest flex items-center gap-2">
+                    <span class="material-symbols-outlined text-sm text-accent">person_add</span>
+                    Incoming Synchronization Requests
+                  </h3>
+                  <span id="requests-count" class="font-mono text-[9px] text-accent font-bold">0 PENDING</span>
+                </div>
+                <div id="requests-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <!-- Injected by JS -->
+                </div>
+              </div>
+
+              <!-- Friends List -->
+              <div class="flex-grow flex flex-col gap-4">
+                <div class="flex justify-between items-center border-b border-primary pb-3">
+                  <h3 class="text-xs font-bold text-primary uppercase tracking-widest flex items-center gap-2">
+                    <span class="material-symbols-outlined text-sm text-accent">diversity_3</span>
+                    Active Friends Network
+                  </h3>
+                  <span id="friends-count" class="font-mono text-[9px] text-muted">0 NODES CONNECTED</span>
+                </div>
+                <div id="friends-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <!-- Injected by JS -->
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 3: ENCRYPTED CHAT -->
+            <div id="content-chat" class="hidden flex-1 flex flex-col lg:flex-row gap-6">
+              <!-- Chat Left Sidebar (Friends selector) -->
+              <div class="w-full lg:w-[30%] border border-primary bg-secondary/30 flex flex-col h-[550px]">
+                <div class="p-4 border-b border-primary font-mono text-[10px] tracking-widest text-muted uppercase">
+                  Connected Nodes
+                </div>
+                <div id="chat-friends-list" class="flex-1 overflow-y-auto chat-scroll p-2 space-y-1">
+                  <!-- Injected by JS -->
+                </div>
+              </div>
+
+              <!-- Chat Right Workspace (Active Thread) -->
+              <div class="w-full lg:w-[70%] border border-primary bg-secondary/20 flex flex-col h-[550px] relative">
+                <!-- Chat Empty State -->
+                <div id="chat-empty-state" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center bg-secondary/10">
+                  <span class="text-6xl mb-4 opacity-25 select-none">💬</span>
+                  <h4 class="text-sm font-bold uppercase tracking-widest text-primary mb-2">No Active Connection</h4>
+                  <p class="text-xs text-secondary max-w-xs leading-relaxed">Select a friend node from the left channel to establish an end-to-end encrypted sync relay.</p>
+                </div>
+
+                <!-- Chat Active Thread View -->
+                <div id="chat-active-view" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+                  <!-- Thread Header -->
+                  <div class="px-6 py-4 border-b border-primary bg-secondary/35 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                      <div id="active-chat-avatar" class="size-10 border border-accent bg-cover bg-center flex items-center justify-center text-accent select-none font-bold uppercase"></div>
+                      <div>
+                        <h4 id="active-chat-name" class="text-sm font-bold text-primary uppercase">Name</h4>
+                        <p id="active-chat-role-level" class="text-[9px] text-muted font-mono uppercase">Level 1 Student</p>
+                      </div>
+                    </div>
+                    <!-- Quick action buttons -->
+                    <div class="flex gap-2">
+                      <button id="chat-start-challenge-btn" class="border border-accent text-accent hover:bg-accent hover:text-white px-3 py-1.5 text-[8px] font-bold uppercase tracking-widest transition-colors flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-[10px] font-bold">swords</span> Challenge
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Messages Scroll List -->
+                  <div id="chat-messages-container" class="flex-1 overflow-y-auto p-6 space-y-4 chat-scroll bg-black/20">
+                    <!-- Dynamic chat bubbles -->
+                  </div>
+
+                  <!-- Attachment Preview Panel -->
+                  <div id="chat-attachment-preview" class="hidden px-6 py-2 border-t border-primary bg-accent/5 flex items-center justify-between text-xs font-mono">
+                    <div class="flex items-center gap-2">
+                      <span class="material-symbols-outlined text-accent text-sm" id="attachment-icon">description</span>
+                      <span id="attachment-filename" class="text-primary truncate max-w-md">file.pdf</span>
+                      <span id="attachment-filesize" class="text-muted text-[10px]">0 KB</span>
+                    </div>
+                    <button id="chat-cancel-attachment" class="text-red-500 hover:text-white material-symbols-outlined text-sm font-bold">close</button>
+                  </div>
+
+                  <!-- Bottom Input Bar -->
+                  <div class="p-4 border-t border-primary bg-secondary/45 flex items-center gap-3">
+                    <!-- Attachment trigger -->
+                    <button id="chat-attachment-btn" class="size-10 flex items-center justify-center border border-primary hover:border-accent text-secondary hover:text-accent bg-transparent transition-all select-none">
+                      <span class="material-symbols-outlined text-lg">add</span>
+                    </button>
+                    <input type="file" id="chat-file-input" accept="image/*,application/pdf" class="hidden" />
+
+                    <!-- Text input -->
+                    <input type="text" id="chat-text-input" placeholder="Type a message..." autocomplete="off"
+                      class="flex-1 px-4 py-2.5 bg-black/60 border border-primary focus:border-accent text-primary text-sm font-mono focus:outline-none ring-0 focus:ring-0" />
+
+                    <!-- Emoji quick insert trigger -->
+                    <button id="chat-emoji-btn" class="size-10 flex items-center justify-center border border-primary hover:border-accent text-secondary hover:text-accent bg-transparent transition-all select-none">
+                      <span>😊</span>
+                    </button>
+
+                    <!-- Send button -->
+                    <button id="chat-send-btn" class="size-10 flex items-center justify-center border border-accent bg-accent text-black hover:bg-white hover:border-white transition-all select-none">
+                      <span class="material-symbols-outlined font-black">send</span>
+                    </button>
+                  </div>
+                  
+                  <!-- Simple Emoji Picker Dropdown Overlay -->
+                  <div id="chat-emoji-picker" class="hidden absolute bottom-16 right-4 p-4 bg-black border border-primary grid grid-cols-6 gap-2 w-48 shadow-2xl z-50">
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">😊</button>
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">🎯</button>
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">🔥</button>
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">💪</button>
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">🧠</button>
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">👍</button>
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">😂</button>
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">🙌</button>
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">👀</button>
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">👑</button>
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">✨</button>
+                    <button class="emoji-opt hover:bg-white/10 p-1 text-center">📚</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 4: FOCUS CHALLENGES -->
+            <div id="content-challenges" class="hidden flex-1 flex flex-col gap-8">
+              <!-- Grid for Action Panel and Active Challenges -->
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                
+                <!-- Left: Create Challenge Form (40%) -->
+                <div class="lg:col-span-5 border border-primary bg-secondary/35 p-6 flex flex-col gap-6">
+                  <h3 class="text-xs font-bold text-accent uppercase tracking-widest border-b border-primary pb-3">
+                    Configure Focus Challenge
+                  </h3>
+                  
+                  <form id="challenge-create-form" class="space-y-5">
+                    <!-- Competitor Select -->
+                    <div class="flex flex-col gap-2">
+                      <label for="challenge-friend-select" class="text-[9px] uppercase font-bold tracking-widest text-muted">Competitor Friend</label>
+                      <select id="challenge-friend-select" required
+                        class="w-full px-3 py-3 bg-black/60 border border-primary focus:border-accent text-primary text-sm font-mono focus:outline-none cursor-pointer">
+                        <option value="" disabled selected>SELECT A FRIEND NODE...</option>
+                        <!-- Options injected by JS -->
+                      </select>
+                    </div>
+
+                    <!-- Challenge Type Select -->
+                    <div class="flex flex-col gap-2">
+                      <label for="challenge-type-select" class="text-[9px] uppercase font-bold tracking-widest text-muted">Challenge Metric Goal</label>
+                      <select id="challenge-type-select" required
+                        class="w-full px-3 py-3 bg-black/60 border border-primary focus:border-accent text-primary text-sm font-mono focus:outline-none cursor-pointer">
+                        <option value="highest_focus_time">HIGHEST TOTAL FOCUS TIME</option>
+                        <option value="most_focus_sessions">MOST FOCUS SESSIONS COMPLETED</option>
+                        <option value="longest_single_session">LONGEST SINGLE FOCUS SESSION</option>
+                      </select>
+                    </div>
+
+                    <!-- Focus Session Length Filter -->
+                    <div class="flex flex-col gap-2">
+                      <label for="challenge-session-filter" class="text-[9px] uppercase font-bold tracking-widest text-muted">Session Duration Filter</label>
+                      <select id="challenge-session-filter" required
+                        class="w-full px-3 py-3 bg-black/60 border border-primary focus:border-accent text-primary text-sm font-mono focus:outline-none cursor-pointer">
+                        <option value="0">ANY SESSION LENGTH</option>
+                        <option value="25">ONLY SESSIONS &ge; 25 MINUTES</option>
+                        <option value="30">ONLY SESSIONS &ge; 30 MINUTES</option>
+                        <option value="45">ONLY SESSIONS &ge; 45 MINUTES</option>
+                        <option value="60">ONLY SESSIONS &ge; 60 MINUTES</option>
+                      </select>
+                    </div>
+
+                    <!-- Challenge Duration Select -->
+                    <div class="flex flex-col gap-2">
+                      <label for="challenge-duration-select" class="text-[9px] uppercase font-bold tracking-widest text-muted">Duration Period</label>
+                      <select id="challenge-duration-select" required
+                        class="w-full px-3 py-3 bg-black/60 border border-primary focus:border-accent text-primary text-sm font-mono focus:outline-none cursor-pointer">
+                        <option value="3days">3 DAYS LENGTH</option>
+                        <option value="1week">1 WEEK PERIOD</option>
+                        <option value="2weeks">2 WEEKS PERIOD</option>
+                        <option value="1month">1 MONTH LENGTH</option>
+                      </select>
+                    </div>
+
+                    <!-- Submit trigger -->
+                    <button type="submit" class="w-full border-2 border-accent bg-[var(--accent-signal-dim)] text-accent hover:bg-accent hover:text-white py-3 px-6 rounded-none text-xs font-bold uppercase tracking-widest transition-all focus:outline-none flex items-center justify-center gap-2">
+                      Transmit Challenge Invite
+                    </button>
+                  </form>
+                </div>
+
+                <!-- Right: Active & Pending Grid (70%) -->
+                <div class="lg:col-span-7 space-y-8">
+                  <!-- Invites Received (Pending incoming) -->
+                  <div class="flex flex-col gap-4">
+                    <h3 class="text-xs font-bold text-primary uppercase tracking-widest border-b border-primary pb-3 flex items-center justify-between">
+                      <span>Pending Challenge Requests</span>
+                      <span id="pending-challenges-count" class="font-mono text-[9px] text-accent">0</span>
+                    </h3>
+                    <div id="pending-challenges-container" class="space-y-3">
+                      <!-- Injected by JS -->
+                    </div>
+                  </div>
+
+                  <!-- Active Challenges -->
+                  <div class="flex flex-col gap-4">
+                    <h3 class="text-xs font-bold text-primary uppercase tracking-widest border-b border-primary pb-3 flex items-center justify-between">
+                      <span>Active Focus Competitions</span>
+                      <span id="active-challenges-count" class="font-mono text-[9px] text-green-500 font-bold">0 ACTIVE</span>
+                    </h3>
+                    <div id="active-challenges-container" class="space-y-4">
+                      <!-- Injected by JS -->
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Challenge History -->
+              <div class="flex flex-col gap-4 mt-4 border-t border-primary/20 pt-6">
+                <h3 class="text-xs font-bold text-primary uppercase tracking-widest pb-3">
+                  Historical Log of Completed Challenges
+                </h3>
+                <div id="history-challenges-container" class="space-y-3">
+                  <!-- Injected by JS -->
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- UI Script Integration -->
+  <script type="module" src="/js/social.js"></script>
+</body>
+
+</html>

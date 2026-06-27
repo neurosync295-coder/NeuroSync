@@ -69,6 +69,13 @@
                 if (welcomeMsg) welcomeMsg.textContent = `Welcome back, ${firstName}! Let's make today productive.`;
 
                 // Dashboard-specific data loading (Moved after profile update to ensure consistency)
+                try {
+                    const { error: rpcErr } = await supabase.rpc('check_and_resolve_challenges');
+                    if (rpcErr) throw rpcErr;
+                } catch (e) {
+                    console.log('Challenge resolution error:', e);
+                }
+                loadActiveChallengeBanner(user.id, 'active-challenge-banner-container');
                 loadDashboardData(user.id);
                 checkProfileCompletion();
             } else if (event === 'SIGNED_OUT') {
@@ -708,6 +715,100 @@
             }
         }
 
+        async function loadActiveChallengeBanner(userId, containerId) {
+          const container = document.getElementById(containerId);
+          if (!container) return;
+
+          try {
+            const { data: challenges, error } = await supabase
+              .from('challenges')
+              .select('*')
+              .eq('status', 'active')
+              .or(`creator_id.eq.${userId},competitor_id.eq.${userId}`)
+              .limit(1);
+
+            if (error) throw error;
+
+            if (!challenges || challenges.length === 0) {
+              container.classList.add('hidden');
+              container.innerHTML = '';
+              return;
+            }
+
+            const c = challenges[0];
+
+            const { data: profiles, error: profErr } = await supabase
+              .from('profiles')
+              .select('id, first_name, last_name, username')
+              .in('id', [c.creator_id, c.competitor_id]);
+
+            if (profErr) throw profErr;
+
+            const p1 = profiles?.find(p => p.id === c.creator_id) || { first_name: 'Unknown', last_name: 'User', username: 'user' };
+            const p2 = profiles?.find(p => p.id === c.competitor_id) || { first_name: 'Unknown', last_name: 'User', username: 'user' };
+
+            const isCreator = c.creator_id === userId;
+            const opponent = isCreator ? p2 : p1;
+            const myPoints = isCreator ? c.creator_points : c.competitor_points;
+            const oppPoints = isCreator ? c.competitor_points : c.creator_points;
+
+            // Time left
+            const end = new Date(c.end_date);
+            const now = new Date();
+            const diffMs = end - now;
+            let timeLeftText = 'EXPIRED';
+            if (diffMs > 0) {
+              const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+              const hours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+              const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+              timeLeftText = days > 0 ? `${days}d ${hours}h left` : `${hours}h ${mins}m left`;
+            }
+
+            const maxPoints = Math.max(myPoints, oppPoints, 10);
+            const myPercent = (myPoints / maxPoints) * 100;
+            const oppPercent = (oppPoints / maxPoints) * 100;
+
+            const challengeTypesNames = {
+              highest_focus_time: 'Highest Focus Time',
+              most_focus_sessions: 'Most Focus Sessions',
+              longest_single_session: 'Longest Focus Session'
+            };
+
+            container.innerHTML = `
+              <div class="border border-accent/40 bg-accent/5 p-4 flex flex-col md:flex-row justify-between items-center gap-6 shadow-[0_0_15px_rgba(249,115,22,0.05)] rounded-none">
+                <div class="flex-grow w-full md:w-auto">
+                  <div class="flex items-center gap-3 mb-1">
+                    <span class="text-[9px] font-black uppercase tracking-[0.2em] text-accent animate-pulse">COGNITIVE SYNC CHALLENGE // ACTIVE_RELAY</span>
+                    <span class="text-[8px] font-mono text-zinc-500 uppercase">${timeLeftText}</span>
+                  </div>
+                  <h4 class="text-xs font-bold text-primary uppercase">VS ${opponent.first_name || ''} ${opponent.last_name || ''} // ${challengeTypesNames[c.challenge_type]}</h4>
+                  
+                  <!-- Progress bar comparing both -->
+                  <div class="mt-3 flex items-center gap-3 w-full max-w-md">
+                    <span class="text-[9px] font-mono font-bold text-accent min-w-[30px]">YOU (${myPoints})</span>
+                    <div class="flex-grow h-2 bg-primary/20 border border-primary/40 flex">
+                      <div class="bg-accent h-full text-right" style="width: ${myPercent}%"></div>
+                    </div>
+                    <div class="flex-grow h-2 bg-primary/20 border border-primary/40 flex justify-end">
+                      <div class="bg-zinc-600 h-full" style="width: ${oppPercent}%"></div>
+                    </div>
+                    <span class="text-[9px] font-mono text-secondary min-w-[30px] text-right">${opponent.first_name ? opponent.first_name.toUpperCase() : 'OPP'} (${oppPoints})</span>
+                  </div>
+                </div>
+                
+                <div class="w-full md:w-auto flex justify-end">
+                  <a href="/html/social.html" class="border border-accent text-accent hover:bg-accent hover:text-black py-2 px-5 text-[9px] font-bold uppercase tracking-widest transition-all">
+                    Open Social Sync
+                  </a>
+                </div>
+              </div>
+            `;
+            container.classList.remove('hidden');
+          } catch (err) {
+            console.error('Error loading active challenge banner:', err);
+          }
+        }
+
         // Sign Out was formerly here - now handled by universal sidemenu/navbar components.
     </script>
     <!-- Inheriting classes from global.css -->
@@ -737,6 +838,7 @@
     <div class="relative flex size-full min-h-screen flex-col group/design-root">
         <main class="flex-1 p-6 transition-all duration-300 w-full pt-20">
             <div class="max-w-7xl mx-auto">
+                <div id="active-challenge-banner-container" class="mb-8 hidden"></div>
                 <!-- Welcome Section -->
                 <div class="mb-8 dashboard-hide-focus">
                     <h1 class="text-3xl font-bold text-primary mb-2" id="welcome-message">Welcome back!</h1>

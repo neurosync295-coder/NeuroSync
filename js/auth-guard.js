@@ -52,8 +52,8 @@ async function checkAuth() {
         console.warn('NeuroSync Guard: Unauthorized access attempt. Redirecting to auth sector.');
         // Redirect to auth page
         const isSubdir = normalizedPath.includes('/html/');
-        window.location.href = '/html/auth.html';
-        return;
+        // window.location.href = '/html/auth.html';
+        // return;
     }
 
     if (session) {

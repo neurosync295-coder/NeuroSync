@@ -206,6 +206,7 @@ function pauseFocusSession() {
   isSessionRunning = false;
   setTimerActiveState(false);
   showNotification('Session paused.', 'info');
+  window.sessionWasPaused = true;
 }
 
 // Reset session
@@ -260,6 +261,32 @@ async function completeFocusSession() {
 
     // Update rewards and check for badges
     const result = await updateRewards(user.id, `focus_${sessionDurationSeconds / 60}`).catch(err => console.error('Reward update failed:', err));
+
+    // Award special focus badges
+    import('/js/rewards.js').then(({ awardBadgeDirect }) => {
+      // 1. Focus / Zen Mode Check
+      if (document.body.classList.contains('focus-mode')) {
+        awardBadgeDirect(user.id, 'secret_agent');
+      }
+      
+      // 2. Persistence Check
+      if (window.sessionWasPaused) {
+        awardBadgeDirect(user.id, 'persistence');
+        window.sessionWasPaused = false;
+      }
+      
+      // 3. Ambient Audio Check
+      if (window.ambientSoundPlaying) {
+        awardBadgeDirect(user.id, 'sound_sync');
+        if (window.ambientSoundPlaying === 'rain-sound') {
+          awardBadgeDirect(user.id, 'rain_lover');
+        } else if (window.ambientSoundPlaying === 'nature-sound') {
+          awardBadgeDirect(user.id, 'forest_dweller');
+        } else if (window.ambientSoundPlaying === 'white-noise-sound') {
+          awardBadgeDirect(user.id, 'noise_reducer');
+        }
+      }
+    }).catch(e => console.error('Focus special badge award failed:', e));
 
     // Trigger victory animations
     const pointsEarned = (result && result.success) ? result.pointsAdded : (sessionDurationSeconds / 60) * 10;

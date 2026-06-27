@@ -1,9 +1,15 @@
 {
   "scripts": {
     "build": "node build.js",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "android:sync": "npm run build && npx cap sync",
+    "android:run": "npx cap run android"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@capacitor/android": "^8.4.1",
+    "@capacitor/cli": "^8.4.1",
+    "@capacitor/core": "^8.4.1"
+  },
   "devDependencies": {
     "wrangler": "^3.0.0"
   }

@@ -24,9 +24,15 @@ function copyRecursiveSync(src, dest) {
 // Clean and create dist
 if (fs.existsSync(dist)) {
     console.log('Cleaning existing dist directory...');
-    fs.rmSync(dist, { recursive: true, force: true });
+    try {
+        fs.rmSync(dist, { recursive: true, force: true });
+    } catch (e) {
+        console.warn('Could not clean dist directory completely:', e.message);
+    }
 }
-fs.mkdirSync(dist, { recursive: true });
+if (!fs.existsSync(dist)) {
+    fs.mkdirSync(dist, { recursive: true });
+}
 
 // Copy files and folders
 console.log('Copying files to dist...');

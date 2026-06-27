@@ -34,6 +34,7 @@ async function initUniversalNavbar() {
                 <nav class="hidden lg:flex items-center gap-8">
                     <a href="${htmlPfx}profile.html" class="nav-link-std">Profile</a>
                     <a href="${htmlPfx}dashboard.html" class="nav-link-std">Dashboard</a>
+                    <a href="${htmlPfx}social.html" class="nav-link-std">Social</a>
                     <a href="${htmlPfx}study-library.html" class="nav-link-std">Vault</a>
                     <a href="${htmlPfx}rewards.html" class="nav-link-std">Rewards</a>
                     <a href="${htmlPfx}about.html" class="nav-link-std">About Us</a>
@@ -370,23 +371,34 @@ async function syncNotifications(supabase, user) {
     }
 
     list.innerHTML = notifs.map(n => `
-        <div class="p-4 border-b border-white/5 hover:bg-white/[0.02] transition-colors cursor-pointer group/notif ${n.is_read ? 'opacity-50' : ''}" onclick="window.markNotifRead('${n.id}')">
+        <div class="p-4 border-b border-white/5 hover:bg-white/[0.02] transition-colors cursor-pointer group/notif ${n.is_read ? 'opacity-50' : ''}" onclick="window.handleNotificationClick('${n.id}', '${n.type || 'system'}')">
             <div class="flex justify-between items-start mb-1">
-                <span class="text-[8px] font-black uppercase tracking-tighter ${n.type === 'approval' ? 'text-green-500' : n.type === 'rejection' ? 'text-red-500' : 'text-blue-500'}">${n.type || 'SYSTEM'} // ALERT</span>
+                <span class="text-[8px] font-black uppercase tracking-tighter ${
+                    n.type === 'friend_request' ? 'text-orange-500' : 
+                    n.type === 'chat' ? 'text-teal-400' : 
+                    n.type === 'challenge' ? 'text-yellow-500' : 
+                    n.type === 'approval' ? 'text-green-500' : 
+                    n.type === 'rejection' ? 'text-red-500' : 'text-blue-500'
+                }">${n.type || 'SYSTEM'} // ALERT</span>
                 <span class="text-[7px] font-mono text-white/20 uppercase">${new Date(n.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
             </div>
             <p class="text-[10px] text-zinc-400 group-hover/notif:text-white transition-colors leading-relaxed">${n.message}</p>
         </div>
     `).join('');
 
-    // Attach read handler to window for inline onclick
-    window.markNotifRead = async (id) => {
+    // Attach read/navigation handler to window for inline onclick
+    window.handleNotificationClick = async (id, type) => {
         const { error } = await supabase
             .from('notifications')
             .update({ is_read: true })
             .eq('id', id);
         
-        if (!error) syncNotifications(supabase, user);
+        if (!error) {
+            syncNotifications(supabase, user);
+            if (type === 'friend_request' || type === 'chat' || type === 'challenge') {
+                window.location.href = '/html/social.html';
+            }
+        }
     };
 }
 

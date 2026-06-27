@@ -76,6 +76,7 @@
   </div>
 
   <main>
+    <div id="active-challenge-banner-container" class="max-w-7xl mx-auto px-6 pt-4 hidden animate-pulse"></div>
     <!-- Asymmetric Hero -->
     <section class="asymmetric-hero">
       <div class="text-mega">FOCUS</div>
@@ -489,6 +490,18 @@
           class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-px bg-[#27272A] border var(--border-raw) reveal-on-scroll mobile-carousel">
           <!-- Badges injected via JS -->
         </div>
+
+        <div id="extra-badges-container"
+          class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-px bg-[#27272A] border-x border-b var(--border-raw) overflow-hidden hidden transition-all duration-500 ease-in-out">
+          <!-- Remaining badges injected via JS -->
+        </div>
+
+        <!-- Show More/Less Button -->
+        <div class="flex justify-center mt-12">
+          <button id="show-more-badges-btn" class="border border-accent text-accent hover:bg-accent hover:text-white py-3 px-8 rounded-none text-xs font-bold uppercase tracking-widest transition-all focus:outline-none flex items-center gap-2">
+            Show More <span class="material-symbols-outlined text-sm transition-transform duration-300" id="show-more-icon">expand_more</span>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -599,7 +612,17 @@
 
   <!-- Ambient Audio Source Overlay & Gamified Sounds -->
   <div
-    class="fixed bottom-8 left-8 z-40 flex flex-col gap-2 scale-75 origin-bottom-left grayscale opacity-30 hover:opacity-100 hover:grayscale-0 transition-all">
+    class="fixed bottom-8 left-8 z-40 flex flex-col gap-2 p-3 bg-black border border-primary text-primary scale-90 origin-bottom-left shadow-accent-lg select-none">
+    <div class="text-[9px] uppercase font-bold text-secondary tracking-widest border-b border-primary pb-1 mb-1 flex justify-between items-center">
+      <span>AMBIENT_AUDIO</span>
+      <span class="w-1.5 h-1.5 rounded-full bg-accent animate-pulse hidden" id="audio-active-indicator"></span>
+    </div>
+    <div class="flex gap-2">
+      <button id="btn-rain" class="w-8 h-8 flex items-center justify-center border border-primary text-secondary hover:border-accent hover:text-accent transition-colors bg-transparent cursor-pointer" title="Toggle Rain Sounds">🌧️</button>
+      <button id="btn-nature" class="w-8 h-8 flex items-center justify-center border border-primary text-secondary hover:border-accent hover:text-accent transition-colors bg-transparent cursor-pointer" title="Toggle Nature Sounds">🌲</button>
+      <button id="btn-white-noise" class="w-8 h-8 flex items-center justify-center border border-primary text-secondary hover:border-accent hover:text-accent transition-colors bg-transparent cursor-pointer" title="Toggle White Noise">🔊</button>
+    </div>
+
     <audio id="rain-sound" loop preload="none">
       <source src="https://www.soundjay.com/misc/sounds/rain-03.mp3" type="audio/mpeg">
     </audio>

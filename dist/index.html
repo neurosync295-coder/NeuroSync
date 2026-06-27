@@ -4,8 +4,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-    <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
   <title>NeuroSync - AI-Powered Focus & Mental Wellbeing Companion</title>
 
   <!-- Fonts -->
@@ -48,7 +48,7 @@
   <div class="fixed inset-0 pointer-events-none z-[-2] overflow-hidden bg-[var(--bg-primary)]">
     <canvas id="neural-web-canvas" class="absolute inset-0 opacity-40"></canvas>
   </div>
-  
+
   <div class="fixed inset-0 pointer-events-none z-[-1] overflow-hidden" id="particle-canvas">
     <!-- Particles injected via JS or CSS -->
     <div class="particle"
@@ -67,7 +67,7 @@
     <div class="absolute top-0 right-0 w-12 h-12 border-t border-r border-accent/40 hud-bracket"></div>
     <div class="absolute bottom-0 left-0 w-12 h-12 border-b border-l border-accent/40 hud-bracket"></div>
     <div class="absolute bottom-0 right-0 w-12 h-12 border-b border-r border-accent/40 hud-bracket"></div>
-    
+
     <!-- Sector Indicator -->
     <div class="absolute top-1/2 -left-4 -translate-y-1/2 -rotate-90 flex items-center gap-4">
       <div class="telemetry-label !text-[8px] opacity-20" id="hud-sector-indicator">SECTOR_ID // CORE_01</div>
@@ -76,6 +76,7 @@
   </div>
 
   <main>
+    <div id="active-challenge-banner-container" class="max-w-7xl mx-auto px-6 pt-4 hidden animate-pulse"></div>
     <!-- Asymmetric Hero -->
     <section class="asymmetric-hero">
       <div class="text-mega">FOCUS</div>
@@ -197,148 +198,175 @@
     </section>
 
     <!-- Redesigned Focus Timer: Telemetry Sync Node -->
-    <section id="focus-timer" class="py-32 px-6 relative overflow-hidden bg-telemetry-hud border-y border-[var(--border-raw)]">
+    <section id="focus-timer"
+      class="py-32 px-6 relative overflow-hidden bg-telemetry-hud border-y border-[var(--border-raw)]">
       <!-- Ambient Looping Video Background -->
-      <video id="timer-bg-video" class="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-0 transition-opacity duration-1000 z-0" loop muted playsinline>
+      <video id="timer-bg-video"
+        class="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-0 transition-opacity duration-1000 z-0"
+        loop muted playsinline>
         <source src="/assets/Timer BG videos/138770-770553751.mp4" type="video/mp4">
       </video>
       <!-- Fullscreen Toggle -->
-      <button id="fullscreen-toggle" class="absolute top-8 right-8 obsidian-button !p-2 grayscale hover:grayscale-0 hover:border-[var(--accent-signal)] hover:text-[var(--accent-signal)] transition-all duration-500 z-50 group" title="Enter Fullscreen">
-        <span class="material-symbols-outlined transition-transform duration-500 group-hover:scale-110">open_in_full</span>
+      <button id="fullscreen-toggle"
+        class="absolute top-8 right-8 obsidian-button !p-2 grayscale hover:grayscale-0 hover:border-[var(--accent-signal)] hover:text-[var(--accent-signal)] transition-all duration-500 z-50 group"
+        title="Enter Fullscreen">
+        <span
+          class="material-symbols-outlined transition-transform duration-500 group-hover:scale-110">open_in_full</span>
       </button>
       <div class="max-w-4xl mx-auto text-center reveal-on-scroll relative z-10 timer-content-wrapper">
         <!-- Header Group -->
         <div class="timer-hide-on-active timer-header-wrapper mb-16">
-          <span class="timer-hide-on-active text-[var(--accent-signal)] font-bold tracking-[0.4em] uppercase text-xs mb-3 block">Node_Sync_Protocol // SEC_03</span>
-          <h2 class="timer-hide-on-active heading-xl text-primary tracking-tight font-black uppercase" style="font-family: 'Space Grotesk', sans-serif;">Neural Sync Node</h2>
+          <span
+            class="timer-hide-on-active text-[var(--accent-signal)] font-bold tracking-[0.4em] uppercase text-xs mb-3 block">Node_Sync_Protocol
+            // SEC_03</span>
+          <h2 class="timer-hide-on-active heading-xl text-primary tracking-tight font-black uppercase"
+            style="font-family: 'Space Grotesk', sans-serif;">Neural Sync Node</h2>
         </div>
 
         <!-- Flip Clock — Single Minimal Timer -->
         <div id="flip-clock" class="flip-clock">
-            <div class="flip-unit" id="min-unit">
-                <div class="flip-unit-digits">
-                    <div class="flip-card" id="min-tens">
-                        <div class="flip-card-top"><span>1</span></div>
-                        <div class="flip-card-bottom"><span>1</span></div>
-                        <div class="flip-card-leaf">
-                            <div class="flip-card-leaf-front"><span>1</span></div>
-                            <div class="flip-card-leaf-back"><span>1</span></div>
-                        </div>
-                    </div>
-                    <div class="flip-card" id="min-ones">
-                        <div class="flip-card-top"><span>5</span></div>
-                        <div class="flip-card-bottom"><span>5</span></div>
-                        <div class="flip-card-leaf">
-                            <div class="flip-card-leaf-front"><span>5</span></div>
-                            <div class="flip-card-leaf-back"><span>5</span></div>
-                        </div>
-                    </div>
+          <div class="flip-unit" id="min-unit">
+            <div class="flip-unit-digits">
+              <div class="flip-card" id="min-tens">
+                <div class="flip-card-top"><span>1</span></div>
+                <div class="flip-card-bottom"><span>1</span></div>
+                <div class="flip-card-leaf">
+                  <div class="flip-card-leaf-front"><span>1</span></div>
+                  <div class="flip-card-leaf-back"><span>1</span></div>
                 </div>
-                <span class="flip-unit-label">Minutes</span>
-            </div>
-            <div class="flip-colon text-white text-6xl font-bold font-mono self-start mt-[2.1rem] select-none animate-pulse">:</div>
-            <div class="flip-unit" id="sec-unit">
-                <div class="flip-unit-digits">
-                    <div class="flip-card" id="sec-tens">
-                        <div class="flip-card-top"><span>0</span></div>
-                        <div class="flip-card-bottom"><span>0</span></div>
-                        <div class="flip-card-leaf">
-                            <div class="flip-card-leaf-front"><span>0</span></div>
-                            <div class="flip-card-leaf-back"><span>0</span></div>
-                        </div>
-                    </div>
-                    <div class="flip-card" id="sec-ones">
-                        <div class="flip-card-top"><span>0</span></div>
-                        <div class="flip-card-bottom"><span>0</span></div>
-                        <div class="flip-card-leaf">
-                            <div class="flip-card-leaf-front"><span>0</span></div>
-                            <div class="flip-card-leaf-back"><span>0</span></div>
-                        </div>
-                    </div>
+              </div>
+              <div class="flip-card" id="min-ones">
+                <div class="flip-card-top"><span>5</span></div>
+                <div class="flip-card-bottom"><span>5</span></div>
+                <div class="flip-card-leaf">
+                  <div class="flip-card-leaf-front"><span>5</span></div>
+                  <div class="flip-card-leaf-back"><span>5</span></div>
                 </div>
-                <span class="flip-unit-label">Seconds</span>
+              </div>
             </div>
+            <span class="flip-unit-label">Minutes</span>
+          </div>
+          <div
+            class="flip-colon text-white text-6xl font-bold font-mono self-start mt-[2.1rem] select-none animate-pulse">
+            :</div>
+          <div class="flip-unit" id="sec-unit">
+            <div class="flip-unit-digits">
+              <div class="flip-card" id="sec-tens">
+                <div class="flip-card-top"><span>0</span></div>
+                <div class="flip-card-bottom"><span>0</span></div>
+                <div class="flip-card-leaf">
+                  <div class="flip-card-leaf-front"><span>0</span></div>
+                  <div class="flip-card-leaf-back"><span>0</span></div>
+                </div>
+              </div>
+              <div class="flip-card" id="sec-ones">
+                <div class="flip-card-top"><span>0</span></div>
+                <div class="flip-card-bottom"><span>0</span></div>
+                <div class="flip-card-leaf">
+                  <div class="flip-card-leaf-front"><span>0</span></div>
+                  <div class="flip-card-leaf-back"><span>0</span></div>
+                </div>
+              </div>
+            </div>
+            <span class="flip-unit-label">Seconds</span>
+          </div>
         </div>
 
         <div class="focus-controls-container relative z-50 mt-6">
-            <!-- Timer Controls -->
-            <div class="flex justify-center gap-6 mb-6">
-              <button id="start-btn" class="hud-control-btn p-4" title="Start Session">
-                <span class="material-symbols-outlined text-2xl">play_arrow</span>
-              </button>
-              <button id="pause-btn" class="hud-control-btn p-4" style="display: none;" title="Pause Session">
-                 <span class="material-symbols-outlined text-2xl">pause</span>
-              </button>
-              <button id="reset-btn" class="hud-control-btn p-4" title="Reset Session">
-                <span class="material-symbols-outlined text-2xl">replay</span>
-              </button>
-            </div>
+          <!-- Timer Controls -->
+          <div class="flex justify-center gap-6 mb-6">
+            <button id="start-btn" class="hud-control-btn p-4" title="Start Session">
+              <span class="material-symbols-outlined text-2xl">play_arrow</span>
+            </button>
+            <button id="pause-btn" class="hud-control-btn p-4" style="display: none;" title="Pause Session">
+              <span class="material-symbols-outlined text-2xl">pause</span>
+            </button>
+            <button id="reset-btn" class="hud-control-btn p-4" title="Reset Session">
+              <span class="material-symbols-outlined text-2xl">replay</span>
+            </button>
+          </div>
 
-            <!-- Duration Presets -->
-            <div class="timer-hide-on-active flex flex-wrap justify-center gap-4 max-w-lg mx-auto mb-6">
-              <button id="time-15" class="sync-preset active-preset">
-                15 Min
-              </button>
-              <button id="time-25" class="sync-preset">
-                25 Min
-              </button>
-              <button id="time-30" class="sync-preset">
-                30 Min
-              </button>
-              <button id="time-45" class="sync-preset">
-                45 Min
-              </button>
-            </div>
+          <!-- Duration Presets -->
+          <div class="timer-hide-on-active flex flex-wrap justify-center gap-4 max-w-lg mx-auto mb-6">
+            <button id="time-15" class="sync-preset active-preset">
+              15 Min
+            </button>
+            <button id="time-25" class="sync-preset">
+              25 Min
+            </button>
+            <button id="time-30" class="sync-preset">
+              30 Min
+            </button>
+            <button id="time-45" class="sync-preset">
+              45 Min
+            </button>
+          </div>
 
-            <!-- Custom Timer Input -->
-            <div class="timer-hide-on-active max-w-xs mx-auto mb-16">
-              <div class="flex border border-[var(--bg-graphite)] bg-[#0D0D0E] focus-within:border-[var(--accent-signal)] transition-colors duration-300">
-                <div class="flex items-center pl-3 pr-2 border-r border-[var(--bg-graphite)] text-[9px] tracking-[0.2em] text-secondary font-mono">
-                  CUSTOM_MINS
-                </div>
-                <input type="number" id="custom-duration-input" min="1" max="1440" placeholder="25"
-                  class="w-full px-3 py-2 bg-transparent text-primary text-sm font-mono focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none border-0 ring-0 focus:ring-0 focus:border-0" />
-                <button id="custom-duration-submit" class="px-4 py-2 bg-[var(--bg-graphite)] border-l border-[var(--bg-graphite)] text-[10px] font-bold tracking-widest text-[var(--accent-signal)] hover:bg-[var(--accent-signal)] hover:text-black transition-all duration-300 uppercase">
-                  Set
-                </button>
+          <!-- Custom Timer Input -->
+          <div class="timer-hide-on-active max-w-xs mx-auto mb-16">
+            <div
+              class="flex border border-[var(--bg-graphite)] bg-[#0D0D0E] focus-within:border-[var(--accent-signal)] transition-colors duration-300">
+              <div
+                class="flex items-center pl-3 pr-2 border-r border-[var(--bg-graphite)] text-[9px] tracking-[0.2em] text-secondary font-mono">
+                CUSTOM_MINS
               </div>
+              <input type="number" id="custom-duration-input" min="1" max="1440" placeholder="25"
+                class="w-full px-3 py-2 bg-transparent text-primary text-sm font-mono focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none border-0 ring-0 focus:ring-0 focus:border-0" />
+              <button id="custom-duration-submit"
+                class="px-4 py-2 bg-[var(--bg-graphite)] border-l border-[var(--bg-graphite)] text-[10px] font-bold tracking-widest text-[var(--accent-signal)] hover:bg-[var(--accent-signal)] hover:text-black transition-all duration-300 uppercase">
+                Set
+              </button>
             </div>
+          </div>
 
-            <!-- Session Tracking XP Bar -->
-            <div id="xp-tracking-container" class="timer-hide-on-active max-w-md mx-auto bg-[#0A0A0B] border border-[var(--bg-graphite)] p-6 relative overflow-hidden hidden">
-               <div class="flex justify-between items-end mb-3 relative z-10">
-                  <span class="text-[10px] font-bold tracking-[0.2em] text-[var(--accent-signal)] uppercase" style="font-family: 'Space Grotesk', sans-serif;">Sync Tier: <span id="current-level-display" class="text-xs font-mono font-bold">1</span></span>
-                  <span class="text-[9px] text-secondary font-mono" style="font-family: 'Space Grotesk', sans-serif;"><span id="current-xp-display">0</span> / <span id="next-level-xp-display">1000</span> XP</span>
-               </div>
-               <div class="w-full h-2 bg-[#0D0D0E] relative border border-[var(--bg-graphite)] z-10">
-                  <div id="xp-progress-bar" class="h-full bg-[var(--accent-signal)] transition-all duration-1000 ease-out" style="width: 0%; box-shadow: 0 0 8px rgba(249, 115, 22, 0.4);"></div>
-               </div>
+          <!-- Session Tracking XP Bar -->
+          <div id="xp-tracking-container"
+            class="timer-hide-on-active max-w-md mx-auto bg-[#0A0A0B] border border-[var(--bg-graphite)] p-6 relative overflow-hidden hidden">
+            <div class="flex justify-between items-end mb-3 relative z-10">
+              <span class="text-[10px] font-bold tracking-[0.2em] text-[var(--accent-signal)] uppercase"
+                style="font-family: 'Space Grotesk', sans-serif;">Sync Tier: <span id="current-level-display"
+                  class="text-xs font-mono font-bold">1</span></span>
+              <span class="text-[9px] text-secondary font-mono" style="font-family: 'Space Grotesk', sans-serif;"><span
+                  id="current-xp-display">0</span> / <span id="next-level-xp-display">1000</span> XP</span>
             </div>
+            <div class="w-full h-2 bg-[#0D0D0E] relative border border-[var(--bg-graphite)] z-10">
+              <div id="xp-progress-bar" class="h-full bg-[var(--accent-signal)] transition-all duration-1000 ease-out"
+                style="width: 0%; box-shadow: 0 0 8px rgba(249, 115, 22, 0.4);"></div>
+            </div>
+          </div>
         </div>
 
         <!-- Victory Banner Overlay -->
-        <div id="victory-banner" class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-1000">
-           <div class="bg-black/80 absolute inset-0 backdrop-blur-sm"></div>
-           <div class="relative bg-[#0D0D0E] border border-[var(--accent-signal)] p-12 text-center transform scale-90 transition-transform duration-700 ease-[cubic-bezier(0.175,0.885,0.32,1.275)]" id="victory-banner-content">
-               <div class="text-[10px] tracking-[0.3em] text-[var(--accent-signal)] mb-4 font-mono font-bold">SYNC_COMPLETE // NODE_ACTIVE</div>
-               <h2 class="text-4xl font-bold tracking-tight text-primary mb-2 uppercase" style="font-family: 'Space Grotesk', sans-serif;">SESSION SYNCHRONIZED</h2>
-               <p class="text-xl text-secondary font-mono tracking-widest">+<span id="earned-xp">250</span> XP ADDED</p>
-               <div class="mt-8 flex justify-center">
-                  <span class="material-symbols-outlined text-4xl text-[var(--accent-signal)] animate-pulse">check_circle</span>
-               </div>
-           </div>
+        <div id="victory-banner"
+          class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-1000">
+          <div class="bg-black/80 absolute inset-0 backdrop-blur-sm"></div>
+          <div
+            class="relative bg-[#0D0D0E] border border-[var(--accent-signal)] p-12 text-center transform scale-90 transition-transform duration-700 ease-[cubic-bezier(0.175,0.885,0.32,1.275)]"
+            id="victory-banner-content">
+            <div class="text-[10px] tracking-[0.3em] text-[var(--accent-signal)] mb-4 font-mono font-bold">SYNC_COMPLETE
+              // NODE_ACTIVE</div>
+            <h2 class="text-4xl font-bold tracking-tight text-primary mb-2 uppercase"
+              style="font-family: 'Space Grotesk', sans-serif;">SESSION SYNCHRONIZED</h2>
+            <p class="text-xl text-secondary font-mono tracking-widest">+<span id="earned-xp">250</span> XP ADDED</p>
+            <div class="mt-8 flex justify-center">
+              <span
+                class="material-symbols-outlined text-4xl text-[var(--accent-signal)] animate-pulse">check_circle</span>
+            </div>
+          </div>
         </div>
 
         <!-- Present Time Display -->
-        <div id="fullscreen-present-time" class="absolute bottom-6 right-6 md:bottom-10 md:right-10 z-[100] flex flex-col items-end pointer-events-none">
-            <span class="text-secondary font-bold tracking-[0.5em] uppercase text-[10px] mb-1">Present Time</span>
-            <div id="current-clock" class="text-secondary font-bold tracking-[0.1em] text-2xl font-mono">--:--:-- --</div>
+        <div id="fullscreen-present-time"
+          class="absolute bottom-6 right-6 md:bottom-10 md:right-10 z-[100] flex flex-col items-end pointer-events-none">
+          <span class="text-secondary font-bold tracking-[0.5em] uppercase text-[10px] mb-1">Present Time</span>
+          <div id="current-clock" class="text-secondary font-bold tracking-[0.1em] text-2xl font-mono">--:--:-- --</div>
         </div>
       </div>
     </section>
 
     <!-- Neural Progression Relay (Showcase for guest users) -->
-    <section id="evolution-section" class="hidden py-32 px-6 relative overflow-hidden bg-[#0A0A0B] border-y border-[var(--border-raw)]">
+    <section id="evolution-section"
+      class="hidden py-32 px-6 relative overflow-hidden bg-[#0A0A0B] border-y border-[var(--border-raw)]">
       <!-- Background Scanning Lines -->
       <div class="absolute inset-0 pointer-events-none opacity-5">
         <div class="h-px w-full bg-accent absolute top-1/4 animate-[scan_8s_linear_infinite]"></div>
@@ -351,18 +379,22 @@
             <div class="telemetry-label mb-4">Progression_Protocol // SEC_05</div>
             <h2 class="heading-xl mb-8">Neural Evolution</h2>
             <p class="text-secondary text-lg mb-12 max-w-lg">
-              Your cognitive growth is quantified. As you synchronize with the Focus Engine, you ascend through neural tiers, unlocking advanced bio-telemetry and encrypted assets.
+              Your cognitive growth is quantified. As you synchronize with the Focus Engine, you ascend through neural
+              tiers, unlocking advanced bio-telemetry and encrypted assets.
             </p>
 
             <div class="space-y-4">
-              <div class="group p-6 bg-[#161618] border border-[var(--border-raw)] hover:border-accent/40 transition-all duration-500 relative overflow-hidden">
+              <div
+                class="group p-6 bg-[#161618] border border-[var(--border-raw)] hover:border-accent/40 transition-all duration-500 relative overflow-hidden">
                 <div class="flex items-center justify-between mb-2">
                   <span class="text-[10px] tracking-[0.3em] uppercase text-secondary">Ascension_Path</span>
                   <span class="telemetry-label !text-[9px]">XP_MULT: 1.25x</span>
                 </div>
                 <div class="h-2 w-full bg-[#0D0D0E] relative overflow-hidden">
-                  <div id="index-evolution-progress" class="absolute inset-y-0 left-0 bg-accent w-0 transition-all duration-1000"></div>
-                  <div class="absolute inset-y-0 left-0 bg-accent/10 w-full animate-[progress_20s_linear_infinite]"></div>
+                  <div id="index-evolution-progress"
+                    class="absolute inset-y-0 left-0 bg-accent w-0 transition-all duration-1000"></div>
+                  <div class="absolute inset-y-0 left-0 bg-accent/10 w-full animate-[progress_20s_linear_infinite]">
+                  </div>
                 </div>
                 <div class="flex justify-between mt-4">
                   <div class="flex flex-col">
@@ -375,9 +407,10 @@
                   </div>
                 </div>
               </div>
-              
+
               <div class="flex gap-4">
-                <button class="obsidian-button obsidian-button-primary w-full justify-center" onclick="window.openAuthModal()">
+                <button class="obsidian-button obsidian-button-primary w-full justify-center"
+                  onclick="window.openAuthModal()">
                   Start Your Evolution
                 </button>
               </div>
@@ -386,46 +419,54 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 reveal-on-scroll" style="animation-delay: 0.2s;">
             <!-- Tier 01 -->
-            <div class="p-6 bg-[#161618] border border-[var(--border-raw)] group hover:border-accent/40 transition-all duration-500">
+            <div
+              class="p-6 bg-[#161618] border border-[var(--border-raw)] group hover:border-accent/40 transition-all duration-500">
               <div class="flex justify-between items-start mb-6">
                 <span class="text-3xl grayscale group-hover:grayscale-0 transition-all">🧠</span>
                 <span class="telemetry-label !text-[8px]">LVL_01</span>
               </div>
               <h3 class="text-sm font-bold uppercase tracking-widest mb-2">Beginner</h3>
-              <p class="text-[10px] text-secondary leading-relaxed mb-4">Basic focus tracking and atmospheric audio baseline.</p>
+              <p class="text-[10px] text-secondary leading-relaxed mb-4">Basic focus tracking and atmospheric audio
+                baseline.</p>
               <div class="text-[9px] font-mono text-accent">REQ: 0 XP</div>
             </div>
 
             <!-- Tier 02 -->
-            <div class="p-6 bg-[#161618] border border-[var(--border-raw)] group hover:border-accent/40 transition-all duration-500">
+            <div
+              class="p-6 bg-[#161618] border border-[var(--border-raw)] group hover:border-accent/40 transition-all duration-500">
               <div class="flex justify-between items-start mb-6">
                 <span class="text-3xl grayscale group-hover:grayscale-0 transition-all">🌊</span>
                 <span class="telemetry-label !text-[8px]">LVL_02</span>
               </div>
               <h3 class="text-sm font-bold uppercase tracking-widest mb-2">Newbie</h3>
-              <p class="text-[10px] text-secondary leading-relaxed mb-4">Advanced biometric logs and mood-matching audio.</p>
+              <p class="text-[10px] text-secondary leading-relaxed mb-4">Advanced biometric logs and mood-matching
+                audio.</p>
               <div class="text-[9px] font-mono text-accent">REQ: 50 XP</div>
             </div>
 
             <!-- Tier 03 -->
-            <div class="p-6 bg-[#161618] border border-[var(--border-raw)] group hover:border-accent/40 transition-all duration-500">
+            <div
+              class="p-6 bg-[#161618] border border-[var(--border-raw)] group hover:border-accent/40 transition-all duration-500">
               <div class="flex justify-between items-start mb-6">
                 <span class="text-3xl grayscale group-hover:grayscale-0 transition-all">🔒</span>
                 <span class="telemetry-label !text-[8px]">LVL_03</span>
               </div>
               <h3 class="text-sm font-bold uppercase tracking-widest mb-2">Emerge</h3>
-              <p class="text-[10px] text-secondary leading-relaxed mb-4">Full Study Vault access and encrypted asset sharing.</p>
+              <p class="text-[10px] text-secondary leading-relaxed mb-4">Full Study Vault access and encrypted asset
+                sharing.</p>
               <div class="text-[9px] font-mono text-accent">REQ: 150 XP</div>
             </div>
 
             <!-- Tier 04 -->
-            <div class="p-6 bg-[#161618] border border-[var(--border-raw)] group hover:border-accent/40 transition-all duration-500">
+            <div
+              class="p-6 bg-[#161618] border border-[var(--border-raw)] group hover:border-accent/40 transition-all duration-500">
               <div class="flex justify-between items-start mb-6">
                 <span class="text-3xl grayscale group-hover:grayscale-0 transition-all">💎</span>
                 <span class="telemetry-label !text-[8px]">LVL_04</span>
               </div>
               <h3 class="text-sm font-bold uppercase tracking-widest mb-2">Enthusiast</h3>
-              <p class="text-[10px] text-secondary leading-relaxed mb-4">Priority routing and early access to Neural Plugins.</p>
+              <p class="text-[10px] text-secondary leading-relaxed mb-4">Priority routing and early access to Neural
+                Plugins.</p>
               <div class="text-[9px] font-mono text-accent">REQ: 350 XP</div>
             </div>
           </div>
@@ -440,12 +481,26 @@
           <div class="telemetry-label mb-4">Achievement_System // SEC_06</div>
           <h2 class="heading-xl mb-6">Neural Commendations</h2>
           <p class="text-secondary max-w-2xl">
-            Unlock exclusive medals as you master the protocol. Each badge represents a milestone in your cognitive synchronization journey.
+            Unlock exclusive medals as you master the protocol. Each badge represents a milestone in your cognitive
+            synchronization journey.
           </p>
         </div>
 
-        <div id="index-badges-container" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-px bg-[#27272A] border var(--border-raw) reveal-on-scroll mobile-carousel">
+        <div id="index-badges-container"
+          class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-px bg-[#27272A] border var(--border-raw) reveal-on-scroll mobile-carousel">
           <!-- Badges injected via JS -->
+        </div>
+
+        <div id="extra-badges-container"
+          class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-px bg-[#27272A] border-x border-b var(--border-raw) overflow-hidden hidden transition-all duration-500 ease-in-out">
+          <!-- Remaining badges injected via JS -->
+        </div>
+
+        <!-- Show More/Less Button -->
+        <div class="flex justify-center mt-12">
+          <button id="show-more-badges-btn" class="border border-accent text-accent hover:bg-accent hover:text-white py-3 px-8 rounded-none text-xs font-bold uppercase tracking-widest transition-all focus:outline-none flex items-center gap-2">
+            Show More <span class="material-symbols-outlined text-sm transition-transform duration-300" id="show-more-icon">expand_more</span>
+          </button>
         </div>
       </div>
     </section>
@@ -509,7 +564,8 @@
           </div>
         </div>
 
-        <div id="activity-logs-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-[#27272A] border-[var(--border-raw)] overflow-hidden">
+        <div id="activity-logs-container"
+          class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px bg-[#27272A] border-[var(--border-raw)] overflow-hidden">
           <!-- Activity items injected via JS -->
         </div>
       </div>
@@ -556,7 +612,17 @@
 
   <!-- Ambient Audio Source Overlay & Gamified Sounds -->
   <div
-    class="fixed bottom-8 left-8 z-40 flex flex-col gap-2 scale-75 origin-bottom-left grayscale opacity-30 hover:opacity-100 hover:grayscale-0 transition-all">
+    class="fixed bottom-8 left-8 z-40 flex flex-col gap-2 p-3 bg-black border border-primary text-primary scale-90 origin-bottom-left shadow-accent-lg select-none">
+    <div class="text-[9px] uppercase font-bold text-secondary tracking-widest border-b border-primary pb-1 mb-1 flex justify-between items-center">
+      <span>AMBIENT_AUDIO</span>
+      <span class="w-1.5 h-1.5 rounded-full bg-accent animate-pulse hidden" id="audio-active-indicator"></span>
+    </div>
+    <div class="flex gap-2">
+      <button id="btn-rain" class="w-8 h-8 flex items-center justify-center border border-primary text-secondary hover:border-accent hover:text-accent transition-colors bg-transparent cursor-pointer" title="Toggle Rain Sounds">🌧️</button>
+      <button id="btn-nature" class="w-8 h-8 flex items-center justify-center border border-primary text-secondary hover:border-accent hover:text-accent transition-colors bg-transparent cursor-pointer" title="Toggle Nature Sounds">🌲</button>
+      <button id="btn-white-noise" class="w-8 h-8 flex items-center justify-center border border-primary text-secondary hover:border-accent hover:text-accent transition-colors bg-transparent cursor-pointer" title="Toggle White Noise">🔊</button>
+    </div>
+
     <audio id="rain-sound" loop preload="none">
       <source src="https://www.soundjay.com/misc/sounds/rain-03.mp3" type="audio/mpeg">
     </audio>
@@ -566,7 +632,7 @@
     <audio id="white-noise-sound" loop preload="none">
       <source src="https://www.soundjay.com/misc/sounds/white-noise.mp3" type="audio/mpeg">
     </audio>
-    
+
     <!-- Gamified Quest Sounds -->
     <audio id="spell-cast-sound" preload="auto">
       <source src="https://www.soundjay.com/misc/sounds/magic-chime-01.mp3" type="audio/mpeg">
