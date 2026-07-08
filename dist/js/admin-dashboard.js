@@ -175,7 +175,7 @@ window.resolveFeedback = async (id) => {
     try {
         // 1. Update Status
         const { error: updateError } = await supabase
-            .from('feedbacks')
+            .from('feedback')
             .update({ status: 'resolved' })
             .eq('id', id);
 
