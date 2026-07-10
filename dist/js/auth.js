@@ -10,18 +10,41 @@ if (googleSignInButton) {
     try {
       if (window.authPage) window.authPage.clearError();
 
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: window.location.origin + '/html/dashboard.html'
-        }
-      });
+      // Check if running inside Capacitor native app
+      const isCapacitor = window.Capacitor && window.Capacitor.Plugins;
 
-      if (error) throw error;
-      // Supabase OAuth redirects the browser
+      if (isCapacitor) {
+        const { Browser } = window.Capacitor.Plugins;
+
+        // 1. Request OAuth URL from Supabase with deep link redirect, skipping redirect in the WebView
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: 'com.neurosync.app://auth-callback',
+            skipBrowserRedirect: true
+          }
+        });
+
+        if (error) throw error;
+
+        // 2. Open the Google Consent Screen in the System Browser / Custom Tab
+        if (data && data.url) {
+          await Browser.open({ url: data.url });
+        }
+      } else {
+        // Standard Web Login Redirect
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: window.location.origin + '/html/dashboard.html'
+          }
+        });
+
+        if (error) throw error;
+      }
     } catch (error) {
       console.error('Google sign-in error:', error);
-      if (window.authPage) window.authPage.showError(error.message);
+      if (window.authPage) window.authPage.showError(mapAuthError(error));
     }
   });
 }
