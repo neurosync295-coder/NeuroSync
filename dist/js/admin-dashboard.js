@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { validate, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
 
 // --- Global State ---
 let pendingMaterials = [];
@@ -195,7 +196,7 @@ window.resolveFeedback = async (id) => {
         loadFeedbacks(); // Refresh list
     } catch (err) {
         console.error(err);
-        alert('Action Failed: ' + err.message);
+        alert(getFriendlyErrorMessage(err, 'Action Failed.'));
     }
 };
 
@@ -245,6 +246,19 @@ document.getElementById('edit-metadata-form').addEventListener('submit', async (
         material_type: document.getElementById('edit-type').value
     };
 
+    // Strict schema validation
+    const vResult = validate('ADMIN_EDIT', {
+        title: updates.title,
+        description: updates.description,
+        classLevel: updates.class_level,
+        subject: updates.subject,
+        materialType: updates.material_type,
+    });
+    if (!vResult.valid) {
+        alert(firstError(vResult));
+        return;
+    }
+
     try {
         const { error } = await supabase
             .from('study_materials')
@@ -258,7 +272,7 @@ document.getElementById('edit-metadata-form').addEventListener('submit', async (
         alert('Registry Updated Successfully.');
     } catch (err) {
         console.error(err);
-        alert('Update Failed: ' + err.message);
+        alert(getFriendlyErrorMessage(err, 'Update Failed.'));
     }
 });
 
@@ -403,7 +417,7 @@ document.getElementById('approval-form').addEventListener('submit', async (e) =>
         alert('Material SYNCED to Hive. User notified.');
     } catch (err) {
         console.error(err);
-        alert('Approval Workflow Failure: ' + err.message);
+        alert(getFriendlyErrorMessage(err, 'Approval Workflow Failure.'));
     }
 });
 
@@ -429,7 +443,8 @@ document.getElementById('confirm-reject-btn').addEventListener('click', async ()
         .eq('id', currentProcessingId);
 
     if (updateError) {
-        alert('Rejection Failed: ' + updateError.message);
+        console.error(updateError);
+        alert(getFriendlyErrorMessage(updateError, 'Rejection Failed.'));
         return;
     }
 

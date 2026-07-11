@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { validate, firstError } from '/js/input-validator.js';
 
 /**
  * Add a new comment to a post
@@ -8,6 +9,12 @@ import { supabase } from './supabase.js';
  * @param {string} text - The comment content
  */
 export async function addComment(postId, userId, name, text) {
+    // Strict schema validation
+    const vResult = validate('COMMENT', { name, text, postId });
+    if (!vResult.valid) {
+        return { success: false, error: firstError(vResult) };
+    }
+
     try {
         const { data, error } = await supabase
             .from('comments')

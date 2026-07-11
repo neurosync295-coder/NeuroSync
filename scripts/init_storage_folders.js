@@ -7,12 +7,20 @@
  * This allows you to navigate through the "folders" directly in the Supabase Dashboard.
  */
 
+// Load environment variables from .env file
+require('dotenv').config();
+
 const { createClient } = require('@supabase/supabase-js');
 
 // --- CONFIGURATION ---
-const SUPABASE_URL = 'https://wpluzesjitwmklpwvqlv.supabase.co';
-const SUPABASE_SERVICE_ROLE_KEY = 'YOUR_SERVICE_ROLE_KEY'; // Get from Project Settings > API
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://wpluzesjitwmklpwvqlv.supabase.co';
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const BUCKET_NAME = 'study-library';
+
+if (!SUPABASE_SERVICE_ROLE_KEY || SUPABASE_SERVICE_ROLE_KEY === 'YOUR_SERVICE_ROLE_KEY') {
+    console.error('ERROR: SUPABASE_SERVICE_ROLE_KEY is not defined in the environment or .env file.');
+    process.exit(1);
+}
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 

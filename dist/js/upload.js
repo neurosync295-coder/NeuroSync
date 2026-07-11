@@ -1,4 +1,6 @@
 import { supabase } from './supabase.js';
+import { checkRateLimit, recordAttempt } from '/js/rate-limiter.js';
+import { validate, validateFile, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
 
 export function initUploadPage() {
     const form = document.getElementById('upload-form');
@@ -131,6 +133,14 @@ export function initUploadPage() {
         e.preventDefault();
         if (!selectedFile) return;
 
+        // Rate limit check
+        const rlCheck = checkRateLimit('AUTHENTICATED');
+        if (!rlCheck.allowed) {
+            statusText.textContent = rlCheck.message;
+            statusText.classList.remove('hidden');
+            return;
+        }
+
         const formData = {
             title: document.getElementById('title').value,
             chapter: document.getElementById('chapter').value,
@@ -139,6 +149,25 @@ export function initUploadPage() {
             description: document.getElementById('description').value,
             credit: document.getElementById('credit').value
         };
+
+        // Strict schema validation
+        const vResult = validate('UPLOAD', formData);
+        if (!vResult.valid) {
+            statusText.textContent = firstError(vResult);
+            statusText.classList.remove('hidden');
+            return;
+        }
+
+        // File validation
+        const fileCheck = validateFile(selectedFile, {
+            allowedTypes: ['application/pdf'],
+            maxSizeBytes: 50 * 1024 * 1024,
+        });
+        if (!fileCheck.valid) {
+            statusText.textContent = fileCheck.error;
+            statusText.classList.remove('hidden');
+            return;
+        }
 
         submitBtn.disabled = true;
         submitBtn.querySelector('span').textContent = "Executing...";
@@ -214,7 +243,7 @@ export function initUploadPage() {
 
         } catch (err) {
             console.error(err);
-            alert(err.message);
+            alert(getFriendlyErrorMessage(err, 'Upload failed. Please try again.'));
             submitBtn.disabled = false;
             const btnSpan = submitBtn.querySelector('span');
             btnSpan.innerHTML = '';

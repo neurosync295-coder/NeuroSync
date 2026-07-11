@@ -1,4 +1,6 @@
 import { supabase } from '/js/supabase.js';
+import { checkAuthRateLimit, recordAttempt, resetOnSuccess } from '/js/rate-limiter.js';
+import { validate, firstError } from '/js/input-validator.js';
 
 // DOM elements
 const authForm = document.getElementById('auth-form');
@@ -9,6 +11,13 @@ if (googleSignInButton) {
   googleSignInButton.addEventListener('click', async () => {
     try {
       if (window.authPage) window.authPage.clearError();
+
+      // Rate limit check (IP-only for OAuth, no email available yet)
+      const rlCheck = checkAuthRateLimit(null);
+      if (!rlCheck.allowed) {
+        if (window.authPage) window.authPage.showError(rlCheck.message);
+        return;
+      }
 
       // Check if running inside Capacitor native app
       const isCapacitor = window.Capacitor && window.Capacitor.Plugins;
@@ -44,6 +53,7 @@ if (googleSignInButton) {
       }
     } catch (error) {
       console.error('Google sign-in error:', error);
+      recordAttempt('AUTH', null, true);
       if (window.authPage) window.authPage.showError(mapAuthError(error));
     }
   });
@@ -52,6 +62,7 @@ if (googleSignInButton) {
 // Map custom UI error strings
 function mapAuthError(error) {
   const message = error.message.toLowerCase();
+  if (message.includes('rate limit') || message.includes('too many')) return 'Too many attempts. Please wait and try again.';
   if (message.includes('invalid format')) return 'Invalid email address format.';
   if (message.includes('invalid login credentials')) return 'Invalid email or password.';
   if (message.includes('already registered')) return 'This email is already registered.';
@@ -67,13 +78,32 @@ if (authForm) {
 
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
-    const nameInput = document.getElementById('name');
+
+    if (!email || !password) {
+      if (window.authPage) window.authPage.showError('Please fill in all required fields.');
+      return;
+    }
 
     // UI state tracks whether we're on sign up or sign in
     const isSignUp = window.authPage && window.authPage.isSignUp ? window.authPage.isSignUp.val : false;
 
-    if (!email || !password) {
-      if (window.authPage) window.authPage.showError('Please fill in all required fields.');
+    // Strict schema validation
+    const schemaName = isSignUp ? 'AUTH_SIGNUP' : 'AUTH_LOGIN';
+    const validationData = { email, password };
+    if (isSignUp) {
+      const nameInput = document.getElementById('name');
+      validationData.fullName = nameInput ? nameInput.value.trim() : '';
+    }
+    const vResult = validate(schemaName, validationData);
+    if (!vResult.valid) {
+      if (window.authPage) window.authPage.showError(firstError(vResult));
+      return;
+    }
+
+    // Rate limit check (per-IP + per-account)
+    const rlCheck = checkAuthRateLimit(email);
+    if (!rlCheck.allowed) {
+      if (window.authPage) window.authPage.showError(rlCheck.message);
       return;
     }
 
@@ -102,6 +132,9 @@ if (authForm) {
 
         if (error) throw error;
 
+        // Successful signup — reset backoff
+        resetOnSuccess('AUTH', email);
+
         if (data.session) {
           window.location.href = 'profile.html';
         } else {
@@ -117,11 +150,15 @@ if (authForm) {
 
         if (error) throw error;
 
+        // Successful login — reset backoff
+        resetOnSuccess('AUTH', email);
+
         // Redirect to dashboard
         window.location.href = 'dashboard.html';
       }
     } catch (error) {
       console.error('Auth error:', error);
+      recordAttempt('AUTH', email, true);
       if (window.authPage) window.authPage.showError(mapAuthError(error));
     } finally {
       if (window.authPage) window.authPage.setLoading(false);

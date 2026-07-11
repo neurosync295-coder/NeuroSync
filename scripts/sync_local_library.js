@@ -8,17 +8,30 @@
  * Example: C:/MyStudyData / Class 10 / Mathematics / Notes / geometry.pdf
  */
 
+// Load environment variables from .env file
+require('dotenv').config();
+
 const fs = require('fs');
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
 const mime = require('mime-types');
 
 // --- CONFIGURATION ---
-const SUPABASE_URL = 'https://wpluzesjitwmklpwvqlv.supabase.co';
-const SUPABASE_SERVICE_ROLE_KEY = 'YOUR_SERVICE_ROLE_KEY'; // MUST USE SERVICE ROLE FOR BULK SYNC
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://wpluzesjitwmklpwvqlv.supabase.co';
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const LOCAL_BASE_PATH = 'C:/Path/To/Your/Study/Folders';
-const ADMIN_USER_ID = 'YOUR_ADMIN_USER_ID';
+const ADMIN_USER_ID = process.env.ADMIN_USER_ID;
 const ADMIN_EMAIL = 'admin@neurosync.com';
+
+if (!SUPABASE_SERVICE_ROLE_KEY || SUPABASE_SERVICE_ROLE_KEY === 'YOUR_SERVICE_ROLE_KEY') {
+    console.error('ERROR: SUPABASE_SERVICE_ROLE_KEY is not defined in the environment or .env file.');
+    process.exit(1);
+}
+
+if (!ADMIN_USER_ID || ADMIN_USER_ID === 'YOUR_ADMIN_USER_ID') {
+    console.error('ERROR: ADMIN_USER_ID is not defined in the environment or .env file.');
+    process.exit(1);
+}
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 

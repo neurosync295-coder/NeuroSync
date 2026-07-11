@@ -1,4 +1,6 @@
 import { supabase } from './supabase.js';
+import { checkRateLimit, recordAttempt } from '/js/rate-limiter.js';
+import { validate, validateFile, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
 
 // Social Sync state variables
 let myProfile = null;
@@ -71,7 +73,7 @@ async function initSocialPage() {
     }
   } catch (err) {
     console.error('Error initializing Social Sync:', err);
-    alert('Synchronization failure: ' + err.message);
+    alert(getFriendlyErrorMessage(err, 'Failed to initialize Social Sync.'));
   }
 }
 
@@ -311,8 +313,13 @@ async function searchUsers(query) {
   const section = document.getElementById('search-results-section');
   if (!container || !section) return;
 
-  container.innerHTML = '<div class="text-xs font-mono text-muted py-2 uppercase">Locating matching nodes...</div>';
-  section.classList.remove('hidden');
+  // Validate search query
+  const vResult = validate('SEARCH_QUERY', { query });
+  if (!vResult.valid) {
+    container.innerHTML = `<div class="text-xs font-mono text-red-500 py-2 uppercase">${firstError(vResult)}</div>`;
+    section.classList.remove('hidden');
+    return;
+  }
 
   try {
     // Search username or uid
@@ -514,6 +521,13 @@ async function loadLeaderboard() {
 
 // Window globally exposed functions for inline onclick triggers
 window.sendRequestDirect = async (receiverId) => {
+  // Rate limit check
+  const rlCheck = checkRateLimit('AUTHENTICATED', myProfile?.id);
+  if (!rlCheck.allowed) {
+    alert(rlCheck.message);
+    return;
+  }
+
   try {
     // Try to find if a rejected record already exists to perform a resend
     const { data: existingRel } = await supabase
@@ -568,7 +582,7 @@ window.sendRequestDirect = async (receiverId) => {
     }
   } catch (err) {
     console.error('Send request error:', err);
-    alert('Failed to transmit request: ' + err.message);
+    alert(getFriendlyErrorMessage(err, 'Failed to transmit request.'));
   }
 };
 
@@ -743,7 +757,7 @@ window.acceptRequestDirect = async (friendshipId, senderId) => {
     loadFriendsTab();
   } catch (err) {
     console.error('Accept request error:', err);
-    alert('Failed to accept request: ' + err.message);
+    alert(getFriendlyErrorMessage(err, 'Failed to accept request.'));
   }
 };
 
@@ -761,7 +775,7 @@ window.rejectRequestDirect = async (friendshipId, senderId) => {
     loadFriendsTab();
   } catch (err) {
     console.error('Reject request error:', err);
-    alert('Failed to decline request: ' + err.message);
+    alert(getFriendlyErrorMessage(err, 'Failed to decline request.'));
   }
 };
 
@@ -779,7 +793,7 @@ window.unfriendDirect = async (friendshipId) => {
     loadFriendsTab();
   } catch (err) {
     console.error('Unfriend error:', err);
-    alert('Failed to unlink node: ' + err.message);
+    alert(getFriendlyErrorMessage(err, 'Failed to unlink node.'));
   }
 };
 
@@ -1100,13 +1114,12 @@ function setupChatRealtimeSubscription(friendId) {
 
 async function handleFileSelect(file) {
   // Validate file
-  const allowedMime = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
-  if (!allowedMime.includes(file.type)) {
-    alert('Invalid attachment format. Only JPG, PNG, GIF, WEBP, and PDF files are allowed.');
-    return;
-  }
-  if (file.size > 10 * 1024 * 1024) { // 10MB limit
-    alert('File size exceeds 10MB limit.');
+  const fileCheck = validateFile(file, {
+    allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'],
+    maxSizeBytes: 10 * 1024 * 1024,
+  });
+  if (!fileCheck.valid) {
+    alert(fileCheck.error);
     return;
   }
 
@@ -1146,6 +1159,15 @@ async function transmitChatMessage(text) {
     let messageType = 'text';
     let fileUrl = null;
     let content = text;
+
+    // Validate chat message content (if no file, text is required)
+    if (!selectedFile) {
+      const vResult = validate('CHAT_MESSAGE', { content });
+      if (!vResult.valid) {
+        if (chatInput) chatInput.disabled = false;
+        return;
+      }
+    }
 
     // Handle File Attachment Uploading
     if (selectedFile) {
@@ -1205,7 +1227,7 @@ async function transmitChatMessage(text) {
     appendChatBubble(newMsg, false);
   } catch (err) {
     console.error('Send message error:', err);
-    alert('Failed to transmit message: ' + err.message);
+    alert(getFriendlyErrorMessage(err, 'Failed to transmit message.'));
   } finally {
     if (chatInput) {
       chatInput.disabled = false;
@@ -1261,6 +1283,13 @@ async function loadChallengeFriendSelect() {
 }
 
 async function createNewChallenge() {
+  // Rate limit check
+  const rlCheck = checkRateLimit('AUTHENTICATED', myProfile?.id);
+  if (!rlCheck.allowed) {
+    alert(rlCheck.message);
+    return;
+  }
+
   const friendSelect = document.getElementById('challenge-friend-select');
   const typeSelect = document.getElementById('challenge-type-select');
   const lengthSelect = document.getElementById('challenge-session-filter');
@@ -1308,7 +1337,7 @@ async function createNewChallenge() {
     loadChallengesTab();
   } catch (err) {
     console.error('Challenge creation error:', err);
-    alert('Challenge transmission failed: ' + err.message);
+    alert(getFriendlyErrorMessage(err, 'Challenge transmission failed.'));
   } finally {
     if (submitBtn) submitBtn.disabled = false;
   }
@@ -1629,7 +1658,7 @@ window.acceptChallengeDirect = async (challengeId, creatorId) => {
     loadChallengesTab();
   } catch (err) {
     console.error('Accept challenge error:', err);
-    alert('Failed to accept challenge: ' + err.message);
+    alert(getFriendlyErrorMessage(err, 'Failed to accept challenge.'));
   }
 };
 
@@ -1657,7 +1686,7 @@ window.rejectChallengeDirect = async (challengeId, creatorId) => {
     loadChallengesTab();
   } catch (err) {
     console.error('Reject challenge error:', err);
-    alert('Failed to reject challenge: ' + err.message);
+    alert(getFriendlyErrorMessage(err, 'Failed to reject challenge.'));
   }
 };
 
@@ -1678,6 +1707,6 @@ window.cancelChallengeDirect = async (challengeId) => {
     loadChallengesTab();
   } catch (err) {
     console.error('Cancel challenge error:', err);
-    alert('Failed to cancel challenge: ' + err.message);
+    alert(getFriendlyErrorMessage(err, 'Failed to cancel challenge.'));
   }
 };

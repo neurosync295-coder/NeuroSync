@@ -1,6 +1,8 @@
 // feedback.js - Handle user feedback collection
 import { supabase } from './supabase.js';
 import { updateRewards } from './rewards.js';
+import { checkRateLimit, recordAttempt } from '/js/rate-limiter.js';
+import { validate, firstError } from '/js/input-validator.js';
 
 // Initialize feedback functionality
 export function initFeedback() {
@@ -22,19 +24,22 @@ async function handleFeedbackSubmission(event) {
     return;
   }
 
+  // Rate limit check
+  const rlCheck = checkRateLimit('AUTHENTICATED', user.id);
+  if (!rlCheck.allowed) {
+    showNotification(rlCheck.message, 'error');
+    return;
+  }
+
   const feedbackType = document.getElementById('feedback-type').value;
   const subject = document.getElementById('feedback-subject').value.trim();
   const message = document.getElementById('feedback-message').value.trim();
   const rating = document.getElementById('feedback-rating').value;
 
-  // Validation
-  if (!subject || !message) {
-    showNotification('Please fill in all required fields.', 'error');
-    return;
-  }
-
-  if (message.length < 10) {
-    showNotification('Please provide more detailed feedback (at least 10 characters).', 'error');
+  // Strict schema validation
+  const vResult = validate('FEEDBACK', { feedbackType, subject, message, rating });
+  if (!vResult.valid) {
+    showNotification(firstError(vResult), 'error');
     return;
   }
 

@@ -1,4 +1,6 @@
 import { supabase } from '/js/supabase.js';
+import { checkRateLimit, recordAttempt } from '/js/rate-limiter.js';
+import { validate, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
 
 async function loadProfile() {
   const { data: { session } } = await supabase.auth.getSession();
@@ -128,6 +130,18 @@ async function saveProfile() {
     return;
   }
 
+  // Rate limit check
+  const rlCheck = checkRateLimit('AUTHENTICATED', user.id);
+  if (!rlCheck.allowed) {
+    const messageBox = document.getElementById('message');
+    if (messageBox) {
+      messageBox.textContent = rlCheck.message;
+      messageBox.classList.remove('hidden');
+      setTimeout(() => messageBox.classList.add('hidden'), 5000);
+    }
+    return;
+  }
+
   // Get form field values
   const username = document.getElementById('username').value.trim();
   const firstName = document.getElementById('firstName').value;
@@ -137,15 +151,21 @@ async function saveProfile() {
   const role = document.getElementById('role').value;
   const photoUrl = document.getElementById('photoUrl').value;
 
-  // Validate Username format
-  if (username) {
-    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
-      alert('Username must be 3-20 characters long and contain only letters, numbers, and underscores.');
-      return;
+  // Strict schema validation
+  const vResult = validate('PROFILE', { username, firstName, lastName, age, classGrade, role, photoUrl });
+  if (!vResult.valid) {
+    const messageBox = document.getElementById('message');
+    if (messageBox) {
+      messageBox.textContent = firstError(vResult);
+      messageBox.classList.remove('hidden');
+      setTimeout(() => messageBox.classList.add('hidden'), 5000);
     }
+    return;
+  }
 
+  // Check if username is taken (only if provided)
+  if (username) {
     try {
-      // Check if username is taken
       const { data: existingUser, error: checkError } = await supabase
         .from('profiles')
         .select('id')
@@ -161,7 +181,7 @@ async function saveProfile() {
       }
     } catch (err) {
       console.error('Username check error:', err);
-      alert('Failed to verify username uniqueness: ' + err.message);
+      alert(getFriendlyErrorMessage(err, 'Failed to verify username uniqueness.'));
       return;
     }
   }
@@ -202,7 +222,8 @@ async function saveProfile() {
       setTimeout(() => messageBox.classList.add('hidden'), 3000);
     }
   } catch (error) {
-    alert('Error saving profile: ' + error.message);
+    console.error('Save profile error:', error);
+    alert(getFriendlyErrorMessage(error, 'Error saving profile.'));
   }
 }
 
@@ -214,6 +235,23 @@ async function uploadProfilePhoto(file) {
   const user = session?.user;
 
   if (!user || !file) return;
+
+  // Rate limit check
+  const rlCheck = checkRateLimit('AUTHENTICATED', user.id);
+  if (!rlCheck.allowed) {
+    alert(rlCheck.message);
+    return;
+  }
+
+  // Validate file
+  const fileCheck = validateFile(file, {
+    allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
+    maxSizeBytes: 5 * 1024 * 1024 // 5MB limit
+  });
+  if (!fileCheck.valid) {
+    alert(fileCheck.error);
+    return;
+  }
 
   const messageBox = document.getElementById('message');
   if (messageBox) {
@@ -253,7 +291,7 @@ async function uploadProfilePhoto(file) {
 
   } catch (error) {
     console.error('Upload error:', error);
-    alert('Failed to transmit photo: ' + error.message);
+    alert(getFriendlyErrorMessage(error, 'Failed to transmit photo.'));
   }
 }
 

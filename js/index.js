@@ -2,6 +2,8 @@
 import { supabase } from './supabase.js';
 import { getThresholdForLevel, getLevelName } from './rewards.js';
 import { initFocusTimer } from './focus.js';
+import { checkRateLimit, recordAttempt } from '/js/rate-limiter.js';
+import { validate, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
 
 document.addEventListener('DOMContentLoaded', function () {
   // ============ REVEAL ON SCROLL ============
@@ -43,6 +45,13 @@ document.addEventListener('DOMContentLoaded', function () {
   let currentUser = null;
 
   async function checkInitialSession() {
+    // Rate limit check for public data fetch
+    const rlCheck = checkRateLimit('PUBLIC');
+    if (!rlCheck.allowed) {
+      console.warn('Rate limited on initial session check:', rlCheck.message);
+      return;
+    }
+
     try {
       const { data: { session } } = await supabase.auth.getSession();
       currentUser = session?.user || null;
@@ -240,8 +249,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const postId = postIdInput.value;
         const userId = currentUser.id;
 
-        if (!name || !text) {
-          alert('Identification and Message required.');
+        // Strict schema validation
+        const vResult = validate('COMMENT', { name, text, postId });
+        if (!vResult.valid) {
+          alert(firstError(vResult));
           return;
         }
 
@@ -260,7 +271,7 @@ document.addEventListener('DOMContentLoaded', function () {
           commentInput.value = '';
           loadHomepageComments();
         } else {
-          alert('Transmission failure: ' + error);
+          alert(getFriendlyErrorMessage(error, 'Transmission failure. Please try again.'));
         }
       });
     }

@@ -13,12 +13,12 @@
   },
   "main": "index.js",
   "dependencies": {
-    "firebase-admin": "^11.8.0",
-    "firebase-functions": "^4.3.1",
-    "cloudinary": "^1.41.0"
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.3.0",
+    "cloudinary": "^2.10.0"
   },
   "devDependencies": {
-    "firebase-functions-test": "^3.1.0"
+    "firebase-functions-test": "^3.3.0"
   },
   "private": true
 }

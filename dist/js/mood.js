@@ -1,5 +1,7 @@
 import { supabase } from '/js/supabase.js';
 import { updateRewards } from './rewards.js';
+import { checkRateLimit, recordAttempt } from '/js/rate-limiter.js';
+import { validate, firstError } from '/js/input-validator.js';
 
 // ---- Conversation State ----
 export let conversationState = {
@@ -60,6 +62,29 @@ export async function initMoodModule() {
 
 export async function saveMoodEntry(mood) {
     if (!conversationState.currentUserId) return;
+
+    // Rate limit check
+    const rlCheck = checkRateLimit('AUTHENTICATED', conversationState.currentUserId);
+    if (!rlCheck.allowed) {
+        const statusEl = document.getElementById('mood-status');
+        if (statusEl) {
+            statusEl.textContent = rlCheck.message;
+            statusEl.classList.remove('hidden');
+        }
+        return;
+    }
+
+    // Mood value validation
+    const vResult = validate('MOOD', { mood });
+    if (!vResult.valid) {
+        const statusEl = document.getElementById('mood-status');
+        if (statusEl) {
+            statusEl.textContent = firstError(vResult);
+            statusEl.classList.remove('hidden');
+        }
+        return;
+    }
+
     try {
         const { error } = await supabase
             .from('moods')
