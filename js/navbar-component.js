@@ -173,6 +173,12 @@ async function initUniversalNavbar() {
     if (typeof window.initSideMenuInteractivity === 'function') {
         window.initSideMenuInteractivity();
     }
+
+    // ── AUTO-INJECT MOBILE BOTTOM NAV (≤768px) ──
+    // Loads bottom-nav.js as a side-effect module — handles its own CSS-gated visibility
+    import('/js/bottom-nav.js').catch(err =>
+        console.warn('[Navbar] Bottom nav load error:', err)
+    );
 }
 
 function highlightActiveLink() {
@@ -423,6 +429,16 @@ function setupNotificationRealtime(supabase, user) {
 }
 
 async function syncNavbarProfile(supabase, user) {
+    function isSafeImageUrl(url) {
+        if (!url || typeof url !== 'string') return false;
+        try {
+            const parsed = new URL(url);
+            return parsed.protocol === 'https:' && parsed.hostname.endsWith('.supabase.co');
+        } catch {
+            return false;
+        }
+    }
+
     const nameEl = document.getElementById('nav-user-name');
     const classEl = document.getElementById('nav-user-class');
     const photoEl = document.getElementById('nav-user-photo');
@@ -441,7 +457,7 @@ async function syncNavbarProfile(supabase, user) {
                 if (classEl) classEl.textContent = profile.class_grade || 'New Student';
                 
                 if (photoEl) {
-                    if (profile.photo_url) {
+                    if (isSafeImageUrl(profile.photo_url)) {
                         photoEl.style.backgroundImage = `url("${profile.photo_url}")`;
                         photoEl.innerHTML = '';
                     } else {

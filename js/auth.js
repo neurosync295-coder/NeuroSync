@@ -1,5 +1,5 @@
 import { supabase } from '/js/supabase.js';
-import { checkAuthRateLimit, recordAttempt, resetOnSuccess } from '/js/rate-limiter.js';
+import { checkAuthRateLimit, recordAttempt, resetOnSuccess, checkServerRateLimit } from '/js/rate-limiter.js';
 import { validate, firstError } from '/js/input-validator.js';
 
 // DOM elements
@@ -9,6 +9,7 @@ const googleSignInButton = document.getElementById('google-signin');
 // Google Sign-In functionality (Supabase OAuth)
 if (googleSignInButton) {
   googleSignInButton.addEventListener('click', async () => {
+    googleSignInButton.disabled = true;
     try {
       if (window.authPage) window.authPage.clearError();
 
@@ -16,6 +17,13 @@ if (googleSignInButton) {
       const rlCheck = checkAuthRateLimit(null);
       if (!rlCheck.allowed) {
         if (window.authPage) window.authPage.showError(rlCheck.message);
+        return;
+      }
+
+      // Server-side rate limit check (authoritative)
+      const srvCheck = await checkServerRateLimit('auth', null);
+      if (!srvCheck.allowed) {
+        if (window.authPage) window.authPage.showError(srvCheck.message);
         return;
       }
 
@@ -35,11 +43,10 @@ if (googleSignInButton) {
         });
 
         if (error) throw error;
+        if (!data?.url) throw new Error('OAuth URL not received. Please try again.');
 
         // 2. Open the Google Consent Screen in the System Browser / Custom Tab
-        if (data && data.url) {
-          await Browser.open({ url: data.url });
-        }
+        await Browser.open({ url: data.url });
       } else {
         // Standard Web Login Redirect
         const { data, error } = await supabase.auth.signInWithOAuth({
@@ -50,23 +57,28 @@ if (googleSignInButton) {
         });
 
         if (error) throw error;
+        if (!data?.url) throw new Error('OAuth URL not received. Please try again.');
       }
     } catch (error) {
       console.error('Google sign-in error:', error);
       recordAttempt('AUTH', null, true);
       if (window.authPage) window.authPage.showError(mapAuthError(error));
+    } finally {
+      googleSignInButton.disabled = false;
     }
   });
 }
 
 // Map custom UI error strings
 function mapAuthError(error) {
-  const message = error.message.toLowerCase();
+  const message = (error?.message || '').toLowerCase();
   if (message.includes('rate limit') || message.includes('too many')) return 'Too many attempts. Please wait and try again.';
   if (message.includes('invalid format')) return 'Invalid email address format.';
   if (message.includes('invalid login credentials')) return 'Invalid email or password.';
   if (message.includes('already registered')) return 'This email is already registered.';
-  if (message.includes('at least 6 characters')) return 'Password should be at least 6 characters.';
+  if (message.includes('at least 6 characters') || message.includes('at least 8 characters')) {
+    return 'Password must be between 8 and 72 characters.';
+  }
   return 'Authentication failed. Please try again.';
 }
 
@@ -78,6 +90,7 @@ if (authForm) {
 
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
+    const nameInput = document.getElementById('name'); // Hoisted before branching (#11)
 
     if (!email || !password) {
       if (window.authPage) window.authPage.showError('Please fill in all required fields.');
@@ -91,7 +104,6 @@ if (authForm) {
     const schemaName = isSignUp ? 'AUTH_SIGNUP' : 'AUTH_LOGIN';
     const validationData = { email, password };
     if (isSignUp) {
-      const nameInput = document.getElementById('name');
       validationData.fullName = nameInput ? nameInput.value.trim() : '';
     }
     const vResult = validate(schemaName, validationData);
@@ -104,6 +116,13 @@ if (authForm) {
     const rlCheck = checkAuthRateLimit(email);
     if (!rlCheck.allowed) {
       if (window.authPage) window.authPage.showError(rlCheck.message);
+      return;
+    }
+
+    // Server-side rate limit check (authoritative)
+    const srvCheck = await checkServerRateLimit('auth', email);
+    if (!srvCheck.allowed) {
+      if (window.authPage) window.authPage.showError(srvCheck.message);
       return;
     }
 
@@ -136,7 +155,7 @@ if (authForm) {
         resetOnSuccess('AUTH', email);
 
         if (data.session) {
-          window.location.href = 'profile.html';
+          window.location.href = '/html/profile.html';
         } else {
           if (window.authPage) window.authPage.showError('Please check your email for confirmation.');
         }
@@ -154,7 +173,7 @@ if (authForm) {
         resetOnSuccess('AUTH', email);
 
         // Redirect to dashboard
-        window.location.href = 'dashboard.html';
+        window.location.href = '/html/dashboard.html';
       }
     } catch (error) {
       console.error('Auth error:', error);

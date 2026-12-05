@@ -815,8 +815,6 @@
 
   </div>
 
-  <script type="module" src="../js/auth.js"></script>
-
   <script>
     // ── THEME TOGGLE ──
     (function () {
@@ -920,8 +918,8 @@
     function getStrength(pw) {
       if (!pw) return 0;
       let s = 0;
-      if (pw.length >= 6) s++;
-      if (pw.length >= 10) s++;
+      if (pw.length >= 8) s++;
+      if (pw.length >= 12) s++;
       if (/[^a-zA-Z0-9]/.test(pw)) s++;
       if (/[A-Z]/.test(pw) && /[0-9]/.test(pw)) s++;
       return Math.min(s, 4);

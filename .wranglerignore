@@ -1,0 +1,6 @@
+tools/
+*.html
+!index.html
+supabase/
+docs/
+.dev/

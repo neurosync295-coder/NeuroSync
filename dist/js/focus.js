@@ -1,11 +1,20 @@
+/**
+ * NeuroSync Focus Timer & Zen Mode Controller
+ * Included on: html/dashboard.html (via ES module import).
+ * Coordinates cleanly with js/fullscreen.js (#89) — fullscreen.js handles
+ * the card-level #fullscreen-toggle button on #focus-timer, while focus.js
+ * manages session timing, zen mode (#focus-mode-toggle), and database sync.
+ */
+
 import { supabase } from './supabase.js';
-import { updateRewards } from './rewards.js';
+import { updateRewards, awardBadgeDirect } from './rewards.js';
 
 // Focus session variables
 let currentSessionId = null;
 let sessionDurationSeconds = 25 * 60;
 let remainingSeconds = sessionDurationSeconds;
 let isSessionRunning = false;
+let isCompleting = false; // Guard against duplicate completion (#16, #37)
 let sessionInterval = null;
 let sessionStartTime = null;
 let presentTimeInterval = null;
@@ -86,7 +95,10 @@ export function initFocusTimer() {
 }
 
 export function setSessionDuration(minutes) {
-  if (isSessionRunning) return;
+  if (isSessionRunning) {
+    showNotification('Pause the session before changing duration.', 'info');
+    return;
+  }
   sessionDurationSeconds = minutes * 60;
   remainingSeconds = sessionDurationSeconds;
   updateTimerDisplay();
@@ -101,7 +113,7 @@ function toggleFocusMode() {
   if (isZen) {
     if (enterBtn) enterBtn.classList.add('hidden');
     if (exitBtn) exitBtn.classList.remove('hidden');
-    if (document.documentElement.requestFullscreen) {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen().catch(e => console.log(e));
     }
   } else {
@@ -115,13 +127,20 @@ function toggleFocusMode() {
 
 /**
  * Sets the active timer state: toggles visibility of non-timer elements,
- * manages video playback and start/pause button visibility.
+ * manages video playback, preset locking (#35), and start/pause button visibility.
  */
 function setTimerActiveState(active) {
   const focusTimerSec = document.getElementById('focus-timer');
   const startBtn = document.getElementById('start-btn');
   const pauseBtn = document.getElementById('pause-btn');
   const bgVideo = document.getElementById('timer-bg-video');
+  const presetBtns = document.querySelectorAll('#time-15, #time-25, #time-30, #time-45, #custom-duration-submit');
+
+  presetBtns.forEach(btn => {
+    btn.disabled = active;
+    btn.classList.toggle('opacity-50', active);
+    btn.classList.toggle('cursor-not-allowed', active);
+  });
 
   if (active) {
     if (focusTimerSec) focusTimerSec.classList.add('timer-active');
@@ -209,8 +228,13 @@ function pauseFocusSession() {
   window.sessionWasPaused = true;
 }
 
-// Reset session
+// Reset session (#37)
 async function resetFocusSession() {
+  if (isCompleting) {
+    showNotification('Session is completing — please wait.', 'info');
+    return;
+  }
+
   if (currentSessionId) {
     try {
       await supabase.from('focus_sessions').delete().eq('id', currentSessionId);
@@ -220,6 +244,7 @@ async function resetFocusSession() {
   }
   
   clearInterval(sessionInterval);
+  sessionInterval = null;
   isSessionRunning = false;
   currentSessionId = null;
   sessionStartTime = null;
@@ -230,7 +255,7 @@ async function resetFocusSession() {
   showNotification('Session reset.', 'info');
 }
 
-// Complete session (Secure RPC version)
+// Complete session (Secure RPC version) (#15, #16, #99)
 async function completeFocusSession() {
   if (!currentSessionId) return;
 
@@ -252,30 +277,31 @@ async function completeFocusSession() {
     }
 
     clearInterval(sessionInterval);
+    sessionInterval = null;
     isSessionRunning = false;
     currentSessionId = null;
     sessionStartTime = null;
     setTimerActiveState(false);
 
-    showNotification(`Session completed! Points earned.`, 'success');
+    showNotification('Session completed! Points earned.', 'success');
 
-    // Update rewards and check for badges
-    const result = await updateRewards(user.id, `focus_${sessionDurationSeconds / 60}`).catch(err => console.error('Reward update failed:', err));
+    // Compute numeric XP based on session duration (1 XP per minute, capped at 120) (#15, #99)
+    const sessionMinutes = Math.round(sessionDurationSeconds / 60);
+    const xpEarned = Math.min(Math.max(sessionMinutes, 1), 120);
+    const result = await updateRewards(user.id, xpEarned).catch(err => {
+      console.error('Reward update failed:', err);
+      return null;
+    });
 
     // Award special focus badges
-    import('/js/rewards.js').then(({ awardBadgeDirect }) => {
-      // 1. Focus / Zen Mode Check
+    try {
       if (document.body.classList.contains('focus-mode')) {
         awardBadgeDirect(user.id, 'secret_agent');
       }
-      
-      // 2. Persistence Check
       if (window.sessionWasPaused) {
         awardBadgeDirect(user.id, 'persistence');
         window.sessionWasPaused = false;
       }
-      
-      // 3. Ambient Audio Check
       if (window.ambientSoundPlaying) {
         awardBadgeDirect(user.id, 'sound_sync');
         if (window.ambientSoundPlaying === 'rain-sound') {
@@ -286,10 +312,12 @@ async function completeFocusSession() {
           awardBadgeDirect(user.id, 'noise_reducer');
         }
       }
-    }).catch(e => console.error('Focus special badge award failed:', e));
+    } catch (e) {
+      console.error('Focus special badge award failed:', e);
+    }
 
     // Trigger victory animations
-    const pointsEarned = (result && result.success) ? result.pointsAdded : (sessionDurationSeconds / 60) * 10;
+    const pointsEarned = (result && result.success) ? result.pointsAdded : xpEarned;
     triggerVictory(pointsEarned);
 
     // Dispatch custom event to refresh stats on dashboard
@@ -304,12 +332,21 @@ async function completeFocusSession() {
 }
 
 function updateSessionProgress() {
-  if (!isSessionRunning) return;
+  if (!isSessionRunning || isCompleting) return;
   
   remainingSeconds--;
 
   if (remainingSeconds <= 0) {
-    completeFocusSession();
+    isCompleting = true;
+    clearInterval(sessionInterval);
+    sessionInterval = null;
+    const resetBtn = document.getElementById('reset-btn');
+    if (resetBtn) resetBtn.disabled = true;
+
+    completeFocusSession().finally(() => {
+      isCompleting = false;
+      if (resetBtn) resetBtn.disabled = false;
+    });
     return;
   }
   updateTimerDisplay();
@@ -341,9 +378,13 @@ function updateProgress() {
 }
 
 function showNotification(msg, type) {
+  const palette = type === 'success'
+    ? 'border-green-500 text-green-400 bg-black'
+    : type === 'error'
+      ? 'border-red-500 text-red-400 bg-black'
+      : 'border-blue-500 text-blue-400 bg-black';
   const n = document.createElement('div');
-  n.className = `fixed top-4 right-4 p-4 rounded-lg shadow-lg z-50 text-white ${type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : 'bg-blue-600'
-    }`;
+  n.className = `fixed top-4 right-4 p-4 border shadow-lg z-50 font-mono text-sm uppercase tracking-wider ${palette}`;
   n.textContent = msg;
   document.body.appendChild(n);
   setTimeout(() => n.remove(), 3000);
@@ -387,23 +428,30 @@ function triggerVictory(earnedPoints) {
     }, 2000);
   }
 
-  // Show Banner
+  // Show Banner with click-to-dismiss + 10s auto-dismiss timeout (#36)
   if (victoryBanner && victoryBannerContent) {
     if (earnedXpDisplay) earnedXpDisplay.textContent = earnedPoints;
     victoryBanner.classList.remove('opacity-0', 'pointer-events-none');
     victoryBannerContent.classList.remove('scale-90');
     victoryBannerContent.classList.add('scale-100');
 
-    // Hide banner on click anywhere
+    let bannerHidden = false;
     const hideBanner = () => {
+      if (bannerHidden) return;
+      bannerHidden = true;
+      clearTimeout(autoDismissTimer);
       victoryBanner.classList.add('opacity-0', 'pointer-events-none');
       victoryBannerContent.classList.remove('scale-100');
       victoryBannerContent.classList.add('scale-90');
       document.removeEventListener('click', hideBanner);
     };
 
+    const autoDismissTimer = setTimeout(hideBanner, 10000);
+
     setTimeout(() => {
-      document.addEventListener('click', hideBanner);
+      if (!bannerHidden) {
+        document.addEventListener('click', hideBanner);
+      }
     }, 500);
   }
 }

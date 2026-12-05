@@ -13,12 +13,8 @@ const EMAIL_RE = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0
 
 const VALID_ROLES = ['Student', 'Teacher', 'Admin'];
 
-const VALID_CLASS_GRADES = [
-  'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5',
-  'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10',
-  'Class 11', 'Class 12',
-  '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th',
-];
+// Canonical class grade format across the entire application (#86)
+const VALID_CLASS_GRADES = ['Class 9', 'Class 10', 'Class 11', 'Class 12'];
 
 const VALID_FEEDBACK_TYPES = ['bug', 'feature', 'improvement', 'other', 'general', 'complaint', 'suggestion'];
 
@@ -30,12 +26,9 @@ const VALID_MOODS = [
   'Included', 'Proud', 'Determined', 'Grateful',
 ];
 
-const VALID_MATERIAL_TYPES = ['Notes', 'Question Paper', 'Solution', 'Reference', 'Other'];
+const VALID_MATERIAL_TYPES = ['Notes', 'Practice Paper', 'PYQ', 'Question Paper', 'Solution', 'Reference', 'Other'];
 
-const VALID_CLASS_LEVELS = [
-  '9th', '10th', '11th Science', '11th Commerce', '11th Arts',
-  '12th Science', '12th Commerce', '12th Arts',
-];
+const MAX_PDF_SIZE_BYTES = 10 * 1024 * 1024; // 10MB authoritative PDF upload limit (#40)
 
 // ── Schema definitions ──
 
@@ -50,8 +43,8 @@ const SCHEMAS = {
     },
     password: {
       type: 'string', required: true,
-      minLength: 6, maxLength: 128,
-      message: 'Password must be 6-128 characters.',
+      minLength: 8, maxLength: 72,
+      message: 'Password must be 8-72 characters.',
     },
   },
 
@@ -64,8 +57,8 @@ const SCHEMAS = {
     },
     password: {
       type: 'string', required: true,
-      minLength: 6, maxLength: 128,
-      message: 'Password must be 6-128 characters.',
+      minLength: 8, maxLength: 72,
+      message: 'Password must be 8-72 characters.',
     },
     fullName: {
       type: 'string', required: false,
@@ -113,7 +106,18 @@ const SCHEMAS = {
       type: 'string', required: false,
       maxLength: 2048,
       format: 'url',
-      message: 'Photo URL must be a valid URL.',
+      custom: (value) => {
+        if (!value) return true;
+        try {
+          const url = new URL(value);
+          const isSupabase = url.protocol === 'https:' && url.hostname.endsWith('.supabase.co');
+          const isLocalhost = url.hostname === 'localhost';
+          return isSupabase || isLocalhost || 'Photo URL must be a Supabase storage URL.';
+        } catch {
+          return 'Photo URL must be a Supabase storage URL.';
+        }
+      },
+      message: 'Photo URL must be a Supabase storage URL.',
     },
   },
 
@@ -153,7 +157,7 @@ const SCHEMAS = {
     },
     classLevel: {
       type: 'string', required: true,
-      enum: VALID_CLASS_LEVELS,
+      enum: VALID_CLASS_GRADES,
       message: 'Invalid class level selection.',
     },
     subject: {
@@ -212,9 +216,9 @@ const SCHEMAS = {
   SEARCH_QUERY: {
     query: {
       type: 'string', required: true,
-      minLength: 1, maxLength: 50,
-      pattern: /^[a-zA-Z0-9_@.\s-]+$/,
-      message: 'Search can only contain letters, numbers, underscores, and @.',
+      minLength: 2, maxLength: 30,
+      pattern: /^[a-zA-Z0-9_-]+$/,
+      message: 'Search query must be 2-30 alphanumeric characters.',
     },
   },
 
@@ -231,7 +235,7 @@ const SCHEMAS = {
     },
     classLevel: {
       type: 'string', required: true,
-      enum: VALID_CLASS_LEVELS,
+      enum: VALID_CLASS_GRADES,
       message: 'Invalid class level.',
     },
     subject: {
@@ -482,4 +486,4 @@ export function getFriendlyErrorMessage(error, defaultMsg = 'An unexpected syste
 }
 
 // Export schemas for testing/inspection
-export { SCHEMAS, VALID_MOODS, VALID_ROLES, VALID_CLASS_GRADES };
+export { SCHEMAS, VALID_MOODS, VALID_ROLES, VALID_CLASS_GRADES, MAX_PDF_SIZE_BYTES };

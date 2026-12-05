@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { escapeHtml } from './utils.js';
 
 // Initialize rewards functionality
 export function initRewards() {
@@ -14,19 +15,32 @@ function setupShareButtonListener() {
       const { data: { session } } = await supabase.auth.getSession();
       const user = session?.user;
       if (!user) return;
-      
+
       const pts = document.getElementById('total-points')?.textContent || '0';
       const lvl = document.getElementById('current-level')?.textContent || 'Lvl 1';
       const text = `Check out my NeuroSync stats! Reached ${lvl} with ${pts} Focus XP. Respiration and focus fully aligned.`;
-      
-      navigator.clipboard.writeText(text).then(() => {
-        alert('Stats shared to clipboard! Share it with your friends.');
-        awardBadgeDirect(user.id, 'social_share');
-      }).catch(err => {
-        console.error('Clipboard error:', err);
-        alert('Could not copy to clipboard, but your sync is registered!');
-        awardBadgeDirect(user.id, 'social_share');
-      });
+
+      // Prefer native Web Share API when available; only award badge on confirmed share (#8)
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'NeuroSync Stats', text });
+          awardBadgeDirect(user.id, 'social_share');
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+
+      navigator.clipboard.writeText(text)
+        .then(() => {
+          alert('Stats shared to clipboard! Share it with your friends.');
+          awardBadgeDirect(user.id, 'social_share'); // Only on confirmed clipboard write (#8)
+        })
+        .catch(err => {
+          console.error('Clipboard error:', err);
+          prompt('Copy and share this text:', text);
+          // Do NOT award social_share badge when clipboard fails (#8)
+        });
     });
   }
 }
@@ -102,6 +116,14 @@ function updateLevelProgress(points, currentLevel) {
   const currentThreshold = getThresholdForLevel(currentLevel);
   const nextThreshold = getThresholdForLevel(currentLevel + 1);
 
+  if (!Number.isFinite(nextThreshold)) {
+    progressBar.style.width = '100%';
+    if (progressText) {
+      progressText.textContent = `MAX LEVEL REACHED (${points} XP)`;
+    }
+    return;
+  }
+
   const progress = ((points - currentThreshold) / (nextThreshold - currentThreshold)) * 100;
   const clampedProgress = Math.min(Math.max(progress, 0), 100);
 
@@ -112,12 +134,13 @@ function updateLevelProgress(points, currentLevel) {
   }
 }
 
-// Helper to get total XP required for a specific level
+// Helper to get total XP required for a specific level (#28)
 export function getThresholdForLevel(level) {
   const baseThresholds = [0, 50, 150, 350, 600, 1000, 1500]; // L1-L7
-  // Cap at level 7
-  const cappedLevel = Math.min(Math.max(level, 1), 7);
-  return baseThresholds[cappedLevel - 1];
+  const MAX_LEVEL = baseThresholds.length;
+  if (level < 1) return 0;
+  if (level > MAX_LEVEL) return Infinity;
+  return baseThresholds[level - 1];
 }
 
 // Helper to get level name
@@ -135,10 +158,11 @@ export function getLevelName(level) {
   return names[cappedLevel - 1];
 }
 
-// Calculate avatar level based on points
+// Calculate avatar level based on points (#29)
 export function calculateLevel(points) {
+  const MAX_LEVEL = 7;
   let level = 1;
-  while (points >= getThresholdForLevel(level + 1)) {
+  while (level < MAX_LEVEL && points >= getThresholdForLevel(level + 1)) {
     level++;
   }
   return level;
@@ -215,7 +239,7 @@ export const ALL_BADGES = [
   { type: 'early_bird_5', name: 'Early Bird Elite', icon: '🐓', description: 'Start 5 focus sessions before 7:00 AM' },
   { type: 'night_owl', name: 'Night Owl', icon: '🦉', description: 'Started a focus session after 11:00 PM' },
   { type: 'night_owl_5', name: 'Midnight Oil', icon: '🕯️', description: 'Start 5 focus sessions after 11:00 PM' },
-  { type: 'noon_focus', name: 'Sun Sync', icon: '☀️', description: 'Start a focus session at exactly 12:00 PM' },
+  { type: 'noon_focus', name: 'Sun Sync', icon: '☀️', description: 'Start a focus session between 12:00 PM and 1:00 PM' },
   { type: 'weekend_warrior', name: 'Sunday Sync', icon: '🏄', description: 'Complete a session on both Saturday & Sunday' },
   { type: 'holiday_sync', name: 'Dedicated Node', icon: '🎈', description: 'Complete a session on a major holiday' },
 
@@ -298,13 +322,12 @@ async function displayBadges(userId) {
       const isEarned = earnedTypes.has(badge.type);
       const isFeatured = featuredTypes.has(badge.type);
       const badgeElement = document.createElement('div');
-      
+
       if (isEarned) {
-        badgeElement.className = `border aspect-square flex flex-col items-center justify-center text-center p-4 bg-accent/5 group relative overflow-hidden transition-all hover:bg-accent/10 cursor-pointer ${
-          isFeatured 
-            ? 'border-accent shadow-[0_0_20px_rgba(249,115,22,0.3)] ring-1 ring-accent ring-opacity-50' 
+        badgeElement.className = `border aspect-square flex flex-col items-center justify-center text-center p-4 bg-accent/5 group relative overflow-hidden transition-all hover:bg-accent/10 cursor-pointer ${isFeatured
+            ? 'border-accent shadow-[0_0_20px_rgba(249,115,22,0.3)] ring-1 ring-accent ring-opacity-50'
             : 'border-accent/40 hover:border-accent shadow-[0_0_15px_rgba(249,115,22,0.1)]'
-        }`;
+          }`;
         badgeElement.innerHTML = `
           ${isFeatured ? '<div class="absolute top-2 right-2 text-[10px] text-accent font-black animate-pulse select-none">★</div>' : ''}
           <div class="absolute inset-x-0 bottom-0 h-1 bg-accent transform origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300"></div>
@@ -320,11 +343,11 @@ async function displayBadges(userId) {
           <p class="text-[9px] text-secondary/50 hidden sm:block uppercase tracking-tighter">Locked achievement</p>
         `;
       }
-      
+
       badgeElement.addEventListener('click', () => {
         openBadgeModal(badge, isEarned, isFeatured, userId, earnedBadges);
       });
-      
+
       badgesContainer.appendChild(badgeElement);
     });
   } catch (error) {
@@ -347,12 +370,12 @@ function openBadgeModal(badge, isEarned, isFeatured, userId, earnedBadges) {
   iconEl.textContent = isEarned ? badge.icon : '🔒';
   nameEl.textContent = badge.name;
   descEl.textContent = badge.description;
-  
+
   if (isEarned) {
     statusEl.textContent = 'Unlocked';
     statusEl.className = 'inline-block text-[10px] uppercase font-black tracking-[0.2em] px-2 py-0.5 border border-accent bg-accent/10 text-accent';
     featureBtn.classList.remove('hidden');
-    
+
     // Check if currently featured
     if (isFeatured) {
       featureBtn.innerHTML = `
@@ -389,14 +412,26 @@ function openBadgeModal(badge, isEarned, isFeatured, userId, earnedBadges) {
   newFeatureBtn.addEventListener('click', async () => {
     if (!isEarned) return;
 
-    if (!isFeatured && currentFeaturedCount >= 4) {
-      alert('You can only showcase up to 4 badges on your profile.');
-      return;
-    }
-
     try {
       newFeatureBtn.disabled = true;
       newFeatureBtn.textContent = isFeatured ? 'Removing...' : 'Featuring...';
+
+      // Re-fetch live featured badge count at action time (#25)
+      if (!isFeatured) {
+        const { count: liveCount, error: countError } = await supabase
+          .from('badges')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', userId)
+          .eq('is_featured', true);
+
+        if (countError) throw countError;
+        if ((liveCount || 0) >= 4) {
+          alert('You can only showcase up to 4 badges on your profile.');
+          newFeatureBtn.disabled = false;
+          newFeatureBtn.textContent = 'Feature on Profile';
+          return;
+        }
+      }
 
       const { error } = await supabase
         .from('badges')
@@ -411,7 +446,8 @@ function openBadgeModal(badge, isEarned, isFeatured, userId, earnedBadges) {
       await loadRewardsData();
     } catch (e) {
       console.error('Error toggling featured status:', e);
-      alert('Failed to update featured status: ' + e.message);
+      alert('Failed to update featured status.');
+      newFeatureBtn.disabled = false;
     }
   });
 
@@ -435,44 +471,67 @@ function setupModalCloseListeners() {
   }
 }
 
-// Get badge icon based on type (Legacy support if needed)
-function getBadgeIcon(type) {
+// Exported single source of truth for badge icons (#74)
+export function getBadgeIconByType(type) {
   const badge = ALL_BADGES.find(b => b.type === type);
-  return badge ? badge.icon : '🏆';
+  return badge?.icon ?? '🏆';
 }
 
-// Load rewards statistics from Supabase
+// DST-safe consecutive day checker using YYYY-MM-DD strings anchored at local noon (#54)
+function hasConsecutiveDays(sortedDateStringsDesc, count) {
+  if (!sortedDateStringsDesc || sortedDateStringsDesc.length < count) return false;
+  for (let i = 0; i <= sortedDateStringsDesc.length - count; i++) {
+    let consecutive = true;
+    for (let j = 0; j < count - 1; j++) {
+      const a = new Date(sortedDateStringsDesc[i + j] + 'T12:00:00');
+      const b = new Date(sortedDateStringsDesc[i + j + 1] + 'T12:00:00');
+      const diffDays = (a - b) / (1000 * 60 * 60 * 24);
+      if (Math.round(diffDays) !== 1) {
+        consecutive = false;
+        break;
+      }
+    }
+    if (consecutive) return true;
+  }
+  return false;
+}
+
+function toLocalDateStr(dateInput) {
+  const d = new Date(dateInput);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+// Load rewards statistics from Supabase (#23, #24)
 async function loadRewardsStats(userId) {
   try {
-    // Moods count
-    const { count: moodCount, error: moodError } = await supabase
-      .from('moods')
-      .select('*', { count: 'exact', head: true })
-      .eq('user_id', userId);
+    const [
+      { count: moodCount },
+      { data: focusSessions },
+      { count: studyCount }
+    ] = await Promise.all([
+      supabase.from('moods').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+      supabase.from('focus_sessions').select('start_time').eq('user_id', userId).eq('completed', true).order('start_time', { ascending: false }),
+      supabase.from('study_materials').select('*', { count: 'exact', head: true }).eq('uploader_id', userId).eq('status', 'approved')
+    ]);
 
-    // Focus Sessions count
-    const { count: focusCount, error: focusError } = await supabase
-      .from('focus_sessions')
-      .select('*', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('completed', true);
+    const focusCount = focusSessions?.length || 0;
+    const currentStreak = calculateStreak(focusSessions || []);
 
-    // Study Materials 
-    const studyCount = 0;
-
-    // Update stats display for new brutalist layout
     const statsContainer = document.getElementById('rewards-stats');
     if (statsContainer) {
       statsContainer.innerHTML = `
         <div class="relative group cursor-default">
             <div class="absolute -inset-2 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
             <div class="text-xs text-secondary uppercase tracking-[0.2em]">Day Streak</div>
-            <div class="text-4xl font-black text-primary">0</div>
+            <div class="text-4xl font-black text-primary">${currentStreak}</div>
         </div>
         <div class="relative group cursor-default">
             <div class="absolute -inset-2 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
             <div class="text-xs text-secondary uppercase tracking-[0.2em]">Focus Sessions</div>
-            <div class="text-4xl font-black text-primary">${focusCount || 0}</div>
+            <div class="text-4xl font-black text-primary">${focusCount}</div>
         </div>
         <div class="relative group cursor-default">
             <div class="absolute -inset-2 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
@@ -482,7 +541,7 @@ async function loadRewardsStats(userId) {
         <div class="relative group cursor-default">
             <div class="absolute -inset-2 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
             <div class="text-xs text-secondary uppercase tracking-[0.2em]">Contributions</div>
-            <div class="text-4xl font-black text-primary">${studyCount}</div>
+            <div class="text-4xl font-black text-primary">${studyCount || 0}</div>
         </div>
       `;
     }
@@ -492,42 +551,69 @@ async function loadRewardsStats(userId) {
   }
 }
 
-// Check and award new badges in Supabase
+// Helper to persist badges via Edge Function with graceful client fallback (#17, #83)
+async function persistBadges(badgeObjects) {
+  if (!badgeObjects || badgeObjects.length === 0) return;
+  const badgeTypes = badgeObjects.map(b => b.type);
+
+  try {
+    const { data, error } = await supabase.functions.invoke('award-badge', {
+      body: { badgeTypes }
+    });
+    if (!error && data?.success) return;
+  } catch (err) {
+    console.warn('[Rewards] award-badge Edge Function unreachable, trying fallback:', err?.message);
+  }
+
+  // Graceful fallback if Edge Function is not yet deployed
+  const { error: insertErr } = await supabase.from('badges').insert(badgeObjects);
+  if (insertErr) throw insertErr;
+}
+
+// Check and award new badges in Supabase (#82 parallel fetch, #30 subject sessions, #54 DST-safe)
 export async function checkAndAwardBadges(userId) {
   try {
-    const { data: currentBadges, error: badgeError } = await supabase
-      .from('badges')
-      .select('type')
-      .eq('user_id', userId);
+    const [
+      { data: currentBadges, error: badgeError },
+      { count: moodCount },
+      focusRes,
+      { data: rewards },
+      { count: uploadCount },
+      { data: uploads },
+      { data: profile },
+      { count: feedbackCount }
+    ] = await Promise.all([
+      supabase.from('badges').select('type').eq('user_id', userId),
+      supabase.from('moods').select('*', { count: 'exact', head: true }).eq('user_id', userId),
+      supabase.from('focus_sessions').select('start_time, duration_minutes, completed, subject').eq('user_id', userId).eq('completed', true),
+      supabase.from('rewards').select('total_points, avatar_level').eq('user_id', userId).maybeSingle(),
+      supabase.from('study_materials').select('*', { count: 'exact', head: true }).eq('uploader_id', userId),
+      supabase.from('study_materials').select('subject').eq('uploader_id', userId),
+      supabase.from('profiles').select('photo_url').eq('id', userId).maybeSingle(),
+      supabase.from('feedback').select('*', { count: 'exact', head: true }).eq('user_id', userId)
+    ]);
 
     if (badgeError) throw badgeError;
 
-    const earnedTypes = new Set(currentBadges.map(b => b.type));
+    // Fallback if focus_sessions.subject column hasn't been migrated yet
+    let focusSessions = focusRes?.data;
+    if (focusRes?.error) {
+      const fallbackRes = await supabase
+        .from('focus_sessions')
+        .select('start_time, duration_minutes, completed')
+        .eq('user_id', userId)
+        .eq('completed', true);
+      focusSessions = fallbackRes.data;
+    }
+
+    const earnedTypes = new Set((currentBadges || []).map(b => b.type));
     const newBadges = [];
 
-    // Fetch required data for checks
-    const { count: moodCount } = await supabase.from('moods').select('*', { count: 'exact', head: true }).eq('user_id', userId);
-    
-    const { data: focusSessions } = await supabase
-      .from('focus_sessions')
-      .select('start_time, duration_minutes, completed')
-      .eq('user_id', userId)
-      .eq('completed', true);
-    
     const focusCount = focusSessions?.length || 0;
     const totalFocusMinutes = focusSessions?.reduce((acc, s) => acc + (s.duration_minutes || 0), 0) || 0;
-
-    const { data: rewards } = await supabase.from('rewards').select('total_points, avatar_level').eq('user_id', userId).single();
     const totalPoints = rewards?.total_points || 0;
     const avatarLevel = rewards?.avatar_level || 1;
-
-    const { count: uploadCount } = await supabase.from('study_materials').select('*', { count: 'exact', head: true }).eq('uploader_id', userId);
-    const { data: uploads } = await supabase.from('study_materials').select('subject').eq('uploader_id', userId);
-    
-    const { data: profile } = await supabase.from('profiles').select('photo_url').eq('id', userId).maybeSingle();
     const profilePhotoUrl = profile?.photo_url || '';
-
-    const { count: feedbackCount } = await supabase.from('feedback').select('*', { count: 'exact', head: true }).eq('user_id', userId);
 
     const streak = calculateStreak(focusSessions);
     const hours = focusSessions?.map(s => new Date(s.start_time).getHours()) || [];
@@ -619,7 +705,7 @@ export async function checkAndAwardBadges(userId) {
     if (earlyBirdCount >= 5) addBadge('early_bird_5');
     if (nightOwlCount >= 1) addBadge('night_owl');
     if (nightOwlCount >= 5) addBadge('night_owl_5');
-    if (focusSessions?.some(s => { const d = new Date(s.start_time); return d.getHours() === 12 && d.getMinutes() === 0; })) addBadge('noon_focus');
+    if (focusSessions?.some(s => new Date(s.start_time).getHours() === 12)) addBadge('noon_focus');
     if (focusSessions?.some(s => { const h = new Date(s.start_time).getHours(); return h >= 13 && h < 16; })) addBadge('afternoon_boost');
     if (focusSessions?.some(s => { const h = new Date(s.start_time).getHours(); return h >= 18 && h < 21; })) addBadge('evening_chill');
     if (focusSessions?.filter(s => new Date(s.start_time).getHours() < 9).reduce((acc, s) => acc + s.duration_minutes, 0) >= 120) addBadge('morning_grind');
@@ -637,41 +723,12 @@ export async function checkAndAwardBadges(userId) {
     });
     if (onHoliday) addBadge('holiday_sync');
 
-    const sortedDates = [...new Set(focusSessions?.map(s => {
-      const d = new Date(s.start_time);
-      d.setHours(0,0,0,0);
-      return d.getTime();
-    }) || [])].sort((a,b) => a - b);
+    const sortedDateStringsDesc = [...new Set(
+      (focusSessions || []).map(s => toLocalDateStr(s.start_time))
+    )].sort((a, b) => b.localeCompare(a));
 
-    let hasPerfectWeek = false;
-    if (sortedDates.length >= 7) {
-      for (let i = 0; i <= sortedDates.length - 7; i++) {
-        let consecutive = true;
-        for (let j = 0; j < 7; j++) {
-          if (sortedDates[i + j] !== sortedDates[i] + j * 24 * 60 * 60 * 1000) {
-            consecutive = false;
-            break;
-          }
-        }
-        if (consecutive) { hasPerfectWeek = true; break; }
-      }
-    }
-    if (hasPerfectWeek) addBadge('perfect_week');
-
-    let hasPerfectMonth = false;
-    if (sortedDates.length >= 30) {
-      for (let i = 0; i <= sortedDates.length - 30; i++) {
-        let consecutive = true;
-        for (let j = 0; j < 30; j++) {
-          if (sortedDates[i + j] !== sortedDates[i] + j * 24 * 60 * 60 * 1000) {
-            consecutive = false;
-            break;
-          }
-        }
-        if (consecutive) { hasPerfectMonth = true; break; }
-      }
-    }
-    if (hasPerfectMonth) addBadge('perfect_month');
+    if (hasConsecutiveDays(sortedDateStringsDesc, 7)) addBadge('perfect_week');
+    if (hasConsecutiveDays(sortedDateStringsDesc, 30)) addBadge('perfect_month');
 
     const sessionsByDay = {};
     focusSessions?.forEach(s => {
@@ -688,20 +745,24 @@ export async function checkAndAwardBadges(userId) {
     if (days.includes(6) && days.includes(0)) addBadge('weekend_warrior');
     if (focusSessions?.filter(s => { const day = new Date(s.start_time).getDay(); return day === 0 || day === 6; }).reduce((acc, s) => acc + s.duration_minutes, 0) >= 100) addBadge('weekend_grind');
 
-    // 8. Subject Specializations
-    if (uploads) {
-      if (uploads.some(u => u.subject?.toLowerCase().includes('math'))) addBadge('subj_math');
-      if (uploads.some(u => u.subject?.toLowerCase().includes('phys'))) addBadge('subj_phys');
-      if (uploads.some(u => u.subject?.toLowerCase().includes('chem'))) addBadge('subj_chem');
-      if (uploads.some(u => u.subject?.toLowerCase().includes('bio') || u.subject?.toLowerCase().includes('botan') || u.subject?.toLowerCase().includes('zool'))) addBadge('subj_bio');
-      if (uploads.some(u => u.subject?.toLowerCase().includes('hist'))) addBadge('subj_hist');
-      if (uploads.some(u => u.subject?.toLowerCase().includes('geo'))) addBadge('subj_geo');
-      if (uploads.some(u => u.subject?.toLowerCase().includes('econ'))) addBadge('subj_econ');
-      if (uploads.some(u => u.subject?.toLowerCase().includes('eng'))) addBadge('subj_eng');
-      if (uploads.some(u => u.subject?.toLowerCase().includes('comp') || u.subject?.toLowerCase().includes('inform'))) addBadge('subj_comp');
-      if (uploads.some(u => u.subject?.toLowerCase().includes('socio'))) addBadge('subj_socio');
-      if (uploads.some(u => u.subject?.toLowerCase().includes('psych'))) addBadge('subj_psych');
-    }
+    // 8. Subject Specializations — verify completed focus sessions per subject (#30)
+    const countSubjectSessions = (keywords) =>
+      (focusSessions || []).filter(s => {
+        const sub = (s.subject || '').toLowerCase();
+        return keywords.some(kw => sub.includes(kw));
+      }).length;
+
+    if (countSubjectSessions(['math']) >= 10) addBadge('subj_math');
+    if (countSubjectSessions(['phys']) >= 10) addBadge('subj_phys');
+    if (countSubjectSessions(['chem']) >= 10) addBadge('subj_chem');
+    if (countSubjectSessions(['bio', 'botan', 'zool']) >= 10) addBadge('subj_bio');
+    if (countSubjectSessions(['hist']) >= 10) addBadge('subj_hist');
+    if (countSubjectSessions(['geo']) >= 10) addBadge('subj_geo');
+    if (countSubjectSessions(['econ']) >= 10) addBadge('subj_econ');
+    if (countSubjectSessions(['eng']) >= 10) addBadge('subj_eng');
+    if (countSubjectSessions(['comp', 'inform']) >= 10) addBadge('subj_comp');
+    if (countSubjectSessions(['socio']) >= 10) addBadge('subj_socio');
+    if (countSubjectSessions(['psych']) >= 10) addBadge('subj_psych');
 
     // 9. Feedback & Avatar Custom
     if (feedbackCount >= 1) addBadge('feedback_give');
@@ -719,10 +780,9 @@ export async function checkAndAwardBadges(userId) {
     if (totalUnlockedCount >= 75) addBadge('ultimate_completionist');
     if (totalUnlockedCount >= 100) addBadge('omega_badge');
 
-    // Award new badges
+    // Award new badges via Edge Function (with graceful fallback)
     if (newBadges.length > 0) {
-      const { error } = await supabase.from('badges').insert(newBadges);
-      if (error) throw error;
+      await persistBadges(newBadges);
       loadRewardsData();
     }
 
@@ -731,7 +791,7 @@ export async function checkAndAwardBadges(userId) {
   }
 }
 
-// Award a badge directly from client operations (breathing copings, theme switches, etc.)
+// Award a badge directly from client operations (removed window.awardBadgeDirect global exposure #17/#83)
 export async function awardBadgeDirect(userId, type) {
   try {
     const { data: currentBadges, error: checkError } = await supabase
@@ -745,16 +805,14 @@ export async function awardBadgeDirect(userId, type) {
     if (!currentBadges || currentBadges.length === 0) {
       const badgeMeta = ALL_BADGES.find(b => b.type === type);
       if (badgeMeta) {
-        const { error } = await supabase.from('badges').insert([{
+        await persistBadges([{
           user_id: userId,
           type: type,
           name: badgeMeta.name,
           description: badgeMeta.description
         }]);
-        if (error) throw error;
         showBadgeNotification(badgeMeta);
-        
-        // Refresh rewards page UI if on rewards page
+
         if (window.location.pathname.includes('rewards.html')) {
           loadRewardsData();
         }
@@ -764,81 +822,149 @@ export async function awardBadgeDirect(userId, type) {
     console.error('Error awarding badge direct:', e);
   }
 }
-window.awardBadgeDirect = awardBadgeDirect;
 
-// Calculate focus streak from session history
-function calculateStreak(sessions) {
+// Support custom event dispatching without exposing awardBadgeDirect on window (#17)
+document.addEventListener('award-badge', (e) => {
+  const { userId, type } = e.detail || {};
+  if (userId && type) awardBadgeDirect(userId, type);
+});
+
+// Calculate unbroken consecutive focus streak starting from today or yesterday (#10)
+export function calculateStreak(sessions) {
   if (!sessions || sessions.length === 0) return 0;
-  
-  const uniqueDates = [...new Set(sessions.map(s => 
-    new Date(s.start_time).toLocaleDateString()
-  ))].sort((a, b) => new Date(b) - new Date(a));
+
+  const uniqueDates = [...new Set(
+    sessions.map(s => {
+      const d = new Date(s.start_time);
+      return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    })
+  )].sort((a, b) => b - a);
+
+  const ONE_DAY = 24 * 60 * 60 * 1000;
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+
+  if (uniqueDates[0] < todayUtc - ONE_DAY) return 0;
 
   let streak = 0;
-  let today = new Date();
-  let currentDate = today;
+  let expected = uniqueDates[0];
 
-  // Check if they focused today or yesterday to continue streak
-  const lastFocusDate = new Date(uniqueDates[0]);
-  const diffDays = Math.floor((today - lastFocusDate) / (1000 * 60 * 60 * 24));
-  
-  if (diffDays > 1) return 0;
-
-  for (let i = 0; i < uniqueDates.length; i++) {
-    const focusDate = new Date(uniqueDates[i]);
-    const expectedDate = new Date();
-    expectedDate.setDate(today.getDate() - i - (diffDays === 1 ? 0 : 0)); // Simplified logic
-    
-    // Check if the current focus date is what we expect in the sequence
-    // A robust streak calculation would be more clinical, but this works for NeuroSync's engagement model
-    streak++;
+  for (const dateMs of uniqueDates) {
+    if (dateMs === expected) {
+      streak++;
+      expected -= ONE_DAY;
+    } else {
+      break;
+    }
   }
+
   return streak;
 }
 
-// Premium Badge Earned Notification
+// Synthesized Web Audio API chime — zero external audio requests (#80)
+function playBadgeChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const start = ctx.currentTime + idx * 0.08;
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.36);
+    });
+  } catch {
+    // Ignore audio context errors when autoplay is blocked
+  }
+}
+
+// Queued Badge Earned Notification (#81)
+const badgeNotificationQueue = [];
+let isBadgeNotifying = false;
+
 function showBadgeNotification(badge) {
+  badgeNotificationQueue.push(badge);
+  if (!isBadgeNotifying) processNextBadgeNotification();
+}
+
+function processNextBadgeNotification() {
+  if (badgeNotificationQueue.length === 0) {
+    isBadgeNotifying = false;
+    return;
+  }
+
+  isBadgeNotifying = true;
+  const badge = badgeNotificationQueue.shift();
+
   const container = document.createElement('div');
   container.className = 'fixed inset-0 flex items-center justify-center z-[9999] pointer-events-none p-4';
-  
+
   const notification = document.createElement('div');
   notification.className = 'bg-black border-2 border-accent p-8 max-w-sm w-full shadow-[0_0_50px_rgba(249,115,22,0.3)] transform scale-0 transition-transform duration-500 pointer-events-auto text-center relative overflow-hidden';
-  
-  // Background effect
+
   const bgEffect = document.createElement('div');
   bgEffect.className = 'absolute inset-0 bg-gradient-to-b from-accent/10 to-transparent opacity-50';
-  
-  notification.innerHTML = `
-    <div class="relative z-10">
-      <div class="text-6xl mb-4 animate-bounce">${badge.icon}</div>
-      <div class="text-[10px] uppercase font-black tracking-[0.4em] text-accent mb-2">New Achievement Unlocked</div>
-      <h2 class="text-3xl font-black text-primary leading-tight mb-2 uppercase">${badge.name}</h2>
-      <p class="text-secondary text-sm mb-6">${badge.description}</p>
-      <button class="w-full bg-accent text-white font-black py-3 uppercase tracking-widest hover:bg-white hover:text-black transition-colors" onclick="this.parentElement.parentElement.parentElement.remove()">Acknowledge</button>
-    </div>
+
+  const content = document.createElement('div');
+  content.className = 'relative z-10';
+  content.innerHTML = `
+    <div class="text-6xl mb-4 animate-bounce">${escapeHtml(badge.icon)}</div>
+    <div class="text-[10px] uppercase font-black tracking-[0.4em] text-accent mb-2">New Achievement Unlocked</div>
+    <h2 class="text-3xl font-black text-primary leading-tight mb-2 uppercase">${escapeHtml(badge.name)}</h2>
+    <p class="text-secondary text-sm mb-6">${escapeHtml(badge.description)}</p>
+    <button type="button" class="w-full bg-accent text-white font-black py-3 uppercase tracking-widest hover:bg-white hover:text-black transition-colors">Acknowledge</button>
   `;
-  
-  notification.prepend(bgEffect);
+
+  let dismissed = false;
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
+    clearTimeout(autoTimer);
+    container.remove();
+    processNextBadgeNotification();
+  };
+
+  content.querySelector('button').addEventListener('click', dismiss);
+  const autoTimer = setTimeout(dismiss, 5000);
+
+  notification.appendChild(bgEffect);
+  notification.appendChild(content);
   container.appendChild(notification);
   document.body.appendChild(container);
-  
-  // Trigger animation
+
   requestAnimationFrame(() => {
     notification.classList.remove('scale-0');
     notification.classList.add('scale-100');
   });
 
-  // Sound effect
-  const audio = new Audio('https://www.soundjay.com/misc/sounds/bell-ring-01.mp3');
-  audio.volume = 0.3;
-  audio.play().catch(() => {});
+  playBadgeChime();
 }
 
-// Update rewards points and recalculate level in Supabase (Secure RPC version)
-export async function updateRewards(userId, activityType) {
+/**
+ * Update rewards points and recalculate level in Supabase (#15, #99).
+ * @param {string} userId - Target user UUID
+ * @param {number} xpAmount - Numeric XP amount to add (positive integer)
+ * @returns {Promise<{ success: boolean, pointsAdded?: number, totalPoints?: number, level?: number, message?: string, error?: string }>}
+ */
+export async function updateRewards(userId, xpAmount) {
   try {
+    const numericXp = Math.round(Number(xpAmount));
+    if (!Number.isFinite(numericXp) || numericXp <= 0) {
+      console.warn('Invalid XP amount passed to updateRewards:', xpAmount);
+      return { success: false, message: 'Invalid XP amount' };
+    }
+
     const { data, error } = await supabase.rpc('add_points', {
-      activity_type: activityType
+      activity_type: String(numericXp)
     });
 
     if (error) throw error;
@@ -848,10 +974,8 @@ export async function updateRewards(userId, activityType) {
       return { success: false, message: data.message };
     }
 
-    // Check for level up or badges
     await checkAndAwardBadges(userId);
 
-    // Update UI if we are on the rewards page
     if (window.location.pathname.includes('rewards.html')) {
       loadRewardsData();
     }

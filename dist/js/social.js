@@ -1,13 +1,73 @@
 import { supabase } from './supabase.js';
-import { checkRateLimit, recordAttempt } from '/js/rate-limiter.js';
+import { checkRateLimit, checkServerRateLimit } from '/js/rate-limiter.js';
 import { validate, validateFile, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
+import { escapeHtml, isSafeSupabaseUrl, showBrutalistToast } from '/js/utils.js';
+import { ALL_BADGES, getBadgeIconByType } from '/js/rewards.js';
 
 // Social Sync state variables
 let myProfile = null;
 let activeChatFriendId = null;
+let currentActiveTab = null;
 let chatSubscription = null;
 let notificationsSubscription = null;
 let selectedFile = null;
+let chatHistoryPage = 0;
+const CHAT_PAGE_SIZE = 50;
+const CHAT_MAX_FILE_BYTES = 5 * 1024 * 1024;
+const VALID_BADGE_TYPES = new Set(ALL_BADGES.map(b => b.type));
+const isSafeImageUrl = isSafeSupabaseUrl;
+
+let leaderboardCache = { data: null, timestamp: 0 };
+const LEADERBOARD_TTL_MS = 60000;
+let chatFriendsCache = { friends: null, profiles: null, timestamp: 0 };
+const CHAT_FRIENDS_TTL_MS = 30000;
+
+function invalidateSocialCaches() {
+  leaderboardCache = { data: null, timestamp: 0 };
+  chatFriendsCache = { friends: null, profiles: null, timestamp: 0 };
+}
+
+function isSafeChatFileRef(ref) {
+  if (!ref || typeof ref !== 'string') return false;
+  if (ref.startsWith('http://') || ref.startsWith('https://')) {
+    return isSafeImageUrl(ref);
+  }
+  return /^[a-zA-Z0-9_\-./]+$/.test(ref) && !ref.includes('..') && !ref.includes(':');
+}
+
+function setChatControlsEnabled(enabled) {
+  ['chat-text-input', 'chat-send-btn', 'chat-attachment-btn', 'chat-emoji-btn'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !enabled;
+  });
+}
+
+async function verifyChatAttachmentSignature(file) {
+  try {
+    const buf = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    if (file.type === 'application/pdf') {
+      return buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46; // %PDF
+    }
+    if (file.type === 'image/png') {
+      return buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47;
+    }
+    if (file.type === 'image/jpeg') {
+      return buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF;
+    }
+    if (file.type === 'image/gif') {
+      return buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38;
+    }
+    if (file.type === 'image/webp') {
+      return (
+        buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+        buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
+      );
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 // Tab mapping
 const TABS = {
@@ -16,6 +76,23 @@ const TABS = {
   chat: { btn: 'tab-chat', content: 'content-chat', load: loadChatTab },
   challenges: { btn: 'tab-challenges', content: 'content-challenges', load: loadChallengesTab }
 };
+
+// Creates an avatar <div> using DOM API — never injects photo_url into innerHTML.
+// sizeClass e.g. 'size-10', 'size-12', 'size-8'
+function createAvatarDiv(photoUrl, sizeClass) {
+    const div = document.createElement('div');
+    div.className = `${sizeClass} border border-primary rounded-none`;
+
+    if (isSafeImageUrl(photoUrl)) {
+        div.classList.add('bg-cover', 'bg-center');
+        div.style.backgroundImage = `url('${photoUrl}')`;
+    } else {
+        div.classList.add('flex', 'items-center', 'justify-center', 'text-accent');
+        div.innerHTML = '<span class="material-symbols-outlined text-md">person</span>';
+    }
+
+    return div;
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   initSocialPage();
@@ -73,7 +150,15 @@ async function initSocialPage() {
     }
   } catch (err) {
     console.error('Error initializing Social Sync:', err);
-    alert(getFriendlyErrorMessage(err, 'Failed to initialize Social Sync.'));
+    if (loadingOverlay) {
+      loadingOverlay.classList.add('opacity-0');
+      setTimeout(() => loadingOverlay.classList.add('hidden'), 300);
+    }
+    const errBanner = document.createElement('div');
+    errBanner.className = 'm-6 p-6 border border-red-500/60 bg-black text-red-400 font-mono text-xs uppercase tracking-widest';
+    errBanner.textContent = getFriendlyErrorMessage(err, 'Failed to initialize Social Sync.');
+    const mainEl = document.querySelector('main') || document.body;
+    mainEl.prepend(errBanner);
   }
 }
 
@@ -91,11 +176,22 @@ function setupTabListeners() {
 }
 
 function switchTab(activeTabKey) {
-  // Clear previous chat subscription if leaving chat tab
-  if (activeTabKey !== 'chat' && chatSubscription) {
-    supabase.removeChannel(chatSubscription);
-    chatSubscription = null;
+  if (currentActiveTab === activeTabKey) return;
+  currentActiveTab = activeTabKey;
+
+  // Clear previous chat subscription and pending attachment when leaving chat tab
+  if (activeTabKey !== 'chat') {
+    if (chatSubscription) {
+      supabase.removeChannel(chatSubscription);
+      chatSubscription = null;
+    }
     activeChatFriendId = null;
+    selectedFile = null;
+    const preview = document.getElementById('chat-attachment-preview');
+    const fileInput = document.getElementById('chat-file-input');
+    if (preview) preview.classList.add('hidden');
+    if (fileInput) fileInput.value = '';
+    setChatControlsEnabled(false);
   }
 
   Object.keys(TABS).forEach(tabKey => {
@@ -104,75 +200,80 @@ function switchTab(activeTabKey) {
     const content = document.getElementById(tab.content);
 
     if (tabKey === activeTabKey) {
-      btn.classList.add('tab-active');
-      content.classList.remove('hidden');
+      if (btn) btn.classList.add('tab-active');
+      if (content) content.classList.remove('hidden');
       tab.load();
     } else {
-      btn.classList.remove('tab-active');
-      content.classList.add('hidden');
+      if (btn) btn.classList.remove('tab-active');
+      if (content) content.classList.add('hidden');
     }
   });
-  
-  // Refresh navbar notification counts
-  updateTabBadges();
+
+  // Refresh navbar notification counts (#84)
+  updateTabBadges().catch(err => console.warn('Badge update error:', err));
 }
 
 async function updateTabBadges() {
   if (!myProfile) return;
-  
-  // Update Friends request count badge
-  const { count: reqCount } = await supabase
-    .from('friendships')
-    .select('*', { count: 'exact', head: true })
-    .eq('receiver_id', myProfile.id)
-    .eq('status', 'pending');
-    
-  const friendsBadge = document.getElementById('friends-badge');
-  if (friendsBadge) {
-    if (reqCount > 0) {
-      friendsBadge.textContent = reqCount;
-      friendsBadge.classList.remove('hidden');
-    } else {
-      friendsBadge.classList.add('hidden');
-    }
-  }
 
-  // Update Chat unread count badge
-  const { count: msgCount } = await supabase
-    .from('chat_messages')
-    .select('*', { count: 'exact', head: true })
-    .eq('receiver_id', myProfile.id)
-    .eq('is_read', false);
-    
-  const chatBadge = document.getElementById('chat-badge');
-  if (chatBadge) {
-    if (msgCount > 0) {
-      chatBadge.textContent = msgCount;
-      chatBadge.classList.remove('hidden');
-    } else {
-      chatBadge.classList.add('hidden');
-    }
-  }
+  const [reqRes, msgRes, challengeRes] = await Promise.all([
+    supabase
+      .from('friendships')
+      .select('id', { count: 'exact', head: true })
+      .eq('receiver_id', myProfile.id)
+      .eq('status', 'pending'),
+    supabase
+      .from('chat_messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('receiver_id', myProfile.id)
+      .eq('is_read', false),
+    supabase
+      .from('challenges')
+      .select('id', { count: 'exact', head: true })
+      .or(`competitor_id.eq.${myProfile.id},creator_id.eq.${myProfile.id}`)
+      .eq('status', 'pending')
+  ]);
 
-  // Update Challenge requests count badge
-  const { count: challengeCount } = await supabase
-    .from('challenges')
-    .select('*', { count: 'exact', head: true })
-    .eq('competitor_id', myProfile.id)
-    .eq('status', 'pending');
-    
-  const challengesBadge = document.getElementById('challenges-badge');
-  if (challengesBadge) {
-    if (challengeCount > 0) {
-      challengesBadge.textContent = challengeCount;
-      challengesBadge.classList.remove('hidden');
+  const setBadge = (id, count) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (count > 0) {
+      el.textContent = count;
+      el.classList.remove('hidden');
     } else {
-      challengesBadge.classList.add('hidden');
+      el.classList.add('hidden');
     }
-  }
+  };
+
+  setBadge('friends-badge', reqRes.count || 0);
+  setBadge('chat-badge', msgRes.count || 0);
+  setBadge('challenges-badge', challengeRes.count || 0);
 }
 
 // ============ REALTIME UPDATES LISTENER ============
+function cleanupRealtimeSubscriptions() {
+  if (notificationsSubscription) {
+    supabase.removeChannel(notificationsSubscription);
+    notificationsSubscription = null;
+  }
+  if (chatSubscription) {
+    supabase.removeChannel(chatSubscription);
+    chatSubscription = null;
+  }
+}
+
+window.addEventListener('beforeunload', cleanupRealtimeSubscriptions);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    if (chatSubscription) {
+      supabase.removeChannel(chatSubscription);
+      chatSubscription = null;
+    }
+  } else if (document.visibilityState === 'visible' && activeChatFriendId && currentActiveTab === 'chat' && !chatSubscription) {
+    setupChatRealtimeSubscription(activeChatFriendId);
+  }
+});
+
 function setupRealtimeNotifications(myId) {
   if (notificationsSubscription) {
     supabase.removeChannel(notificationsSubscription);
@@ -186,8 +287,9 @@ function setupRealtimeNotifications(myId) {
       table: 'friendships',
       filter: `receiver_id=eq.${myId}`
     }, () => {
-      updateTabBadges();
-      if (document.getElementById('content-friends').classList.contains('hidden') === false) {
+      invalidateSocialCaches();
+      updateTabBadges().catch(err => console.warn('Badge update error:', err));
+      if (document.getElementById('content-friends')?.classList.contains('hidden') === false) {
         loadFriendsTab();
       }
     })
@@ -197,11 +299,9 @@ function setupRealtimeNotifications(myId) {
       table: 'chat_messages',
       filter: `receiver_id=eq.${myId}`
     }, (payload) => {
-      updateTabBadges();
-      // If we are looking at this specific thread, push the bubble
+      updateTabBadges().catch(err => console.warn('Badge update error:', err));
       if (activeChatFriendId === payload.new.sender_id) {
         appendChatBubble(payload.new, true);
-        // Mark message as read
         supabase.from('chat_messages').update({ is_read: true }).eq('id', payload.new.id).then();
       }
     })
@@ -211,8 +311,8 @@ function setupRealtimeNotifications(myId) {
       table: 'challenges',
       filter: `competitor_id=eq.${myId}`
     }, () => {
-      updateTabBadges();
-      if (document.getElementById('content-challenges').classList.contains('hidden') === false) {
+      updateTabBadges().catch(err => console.warn('Badge update error:', err));
+      if (document.getElementById('content-challenges')?.classList.contains('hidden') === false) {
         loadChallengesTab();
       }
     })
@@ -232,7 +332,7 @@ function setupActionListeners() {
   
   if (searchBtn && searchInput) {
     const triggerSearch = () => {
-      const val = searchInput.value.trim().toUpperCase();
+      const val = searchInput.value.trim();
       if (val) searchUsers(val);
     };
     searchBtn.addEventListener('click', triggerSearch);
@@ -240,6 +340,9 @@ function setupActionListeners() {
       if (e.key === 'Enter') triggerSearch();
     });
   }
+
+  // Disable chat inputs until a friend thread is active (#77)
+  setChatControlsEnabled(false);
 
   // Chat message send
   const sendBtn = document.getElementById('chat-send-btn');
@@ -271,7 +374,8 @@ function setupActionListeners() {
   if (cancelFileBtn) {
     cancelFileBtn.addEventListener('click', () => {
       selectedFile = null;
-      document.getElementById('chat-attachment-preview').classList.add('hidden');
+      document.getElementById('chat-attachment-preview')?.classList.add('hidden');
+      if (fileInput) fileInput.value = '';
     });
   }
 
@@ -283,14 +387,16 @@ function setupActionListeners() {
       e.stopPropagation();
       emojiPicker.classList.toggle('hidden');
     });
-    
+
+    emojiPicker.addEventListener('click', (e) => e.stopPropagation());
+
     document.addEventListener('click', () => {
       emojiPicker.classList.add('hidden');
     });
 
     emojiPicker.querySelectorAll('.emoji-opt').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        if (chatInput) {
+      btn.addEventListener('click', () => {
+        if (chatInput && !chatInput.disabled) {
           chatInput.value += btn.textContent;
           chatInput.focus();
         }
@@ -316,17 +422,20 @@ async function searchUsers(query) {
   // Validate search query
   const vResult = validate('SEARCH_QUERY', { query });
   if (!vResult.valid) {
-    container.innerHTML = `<div class="text-xs font-mono text-red-500 py-2 uppercase">${firstError(vResult)}</div>`;
+    container.innerHTML = `<div class="text-xs font-mono text-red-500 py-2 uppercase">${escapeHtml(firstError(vResult))}</div>`;
     section.classList.remove('hidden');
     return;
   }
 
+  const safeQuery = query.trim();
+
   try {
-    // Search username or uid
+    // Search username or uid excluding self (#58)
     const { data: results, error } = await supabase
       .from('profiles')
       .select('id, first_name, last_name, username, uid, photo_url, role')
-      .or(`username.ilike.%${query}%,uid.eq.${query}`)
+      .neq('id', myProfile.id)
+      .or(`username.ilike.%${safeQuery}%,uid.eq.${safeQuery.toUpperCase()}`)
       .limit(5);
 
     if (error) throw error;
@@ -337,58 +446,68 @@ async function searchUsers(query) {
     }
 
     container.innerHTML = '';
-    
+
     // Check friendships relationship status for all search results
     const userIds = results.map(r => r.id);
     const { data: friendships } = await supabase
       .from('friendships')
-      .select('*')
+      .select('id, sender_id, receiver_id, status')
       .or(`sender_id.in.(${userIds.join(',')}),receiver_id.in.(${userIds.join(',')})`);
 
     for (const userNode of results) {
-      if (userNode.id === myProfile.id) continue; // Skip myself
-
-      // Find friendship status
-      const rel = friendships?.find(f => 
-        (f.sender_id === myProfile.id && f.receiver_id === userNode.id) || 
+      const rel = friendships?.find(f =>
+        (f.sender_id === myProfile.id && f.receiver_id === userNode.id) ||
         (f.sender_id === userNode.id && f.receiver_id === myProfile.id)
       );
 
       const div = document.createElement('div');
       div.className = 'flex items-center justify-between p-3 bg-black/40 border border-primary hover:border-accent/40 transition-colors';
-      
-      let actionBtnHTML = '';
-      if (!rel) {
-        actionBtnHTML = `<button onclick="window.sendRequestDirect('${userNode.id}')" class="border border-accent text-accent hover:bg-accent hover:text-black py-1.5 px-4 text-[10px] uppercase font-bold tracking-widest transition-all">Send Sync Request</button>`;
+
+      const avatarEl = createAvatarDiv(userNode.photo_url, 'size-10');
+      const infoWrapper = document.createElement('div');
+      infoWrapper.className = 'flex items-center gap-3';
+      infoWrapper.appendChild(avatarEl);
+
+      const textDiv = document.createElement('div');
+      const nameH4 = document.createElement('h4');
+      nameH4.className = 'text-sm font-bold text-primary';
+      nameH4.textContent = `${userNode.first_name || ''} ${userNode.last_name || ''}`.trim() || 'User';
+      const metaP = document.createElement('p');
+      metaP.className = 'text-[9px] text-zinc-500 font-mono uppercase tracking-tighter';
+      metaP.textContent = `@${userNode.username || 'user'} // UID: ${userNode.uid || '------'}`;
+      textDiv.appendChild(nameH4);
+      textDiv.appendChild(metaP);
+      infoWrapper.appendChild(textDiv);
+
+      const actionWrapper = document.createElement('div');
+      if (!rel || rel.status === 'rejected') {
+        const btn = document.createElement('button');
+        btn.className = 'border border-accent text-accent hover:bg-accent hover:text-black py-1.5 px-4 text-[10px] uppercase font-bold tracking-widest transition-all';
+        btn.textContent = rel?.status === 'rejected' ? 'Resend Sync Request' : 'Send Sync Request';
+        btn.addEventListener('click', () => window.sendRequestDirect(userNode.id));
+        actionWrapper.appendChild(btn);
       } else if (rel.status === 'pending') {
         if (rel.sender_id === myProfile.id) {
-          actionBtnHTML = `<span class="text-[9px] uppercase tracking-wider text-secondary border border-primary px-3 py-1 font-mono">Request Pending</span>`;
+          const span = document.createElement('span');
+          span.className = 'text-[9px] uppercase tracking-wider text-secondary border border-primary px-3 py-1 font-mono';
+          span.textContent = 'Request Pending';
+          actionWrapper.appendChild(span);
         } else {
-          actionBtnHTML = `<button onclick="window.acceptRequestDirect('${rel.id}', '${userNode.id}')" class="bg-green-600 border border-green-600 text-white hover:bg-green-700 py-1.5 px-4 text-[10px] uppercase font-bold tracking-widest transition-all">Accept Connection</button>`;
+          const btn = document.createElement('button');
+          btn.className = 'bg-green-600 border border-green-600 text-white hover:bg-green-700 py-1.5 px-4 text-[10px] uppercase font-bold tracking-widest transition-all';
+          btn.textContent = 'Accept Connection';
+          btn.addEventListener('click', () => window.acceptRequestDirect(rel.id, userNode.id));
+          actionWrapper.appendChild(btn);
         }
       } else if (rel.status === 'accepted') {
-        actionBtnHTML = `<span class="text-[9px] uppercase tracking-wider text-green-500 border border-green-500/30 bg-green-500/5 px-3 py-1 font-mono">Linked Node</span>`;
-      } else if (rel.status === 'rejected') {
-        // Allow resend if rejected
-        actionBtnHTML = `<button onclick="window.sendRequestDirect('${userNode.id}')" class="border border-accent text-accent hover:bg-accent hover:text-black py-1.5 px-4 text-[10px] uppercase font-bold tracking-widest transition-all">Resend Sync Request</button>`;
+        const span = document.createElement('span');
+        span.className = 'text-[9px] uppercase tracking-wider text-green-500 border border-green-500/30 bg-green-500/5 px-3 py-1 font-mono';
+        span.textContent = 'Linked Node';
+        actionWrapper.appendChild(span);
       }
 
-      const avatarHTML = userNode.photo_url 
-        ? `<div class="size-10 border border-primary bg-cover bg-center rounded-none" style="background-image: url('${userNode.photo_url}')"></div>`
-        : `<div class="size-10 border border-primary flex items-center justify-center text-accent"><span class="material-symbols-outlined text-md">person</span></div>`;
-
-      div.innerHTML = `
-        <div class="flex items-center gap-3">
-          ${avatarHTML}
-          <div>
-            <h4 class="text-sm font-bold text-primary">${userNode.first_name || ''} ${userNode.last_name || ''}</h4>
-            <p class="text-[9px] text-zinc-500 font-mono uppercase tracking-tighter">@${userNode.username || 'user'} // UID: ${userNode.uid || '------'}</p>
-          </div>
-        </div>
-        <div>
-          ${actionBtnHTML}
-        </div>
-      `;
+      div.appendChild(infoWrapper);
+      div.appendChild(actionWrapper);
       container.appendChild(div);
     }
 
@@ -397,7 +516,7 @@ async function searchUsers(query) {
     }
   } catch (error) {
     console.error('Search error:', error);
-    container.innerHTML = `<div class="text-xs font-mono text-red-500 py-2 uppercase">Search Failure: ${error.message}</div>`;
+    container.innerHTML = '<div class="text-xs font-mono text-red-500 py-2 uppercase">Search temporarily unavailable. Please try again.</div>';
   }
 }
 
@@ -405,50 +524,59 @@ async function loadLeaderboard() {
   const container = document.getElementById('leaderboard-container');
   if (!container) return;
 
-  container.innerHTML = '<div class="text-xs font-mono text-muted uppercase">Downloading Leaderboard telemetry...</div>';
+  const now = Date.now();
+  let leaderboardData = null;
+
+  if (leaderboardCache.data && (now - leaderboardCache.timestamp) < LEADERBOARD_TTL_MS) {
+    leaderboardData = leaderboardCache.data;
+  } else {
+    container.innerHTML = '<div class="text-xs font-mono text-muted uppercase">Downloading Leaderboard telemetry...</div>';
+  }
 
   try {
-    const { data: rewards, error } = await supabase
-      .from('rewards')
-      .select('total_points, avatar_level, user_id')
-      .order('total_points', { ascending: false })
-      .limit(10);
+    if (!leaderboardData) {
+      const { data: rewards, error } = await supabase
+        .from('rewards')
+        .select('total_points, avatar_level, user_id')
+        .order('total_points', { ascending: false })
+        .limit(10);
 
-    if (error) throw error;
+      if (error) throw error;
 
-    if (!rewards || rewards.length === 0) {
-      container.innerHTML = '<div class="text-xs text-secondary italic">No active nodes registered.</div>';
-      return;
+      if (!rewards || rewards.length === 0) {
+        container.innerHTML = '<div class="text-xs text-secondary italic">No active nodes registered.</div>';
+        return;
+      }
+
+      const userIds = rewards.map(r => r.user_id);
+      const [profRes, badgeRes, friendRes] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, first_name, last_name, photo_url, username, role, uid')
+          .in('id', userIds),
+        supabase
+          .from('badges')
+          .select('user_id, type')
+          .in('user_id', userIds)
+          .eq('is_featured', true),
+        supabase
+          .from('friendships')
+          .select('id, sender_id, receiver_id, status')
+          .or(`sender_id.eq.${myProfile.id},receiver_id.eq.${myProfile.id}`)
+      ]);
+
+      if (profRes.error) throw profRes.error;
+      leaderboardData = {
+        rewards,
+        profiles: profRes.data,
+        badges: badgeRes.data,
+        friendships: friendRes.data
+      };
+      leaderboardCache = { data: leaderboardData, timestamp: Date.now() };
     }
 
-    // Get all featured badges for leaderboard users to show badges inline
-    const userIds = rewards.map(r => r.user_id);
-    const { data: profiles, error: profErr } = await supabase
-      .from('profiles')
-      .select('id, first_name, last_name, photo_url, username, role, uid')
-      .in('id', userIds);
-
-    if (profErr) throw profErr;
-
-    const { data: badges } = await supabase
-      .from('badges')
-      .select('*')
-      .in('user_id', userIds)
-      .eq('is_featured', true);
-
-    const BADGE_ICONS = {
-      first_mood: '😊', focus_5: '🎯', focus_25: '🔥', focus_50: '⚡', marathon_1h: '🌊',
-      marathon_5h: '🏃', zen_10: '🧘', early_bird: '🌅', night_owl: '🦉', streak_7: '👑',
-      point_1k: '💎', contributor: '📚', social_share: '📢'
-    };
-
+    const { rewards, profiles, badges, friendships } = leaderboardData;
     container.innerHTML = '';
-    
-    // Fetch friendships to show action button on leaderboard items
-    const { data: friendships } = await supabase
-      .from('friendships')
-      .select('*')
-      .or(`sender_id.eq.${myProfile.id},receiver_id.eq.${myProfile.id}`);
 
     rewards.forEach((item, index) => {
       const p = profiles?.find(prof => prof.id === item.user_id) || {
@@ -460,33 +588,15 @@ async function loadLeaderboard() {
         uid: '------'
       };
       const isMe = item.user_id === myProfile.id;
-      
-      // Determine friendship relationship
-      const rel = friendships?.find(f => 
-        (f.sender_id === myProfile.id && f.receiver_id === item.user_id) || 
+
+      const rel = friendships?.find(f =>
+        (f.sender_id === myProfile.id && f.receiver_id === item.user_id) ||
         (f.sender_id === item.user_id && f.receiver_id === myProfile.id)
       );
 
-      let actionBtnHTML = '';
-      if (isMe) {
-        actionBtnHTML = `<span class="text-[9px] uppercase tracking-wider text-accent border border-accent/40 bg-accent/5 px-3 py-1 font-mono">You</span>`;
-      } else if (!rel) {
-        actionBtnHTML = `<button onclick="window.sendRequestDirect('${item.user_id}')" class="border border-accent text-accent hover:bg-accent hover:text-black py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all">Connect</button>`;
-      } else if (rel.status === 'pending') {
-        actionBtnHTML = `<span class="text-[8px] uppercase font-mono text-muted">${rel.sender_id === myProfile.id ? 'Sent' : 'Pending'}</span>`;
-      } else if (rel.status === 'accepted') {
-        actionBtnHTML = `<span class="text-[8px] uppercase font-mono text-green-500">Linked</span>`;
-      } else if (rel.status === 'rejected') {
-        actionBtnHTML = `<button onclick="window.sendRequestDirect('${item.user_id}')" class="border border-accent text-accent hover:bg-accent hover:text-black py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all">Resend</button>`;
-      }
-
-      // Collect user badges
-      const userBadges = badges?.filter(b => b.user_id === item.user_id) || [];
-      const badgeEmojis = userBadges.map(b => BADGE_ICONS[b.type] || '🏆').join(' ');
-
-      const avatarHTML = p.photo_url 
-        ? `<div class="size-10 border border-primary bg-cover bg-center rounded-none" style="background-image: url('${p.photo_url}')"></div>`
-        : `<div class="size-10 border border-primary flex items-center justify-center text-accent"><span class="material-symbols-outlined text-md">person</span></div>`;
+      // Authoritative badge lookup from rewards.js (#45, #74)
+      const userBadges = badges?.filter(b => b.user_id === item.user_id && VALID_BADGE_TYPES.has(b.type)) || [];
+      const badgeEmojis = userBadges.map(b => getBadgeIconByType(b.type)).join(' ');
 
       const rankBadge = index === 0 ? '👑' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`;
 
@@ -495,22 +605,65 @@ async function loadLeaderboard() {
         isMe ? 'bg-accent/5 border-accent shadow-[0_0_15px_rgba(249,115,22,0.1)]' : 'bg-secondary/15 border-primary hover:border-primary-hover'
       }`;
 
-      card.innerHTML = `
-        <div class="flex items-center gap-4">
-          <div class="text-xs font-mono font-black text-secondary w-6">${rankBadge}</div>
-          ${avatarHTML}
-          <div>
-            <h4 class="text-sm font-bold text-primary flex items-center gap-2">
-              ${p.first_name || ''} ${p.last_name || ''}
-              <span class="text-xs">${badgeEmojis}</span>
-            </h4>
-            <p class="text-[9px] text-zinc-500 font-mono uppercase tracking-tighter">@${p.username || 'user'} // Level ${item.avatar_level || 1} [${item.total_points || 0} XP]</p>
-          </div>
-        </div>
-        <div>
-          ${actionBtnHTML}
-        </div>
-      `;
+      const avatarEl = createAvatarDiv(p.photo_url, 'size-10');
+
+      const leftWrapper = document.createElement('div');
+      leftWrapper.className = 'flex items-center gap-4';
+
+      const rankEl = document.createElement('div');
+      rankEl.className = 'text-xs font-mono font-black text-secondary w-6';
+      rankEl.textContent = rankBadge;
+
+      const infoDiv = document.createElement('div');
+      const nameH4 = document.createElement('h4');
+      nameH4.className = 'text-sm font-bold text-primary flex items-center gap-2';
+      nameH4.textContent = `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'User';
+
+      if (badgeEmojis) {
+        const badgeSpan = document.createElement('span');
+        badgeSpan.className = 'text-xs';
+        badgeSpan.textContent = badgeEmojis;
+        nameH4.appendChild(badgeSpan);
+      }
+
+      const metaP = document.createElement('p');
+      metaP.className = 'text-[9px] text-zinc-500 font-mono uppercase tracking-tighter';
+      metaP.textContent = `@${p.username || 'user'} // ${p.role || 'Student'} // Level ${item.avatar_level || 1} [${item.total_points || 0} XP]`;
+
+      infoDiv.appendChild(nameH4);
+      infoDiv.appendChild(metaP);
+
+      leftWrapper.appendChild(rankEl);
+      leftWrapper.appendChild(avatarEl);
+      leftWrapper.appendChild(infoDiv);
+
+      const rightWrapper = document.createElement('div');
+      if (isMe) {
+        const youBadge = document.createElement('span');
+        youBadge.className = 'text-[9px] uppercase tracking-wider text-accent border border-accent/40 bg-accent/5 px-3 py-1 font-mono';
+        youBadge.textContent = 'You';
+        rightWrapper.appendChild(youBadge);
+      } else if (!rel || rel.status === 'rejected') {
+        const actionBtn = document.createElement('button');
+        actionBtn.className = 'border border-accent text-accent hover:bg-accent hover:text-black py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all';
+        actionBtn.textContent = rel?.status === 'rejected' ? 'Resend' : 'Connect';
+        const targetUserId = item.user_id;
+        actionBtn.onclick = () => window.sendRequestDirect(targetUserId);
+        rightWrapper.appendChild(actionBtn);
+      } else if (rel.status === 'pending') {
+        const pendingBadge = document.createElement('span');
+        pendingBadge.className = 'text-[8px] uppercase font-mono text-muted';
+        pendingBadge.textContent = rel.sender_id === myProfile.id ? 'Sent' : 'Pending';
+        rightWrapper.appendChild(pendingBadge);
+      } else if (rel.status === 'accepted') {
+        const linkedBadge = document.createElement('span');
+        linkedBadge.className = 'text-[8px] uppercase font-mono text-green-500';
+        linkedBadge.textContent = 'Linked';
+        rightWrapper.appendChild(linkedBadge);
+      }
+
+      card.appendChild(leftWrapper);
+      card.appendChild(rightWrapper);
       container.appendChild(card);
     });
   } catch (error) {
@@ -519,51 +672,51 @@ async function loadLeaderboard() {
   }
 }
 
-// Window globally exposed functions for inline onclick triggers
+// Window globally exposed functions
 window.sendRequestDirect = async (receiverId) => {
-  // Rate limit check
-  const rlCheck = checkRateLimit('AUTHENTICATED', myProfile?.id);
+  const rlCheck = checkRateLimit('AUTHENTICATED', myProfile?.id, true);
   if (!rlCheck.allowed) {
-    alert(rlCheck.message);
+    showBrutalistToast(rlCheck.message, 'error');
+    return;
+  }
+
+  // Server-side rate limit check (authoritative)
+  const srvCheck = await checkServerRateLimit('social', myProfile?.id);
+  if (!srvCheck.allowed) {
+    showBrutalistToast(srvCheck.message, 'error');
     return;
   }
 
   try {
-    // Try to find if a rejected record already exists to perform a resend
     const { data: existingRel } = await supabase
       .from('friendships')
-      .select('*')
+      .select('id, status')
       .or(`and(sender_id.eq.${myProfile.id},receiver_id.eq.${receiverId}),and(sender_id.eq.${receiverId},receiver_id.eq.${myProfile.id})`)
       .maybeSingle();
 
-    let error = null;
     if (existingRel) {
-      // Upsert/Update friendship to pending
-      const { error: updateErr } = await supabase
+      if (existingRel.status === 'pending' || existingRel.status === 'accepted') {
+        showBrutalistToast('A connection or pending request already exists.', 'info');
+        return;
+      }
+      // Remove stale rejected record cleanly and insert fresh row (#22)
+      const { error: delErr } = await supabase
         .from('friendships')
-        .update({
-          sender_id: myProfile.id,
-          receiver_id: receiverId,
-          status: 'pending',
-          updated_at: new Date().toISOString()
-        })
+        .delete()
         .eq('id', existingRel.id);
-      error = updateErr;
-    } else {
-      // Insert new friendship
-      const { error: insertErr } = await supabase
-        .from('friendships')
-        .insert({
-          sender_id: myProfile.id,
-          receiver_id: receiverId,
-          status: 'pending'
-        });
-      error = insertErr;
+      if (delErr) throw delErr;
     }
 
-    if (error) throw error;
+    const { error: insertErr } = await supabase
+      .from('friendships')
+      .insert({
+        sender_id: myProfile.id,
+        receiver_id: receiverId,
+        status: 'pending'
+      });
 
-    // Send notification
+    if (insertErr) throw insertErr;
+
     await supabase.from('notifications').insert({
       user_id: receiverId,
       message: `${myProfile.first_name} ${myProfile.last_name} (@${myProfile.username}) has sent you a friend request.`,
@@ -571,18 +724,18 @@ window.sendRequestDirect = async (receiverId) => {
       data: { sender_id: myProfile.id }
     });
 
-    alert('Friend request transmitted successfully.');
-    
-    // Refresh search or leaderboard
+    invalidateSocialCaches();
+    showBrutalistToast('Friend request transmitted successfully.', 'success');
+
     const searchInput = document.getElementById('user-search-input');
     if (searchInput && searchInput.value.trim()) {
-      searchUsers(searchInput.value.trim().toUpperCase());
+      searchUsers(searchInput.value.trim());
     } else {
       loadLeaderboard();
     }
   } catch (err) {
     console.error('Send request error:', err);
-    alert(getFriendlyErrorMessage(err, 'Failed to transmit request.'));
+    showBrutalistToast(getFriendlyErrorMessage(err, 'Failed to transmit request.'), 'error');
   }
 };
 
@@ -635,25 +788,45 @@ async function loadIncomingRequests() {
         uid: '------',
         role: 'Student'
       };
-      const avatarHTML = p.photo_url 
-        ? `<div class="size-12 border border-primary bg-cover bg-center rounded-none" style="background-image: url('${p.photo_url}')"></div>`
-        : `<div class="size-12 border border-primary flex items-center justify-center text-accent"><span class="material-symbols-outlined text-lg">person</span></div>`;
-
       const div = document.createElement('div');
       div.className = 'border border-primary bg-secondary/20 p-4 flex justify-between items-center';
-      div.innerHTML = `
-        <div class="flex items-center gap-3">
-          ${avatarHTML}
-          <div>
-            <h4 class="text-sm font-bold text-primary">${p.first_name || ''} ${p.last_name || ''}</h4>
-            <p class="text-[9px] text-zinc-500 font-mono uppercase tracking-tighter">@${p.username || 'user'} // UID: ${p.uid || '------'}</p>
-          </div>
-        </div>
-        <div class="flex gap-2">
-          <button onclick="window.acceptRequestDirect('${req.id}', '${req.sender_id}')" class="bg-green-600 hover:bg-green-700 text-white py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all">Accept</button>
-          <button onclick="window.rejectRequestDirect('${req.id}', '${req.sender_id}')" class="bg-red-600 hover:bg-red-700 text-white py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all">Reject</button>
-        </div>
-      `;
+
+      // Avatar built via DOM — no photo_url injected into innerHTML style attribute
+      const avatarEl = createAvatarDiv(p.photo_url, 'size-12');
+      // Override the person icon size for size-12 context
+      const iconSpan = avatarEl.querySelector('.material-symbols-outlined');
+      if (iconSpan) iconSpan.className = 'material-symbols-outlined text-lg';
+
+      const leftWrapper = document.createElement('div');
+      leftWrapper.className = 'flex items-center gap-3';
+      leftWrapper.appendChild(avatarEl);
+
+      const textDiv = document.createElement('div');
+      const nameH4 = document.createElement('h4');
+      nameH4.className = 'text-sm font-bold text-primary';
+      nameH4.textContent = `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'User';
+      const metaP = document.createElement('p');
+      metaP.className = 'text-[9px] text-zinc-500 font-mono uppercase tracking-tighter';
+      metaP.textContent = `@${p.username || 'user'} // UID: ${p.uid || '------'}`;
+      textDiv.appendChild(nameH4);
+      textDiv.appendChild(metaP);
+      leftWrapper.appendChild(textDiv);
+
+      const actionsDiv = document.createElement('div');
+      actionsDiv.className = 'flex gap-2';
+      const acceptBtn = document.createElement('button');
+      acceptBtn.className = 'bg-green-600 hover:bg-green-700 text-white py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all';
+      acceptBtn.textContent = 'Accept';
+      acceptBtn.addEventListener('click', () => window.acceptRequestDirect(req.id, req.sender_id));
+      const rejectBtn = document.createElement('button');
+      rejectBtn.className = 'bg-red-600 hover:bg-red-700 text-white py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all';
+      rejectBtn.textContent = 'Reject';
+      rejectBtn.addEventListener('click', () => window.rejectRequestDirect(req.id, req.sender_id));
+      actionsDiv.appendChild(acceptBtn);
+      actionsDiv.appendChild(rejectBtn);
+
+      div.appendChild(leftWrapper);
+      div.appendChild(actionsDiv);
       container.appendChild(div);
     });
   } catch (err) {
@@ -672,7 +845,7 @@ async function loadFriendsList() {
   try {
     const { data: friends, error } = await supabase
       .from('friendships')
-      .select('*')
+      .select('id, sender_id, receiver_id')
       .eq('status', 'accepted')
       .or(`sender_id.eq.${myProfile.id},receiver_id.eq.${myProfile.id}`);
 
@@ -709,26 +882,50 @@ async function loadFriendsList() {
 
       if (!p) return;
 
-      const avatarHTML = p.photo_url 
-        ? `<div class="size-12 border border-primary bg-cover bg-center rounded-none" style="background-image: url('${p.photo_url}')"></div>`
-        : `<div class="size-12 border border-primary flex items-center justify-center text-accent"><span class="material-symbols-outlined text-lg">person</span></div>`;
-
       const div = document.createElement('div');
       div.className = 'border border-primary bg-secondary/15 p-4 flex justify-between items-center hover:border-accent/30 transition-colors';
-      div.innerHTML = `
-        <div class="flex items-center gap-3">
-          ${avatarHTML}
-          <div>
-            <h4 class="text-sm font-bold text-primary">${p.first_name || ''} ${p.last_name || ''}</h4>
-            <p class="text-[9px] text-zinc-500 font-mono uppercase tracking-tighter">@${p.username || 'user'} // Level ${r.avatar_level || 1} [${r.total_points || 0} XP]</p>
-          </div>
-        </div>
-        <div class="flex gap-2">
-          <button onclick="window.quickChatDirect('${oppId}')" class="border border-accent text-accent hover:bg-accent hover:text-black py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all">Chat</button>
-          <button onclick="window.quickChallengeDirect('${oppId}')" class="border border-accent text-accent hover:bg-accent hover:text-black py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all">Challenge</button>
-          <button onclick="window.unfriendDirect('${f.id}')" class="border border-red-500/40 text-red-400 hover:bg-red-500 hover:text-white py-1 px-2 text-[9px] uppercase font-bold tracking-widest transition-all" title="Unfriend"><span class="material-symbols-outlined text-xs leading-none">link_off</span></button>
-        </div>
-      `;
+
+      // Avatar built via DOM — no photo_url injected into innerHTML style attribute
+      const avatarEl = createAvatarDiv(p.photo_url, 'size-12');
+      const iconSpan = avatarEl.querySelector('.material-symbols-outlined');
+      if (iconSpan) iconSpan.className = 'material-symbols-outlined text-lg';
+
+      const leftWrapper = document.createElement('div');
+      leftWrapper.className = 'flex items-center gap-3';
+      leftWrapper.appendChild(avatarEl);
+
+      const textDiv = document.createElement('div');
+      const nameH4 = document.createElement('h4');
+      nameH4.className = 'text-sm font-bold text-primary';
+      nameH4.textContent = `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'User';
+      const metaP = document.createElement('p');
+      metaP.className = 'text-[9px] text-zinc-500 font-mono uppercase tracking-tighter';
+      metaP.textContent = `@${p.username || 'user'} // Level ${r.avatar_level || 1} [${r.total_points || 0} XP]`;
+      textDiv.appendChild(nameH4);
+      textDiv.appendChild(metaP);
+      leftWrapper.appendChild(textDiv);
+
+      const actionsDiv = document.createElement('div');
+      actionsDiv.className = 'flex gap-2';
+      const chatBtn = document.createElement('button');
+      chatBtn.className = 'border border-accent text-accent hover:bg-accent hover:text-black py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all';
+      chatBtn.textContent = 'Chat';
+      chatBtn.addEventListener('click', () => window.quickChatDirect(oppId));
+      const chalBtn = document.createElement('button');
+      chalBtn.className = 'border border-accent text-accent hover:bg-accent hover:text-black py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all';
+      chalBtn.textContent = 'Challenge';
+      chalBtn.addEventListener('click', () => window.quickChallengeDirect(oppId));
+      const unfriendBtn = document.createElement('button');
+      unfriendBtn.className = 'border border-red-500/40 text-red-400 hover:bg-red-500 hover:text-white py-1 px-2 text-[9px] uppercase font-bold tracking-widest transition-all';
+      unfriendBtn.title = 'Unfriend';
+      unfriendBtn.innerHTML = '<span class="material-symbols-outlined text-xs leading-none">link_off</span>';
+      unfriendBtn.addEventListener('click', () => window.unfriendDirect(f.id));
+      actionsDiv.appendChild(chatBtn);
+      actionsDiv.appendChild(chalBtn);
+      actionsDiv.appendChild(unfriendBtn);
+
+      div.appendChild(leftWrapper);
+      div.appendChild(actionsDiv);
       container.appendChild(div);
     });
   } catch (err) {
@@ -746,18 +943,18 @@ window.acceptRequestDirect = async (friendshipId, senderId) => {
 
     if (error) throw error;
 
-    // Send notification to sender
     await supabase.from('notifications').insert({
       user_id: senderId,
       message: `${myProfile.first_name} ${myProfile.last_name} accepted your friend request!`,
       type: 'approval'
     });
 
-    alert('Friend connection accepted.');
+    invalidateSocialCaches();
+    showBrutalistToast('Friend connection accepted.', 'success');
     loadFriendsTab();
   } catch (err) {
     console.error('Accept request error:', err);
-    alert(getFriendlyErrorMessage(err, 'Failed to accept request.'));
+    showBrutalistToast(getFriendlyErrorMessage(err, 'Failed to accept request.'), 'error');
   }
 };
 
@@ -770,12 +967,12 @@ window.rejectRequestDirect = async (friendshipId, senderId) => {
 
     if (error) throw error;
 
-    // Optional notification or silent rejection
-    alert('Friend request declined.');
+    invalidateSocialCaches();
+    showBrutalistToast('Friend request declined.', 'info');
     loadFriendsTab();
   } catch (err) {
     console.error('Reject request error:', err);
-    alert(getFriendlyErrorMessage(err, 'Failed to decline request.'));
+    showBrutalistToast(getFriendlyErrorMessage(err, 'Failed to decline request.'), 'error');
   }
 };
 
@@ -789,11 +986,12 @@ window.unfriendDirect = async (friendshipId) => {
 
     if (error) throw error;
 
-    alert('Node unlinked.');
+    invalidateSocialCaches();
+    showBrutalistToast('Node unlinked.', 'info');
     loadFriendsTab();
   } catch (err) {
     console.error('Unfriend error:', err);
-    alert(getFriendlyErrorMessage(err, 'Failed to unlink node.'));
+    showBrutalistToast(getFriendlyErrorMessage(err, 'Failed to unlink node.'), 'error');
   }
 };
 
@@ -804,12 +1002,24 @@ window.quickChatDirect = (friendId) => {
 
 window.quickChallengeDirect = (friendId) => {
   switchTab('challenges');
-  setTimeout(() => {
-    const select = document.getElementById('challenge-friend-select');
-    if (select) {
-      select.value = friendId;
+  const select = document.getElementById('challenge-friend-select');
+  if (select && Array.from(select.options).some(o => o.value === friendId)) {
+    select.value = friendId;
+    return;
+  }
+
+  // Wait for challenge friend options via MutationObserver (#57)
+  const challengeSection = document.getElementById('content-challenges');
+  if (!challengeSection) return;
+  const observer = new MutationObserver(() => {
+    const sel = document.getElementById('challenge-friend-select');
+    if (sel && Array.from(sel.options).some(o => o.value === friendId)) {
+      sel.value = friendId;
+      observer.disconnect();
     }
-  }, 100);
+  });
+  observer.observe(challengeSection, { childList: true, subtree: true });
+  setTimeout(() => observer.disconnect(), 3000);
 };
 
 
@@ -822,16 +1032,40 @@ async function loadChatFriends(skipAutoOpen = false) {
   const container = document.getElementById('chat-friends-list');
   if (!container) return;
 
-  container.innerHTML = '<div class="text-xs font-mono text-muted p-2 uppercase">Syncing...</div>';
+  const now = Date.now();
+  const hasCache = chatFriendsCache.friends && (now - chatFriendsCache.timestamp) < CHAT_FRIENDS_TTL_MS;
+  if (!hasCache) {
+    container.innerHTML = '<div class="text-xs font-mono text-muted p-2 uppercase">Syncing...</div>';
+  }
 
   try {
-    const { data: friends, error } = await supabase
-      .from('friendships')
-      .select('*')
-      .eq('status', 'accepted')
-      .or(`sender_id.eq.${myProfile.id},receiver_id.eq.${myProfile.id}`);
+    let friends = chatFriendsCache.friends;
+    let profiles = chatFriendsCache.profiles;
 
-    if (error) throw error;
+    if (!hasCache) {
+      const { data: friendRows, error } = await supabase
+        .from('friendships')
+        .select('id, sender_id, receiver_id')
+        .eq('status', 'accepted')
+        .or(`sender_id.eq.${myProfile.id},receiver_id.eq.${myProfile.id}`);
+
+      if (error) throw error;
+
+      if (!friendRows || friendRows.length === 0) {
+        container.innerHTML = '<div class="text-xs text-secondary p-2 uppercase font-mono leading-relaxed">No linked nodes. Add friends first!</div>';
+        return;
+      }
+
+      const oppIds = friendRows.map(f => f.sender_id === myProfile.id ? f.receiver_id : f.sender_id);
+      const { data: profRows } = await supabase
+        .from('profiles')
+        .select('id, first_name, last_name, photo_url, username, role')
+        .in('id', oppIds);
+
+      friends = friendRows;
+      profiles = profRows;
+      chatFriendsCache = { friends, profiles, timestamp: Date.now() };
+    }
 
     if (!friends || friends.length === 0) {
       container.innerHTML = '<div class="text-xs text-secondary p-2 uppercase font-mono leading-relaxed">No linked nodes. Add friends first!</div>';
@@ -839,12 +1073,7 @@ async function loadChatFriends(skipAutoOpen = false) {
     }
 
     const opponentIds = friends.map(f => f.sender_id === myProfile.id ? f.receiver_id : f.sender_id);
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id, first_name, last_name, photo_url, username, role')
-      .in('id', opponentIds);
 
-    // Fetch unread message counts for each friend
     const { data: unreadCounts } = await supabase
       .from('chat_messages')
       .select('sender_id')
@@ -860,24 +1089,39 @@ async function loadChatFriends(skipAutoOpen = false) {
       const isSelected = activeChatFriendId === oppId;
 
       const btn = document.createElement('button');
+      btn.dataset.friendId = oppId;
       btn.className = `w-full flex items-center justify-between p-3 rounded-none text-left border border-transparent transition-all ${
         isSelected ? 'bg-accent/10 border-accent/30 text-primary' : 'hover:bg-white/5 text-secondary'
       }`;
-      
-      const avatarHTML = p.photo_url 
-        ? `<div class="size-8 border border-primary bg-cover bg-center" style="background-image: url('${p.photo_url}')"></div>`
-        : `<div class="size-8 border border-primary flex items-center justify-center text-accent"><span class="material-symbols-outlined text-sm">person</span></div>`;
 
-      btn.innerHTML = `
-        <div class="flex items-center gap-3">
-          ${avatarHTML}
-          <div class="flex flex-col overflow-hidden max-w-[130px]">
-            <span class="text-xs font-bold truncate">${p.first_name || ''} ${p.last_name || ''}</span>
-            <span class="text-[8px] font-mono text-zinc-500 uppercase tracking-tighter truncate">@${p.username || 'user'}</span>
-          </div>
-        </div>
-        ${unreadCount > 0 ? `<span class="bg-red-600 text-white font-black text-[9px] px-1.5 py-0.5 animate-pulse">${unreadCount}</span>` : ''}
-      `;
+      const avatarEl = createAvatarDiv(p.photo_url, 'size-8');
+      const iconSpan = avatarEl.querySelector('.material-symbols-outlined');
+      if (iconSpan) iconSpan.className = 'material-symbols-outlined text-sm';
+
+      const infoWrapper = document.createElement('div');
+      infoWrapper.className = 'flex items-center gap-3';
+      infoWrapper.appendChild(avatarEl);
+
+      const textDiv = document.createElement('div');
+      textDiv.className = 'flex flex-col overflow-hidden max-w-[130px]';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'text-xs font-bold truncate';
+      nameSpan.textContent = `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'User';
+      const userSpan = document.createElement('span');
+      userSpan.className = 'text-[8px] font-mono text-zinc-500 uppercase tracking-tighter truncate';
+      userSpan.textContent = `@${p.username || 'user'}`;
+      textDiv.appendChild(nameSpan);
+      textDiv.appendChild(userSpan);
+      infoWrapper.appendChild(textDiv);
+
+      btn.appendChild(infoWrapper);
+
+      if (unreadCount > 0) {
+        const badge = document.createElement('span');
+        badge.className = 'unread-pill bg-red-600 text-white font-black text-[9px] px-1.5 py-0.5 animate-pulse';
+        badge.textContent = unreadCount;
+        btn.appendChild(badge);
+      }
 
       btn.onclick = () => {
         establishChatConnection(oppId, p);
@@ -886,10 +1130,22 @@ async function loadChatFriends(skipAutoOpen = false) {
       container.appendChild(btn);
     });
 
-    // Auto-open chat if activeChatFriendId is preset and we are not skipping
+    // Auto-open chat if activeChatFriendId is preset (#56 fallback if friend missing)
     if (activeChatFriendId && !skipAutoOpen) {
       const p = profiles?.find(prof => prof.id === activeChatFriendId);
-      if (p) establishChatConnection(activeChatFriendId, p);
+      if (p) {
+        establishChatConnection(activeChatFriendId, p);
+      } else {
+        activeChatFriendId = null;
+        const emptyState = document.getElementById('chat-empty-state');
+        const activeView = document.getElementById('chat-active-view');
+        if (emptyState) {
+          emptyState.textContent = 'Selected friend node is unavailable. Choose a friend from the sidebar.';
+          emptyState.classList.remove('hidden');
+        }
+        if (activeView) activeView.classList.add('hidden');
+        setChatControlsEnabled(false);
+      }
     }
   } catch (err) {
     console.error('Chat friends load error:', err);
@@ -899,101 +1155,134 @@ async function loadChatFriends(skipAutoOpen = false) {
 
 async function establishChatConnection(friendId, friendProfile) {
   activeChatFriendId = friendId;
-  
-  // Highlight in sidebar
+
+  // Highlight active button via data attribute without re-fetching friend list (#32)
   const buttons = document.querySelectorAll('#chat-friends-list button');
   buttons.forEach(btn => {
-    btn.classList.remove('bg-accent/10', 'border-accent/30', 'text-primary');
-    btn.classList.add('hover:bg-white/5', 'text-secondary');
+    const isTarget = btn.dataset.friendId === friendId;
+    btn.classList.toggle('bg-accent/10', isTarget);
+    btn.classList.toggle('border-accent/30', isTarget);
+    btn.classList.toggle('text-primary', isTarget);
+    btn.classList.toggle('hover:bg-white/5', !isTarget);
+    btn.classList.toggle('text-secondary', !isTarget);
+    if (isTarget) {
+      btn.querySelector('.unread-pill')?.remove();
+    }
   });
-  
-  // Mark active chat selector
-  loadChatFriends(true);
 
-  // Show active view
+  // Enable chat controls (#77)
+  setChatControlsEnabled(true);
+
   const emptyState = document.getElementById('chat-empty-state');
   const activeView = document.getElementById('chat-active-view');
   if (emptyState) emptyState.classList.add('hidden');
   if (activeView) activeView.classList.remove('hidden');
 
-  // Set header details
   const nameHeader = document.getElementById('active-chat-name');
   const roleHeader = document.getElementById('active-chat-role-level');
   const avatarHeader = document.getElementById('active-chat-avatar');
-  
-  if (nameHeader) nameHeader.textContent = `${friendProfile.first_name || ''} ${friendProfile.last_name || ''}`;
+
+  if (nameHeader) nameHeader.textContent = `${friendProfile.first_name || ''} ${friendProfile.last_name || ''}`.trim() || 'User';
   if (roleHeader) roleHeader.textContent = `@${friendProfile.username || 'user'} // ${friendProfile.role || 'Student'}`;
-  
+
   if (avatarHeader) {
-    if (friendProfile.photo_url) {
+    if (isSafeImageUrl(friendProfile.photo_url)) {
       avatarHeader.style.backgroundImage = `url('${friendProfile.photo_url}')`;
       avatarHeader.innerHTML = '';
     } else {
       avatarHeader.style.backgroundImage = 'none';
-      avatarHeader.innerHTML = friendProfile.first_name ? friendProfile.first_name[0] : 'U';
+      avatarHeader.textContent = friendProfile.first_name ? friendProfile.first_name[0] : 'U';
     }
   }
 
-  // Hook up Challenge action button
   const challengeBtn = document.getElementById('chat-start-challenge-btn');
   if (challengeBtn) {
     challengeBtn.onclick = () => window.quickChallengeDirect(friendId);
   }
 
-  // Load message history
-  loadChatMessageHistory(friendId);
-
-  // Subscribe to real-time additions for this thread
+  loadChatMessageHistory(friendId, false);
   setupChatRealtimeSubscription(friendId);
 }
 
-async function loadChatMessageHistory(friendId) {
+async function loadChatMessageHistory(friendId, loadMore = false) {
   const container = document.getElementById('chat-messages-container');
   if (!container) return;
 
-  container.innerHTML = '<div class="text-xs font-mono text-muted text-center py-8 uppercase">Establishing decrypt handshake...</div>';
+  if (!loadMore) {
+    chatHistoryPage = 0;
+    container.innerHTML = '<div class="text-xs font-mono text-muted text-center py-8 uppercase">Establishing decrypt handshake...</div>';
+  }
+
+  const from = chatHistoryPage * CHAT_PAGE_SIZE;
 
   try {
     const { data: messages, error } = await supabase
       .from('chat_messages')
-      .select('*')
+      .select('id, sender_id, receiver_id, content, type, file_url, is_read, created_at')
       .or(`and(sender_id.eq.${myProfile.id},receiver_id.eq.${friendId}),and(sender_id.eq.${friendId},receiver_id.eq.${myProfile.id})`)
-      .order('created_at', { ascending: true })
-      .limit(50);
+      .order('created_at', { ascending: false })
+      .range(from, from + CHAT_PAGE_SIZE - 1);
 
     if (error) throw error;
 
-    // Mark these messages as read in database
-    await supabase
+    // Await mark-as-read BEFORE rendering (#19, #95)
+    const { error: markError } = await supabase
       .from('chat_messages')
       .update({ is_read: true })
       .eq('sender_id', friendId)
-      .eq('receiver_id', myProfile.id);
+      .eq('receiver_id', myProfile.id)
+      .eq('is_read', false);
 
-    container.innerHTML = '';
-    if (!messages || messages.length === 0) {
-      container.innerHTML = '<div class="text-xs font-mono text-secondary text-center py-12 uppercase opacity-40">// Connection secure. Feed is empty. //</div>';
-      return;
+    if (markError) {
+      console.warn('Failed to mark messages as read:', markError);
+    } else {
+      updateTabBadges().catch(err => console.warn('Badge update error:', err));
     }
 
-    messages.forEach(msg => {
-      const isIncoming = msg.sender_id === friendId;
-      appendChatBubble(msg, isIncoming);
-    });
+    const ordered = [...(messages || [])].reverse();
 
-    // Scroll to bottom
-    container.scrollTop = container.scrollHeight;
+    if (!loadMore) {
+      container.innerHTML = '';
+      if (ordered.length === 0) {
+        container.innerHTML = '<div class="text-xs font-mono text-secondary text-center py-12 uppercase opacity-40">// Connection secure. Feed is empty. //</div>';
+        return;
+      }
+      ordered.forEach(msg => appendChatBubble(msg, msg.sender_id === friendId));
+      container.scrollTop = container.scrollHeight;
+    } else {
+      const prevHeight = container.scrollHeight;
+      document.getElementById('load-more-chat-btn')?.remove();
+      const firstChild = container.firstChild;
+      ordered.forEach(msg => appendChatBubble(msg, msg.sender_id === friendId, { insertBeforeNode: firstChild }));
+      container.scrollTop = container.scrollHeight - prevHeight;
+    }
+
+    if ((messages || []).length === CHAT_PAGE_SIZE) {
+      document.getElementById('load-more-chat-btn')?.remove();
+      const loadMoreBtn = document.createElement('button');
+      loadMoreBtn.id = 'load-more-chat-btn';
+      loadMoreBtn.className = 'w-full py-2 mb-3 text-[10px] font-mono uppercase tracking-widest border border-primary/50 text-secondary hover:border-accent hover:text-accent transition-colors';
+      loadMoreBtn.textContent = 'Load Earlier Messages';
+      loadMoreBtn.addEventListener('click', () => {
+        chatHistoryPage += 1;
+        loadChatMessageHistory(friendId, true);
+      });
+      container.prepend(loadMoreBtn);
+    }
   } catch (err) {
     console.error('Chat history load error:', err);
-    container.innerHTML = '<div class="text-xs text-red-500 text-center py-8 font-mono">Failed to load message log.</div>';
+    if (!loadMore) {
+      container.innerHTML = '<div class="text-xs text-red-500 text-center py-8 font-mono">Failed to load message log.</div>';
+    } else {
+      showBrutalistToast('Failed to load earlier messages.', 'error');
+    }
   }
 }
 
-function appendChatBubble(msg, isIncoming) {
+function appendChatBubble(msg, isIncoming, options = {}) {
   const container = document.getElementById('chat-messages-container');
   if (!container) return;
 
-  // Clear feed is empty placeholder
   if (container.querySelector('.opacity-40')) {
     container.innerHTML = '';
   }
@@ -1005,42 +1294,56 @@ function appendChatBubble(msg, isIncoming) {
   let contentHTML = '';
   if (msg.type === 'text' || msg.type === 'emoji') {
     contentHTML = `<div class="px-4 py-3 border text-sm leading-relaxed rounded-none font-mono ${
-      isIncoming 
-        ? 'bg-secondary/40 border-primary text-primary' 
+      isIncoming
+        ? 'bg-secondary/40 border-primary text-primary'
         : 'bg-accent/5 border-accent text-primary'
-    }">${msg.content}</div>`;
+    }">${escapeHtml(msg.content)}</div>`;
   } else if (msg.type === 'image') {
-    contentHTML = `
-      <div class="border p-1 bg-black/40 ${isIncoming ? 'border-primary' : 'border-accent'}">
-        <img id="chat-img-${msg.id}" src="/assets/Navbar_logo copy.png" class="max-w-[280px] max-h-[200px] object-cover filter brightness-75 hover:brightness-100 transition-all cursor-pointer" alt="Image attachment" />
-      </div>
-    `;
-    loadPrivateChatMedia(msg.file_url, `chat-img-${msg.id}`);
-  } else if (msg.type === 'pdf') {
-    contentHTML = `
-      <div class="px-4 py-3 border flex items-center gap-3 rounded-none font-mono text-left max-w-[280px] cursor-pointer hover:bg-accent/5 transition-all ${
-        isIncoming ? 'bg-secondary/40 border-primary text-primary' : 'bg-accent/5 border-accent text-primary'
-      }" id="pdf-card-${msg.id}">
-        <span class="material-symbols-outlined text-accent text-2xl">picture_as_pdf</span>
-        <div class="overflow-hidden">
-          <p class="text-xs font-bold truncate">${msg.content || 'Document.pdf'}</p>
-          <p class="text-[9px] text-accent font-bold uppercase tracking-widest mt-1">Download PDF</p>
+    if (isSafeChatFileRef(msg.file_url)) {
+      contentHTML = `
+        <div class="border p-1 bg-black/40 ${isIncoming ? 'border-primary' : 'border-accent'}">
+          <img id="chat-img-${escapeHtml(msg.id)}" src="/assets/Navbar_logo copy.png" class="max-w-[280px] max-h-[200px] object-cover filter brightness-75 hover:brightness-100 transition-all cursor-pointer" alt="Image attachment" />
         </div>
-      </div>
-    `;
-    setTimeout(() => {
-      const card = document.getElementById(`pdf-card-${msg.id}`);
-      if (card) card.onclick = () => downloadPrivateChatPdf(msg.file_url, msg.content || 'Document.pdf');
-    }, 50);
+      `;
+      loadPrivateChatMedia(msg.file_url, `chat-img-${msg.id}`);
+    } else {
+      contentHTML = '<div class="px-4 py-3 border border-red-500/40 text-xs font-mono text-red-400">Blocked unsafe attachment URL.</div>';
+    }
+  } else if (msg.type === 'pdf') {
+    if (isSafeChatFileRef(msg.file_url)) {
+      const safeName = escapeHtml(msg.content || 'Document.pdf');
+      const cardId = `pdf-card-${escapeHtml(msg.id)}`;
+      contentHTML = `
+        <div class="px-4 py-3 border flex items-center gap-3 rounded-none font-mono text-left max-w-[280px] cursor-pointer hover:bg-accent/5 transition-all ${
+          isIncoming ? 'bg-secondary/40 border-primary text-primary' : 'bg-accent/5 border-accent text-primary'
+        }" id="${cardId}">
+          <span class="material-symbols-outlined text-accent text-2xl">picture_as_pdf</span>
+          <div class="overflow-hidden">
+            <p class="text-xs font-bold truncate">${safeName}</p>
+            <p class="text-[9px] text-accent font-bold uppercase tracking-widest mt-1">Download PDF</p>
+          </div>
+        </div>
+      `;
+      setTimeout(() => {
+        const card = document.getElementById(`pdf-card-${msg.id}`);
+        if (card) card.onclick = () => downloadPrivateChatPdf(msg.file_url, msg.content || 'Document.pdf');
+      }, 50);
+    } else {
+      contentHTML = '<div class="px-4 py-3 border border-red-500/40 text-xs font-mono text-red-400">Blocked unsafe PDF attachment URL.</div>';
+    }
   }
 
   bubble.innerHTML = `
     ${contentHTML}
-    <span class="text-[8px] text-zinc-500 font-mono uppercase tracking-widest mt-1 block">${date}</span>
+    <span class="text-[8px] text-zinc-500 font-mono uppercase tracking-widest mt-1 block">${escapeHtml(date)}</span>
   `;
 
-  container.appendChild(bubble);
-  container.scrollTop = container.scrollHeight;
+  if (options.insertBeforeNode && options.insertBeforeNode.parentNode === container) {
+    container.insertBefore(bubble, options.insertBeforeNode);
+  } else {
+    container.appendChild(bubble);
+    container.scrollTop = container.scrollHeight;
+  }
 }
 
 // Fetch and decrypt private file from storage. Needs client-side download to bypass private link restrictions
@@ -1086,7 +1389,7 @@ async function downloadPrivateChatPdf(storagePath, filename) {
     URL.revokeObjectURL(objUrl);
   } catch (err) {
     console.error('Private PDF download failure:', err);
-    alert('Failed to download private file attachment. Access policy restriction.');
+    showBrutalistToast('Failed to download private file attachment. Access policy restriction.', 'error');
   }
 }
 
@@ -1105,7 +1408,6 @@ function setupChatRealtimeSubscription(friendId) {
     }, (payload) => {
       if (activeChatFriendId === friendId) {
         appendChatBubble(payload.new, true);
-        // Mark message as read
         supabase.from('chat_messages').update({ is_read: true }).eq('id', payload.new.id).then();
       }
     })
@@ -1113,13 +1415,18 @@ function setupChatRealtimeSubscription(friendId) {
 }
 
 async function handleFileSelect(file) {
-  // Validate file
   const fileCheck = validateFile(file, {
     allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'],
-    maxSizeBytes: 10 * 1024 * 1024,
+    maxSizeBytes: CHAT_MAX_FILE_BYTES,
   });
   if (!fileCheck.valid) {
-    alert(fileCheck.error);
+    showBrutalistToast(fileCheck.error, 'error');
+    return;
+  }
+
+  const validMagic = await verifyChatAttachmentSignature(file);
+  if (!validMagic) {
+    showBrutalistToast('File content does not match declared image/PDF signature.', 'error');
     return;
   }
 
@@ -1133,13 +1440,13 @@ async function handleFileSelect(file) {
   if (preview && filenameEl && sizeEl && iconEl) {
     filenameEl.textContent = file.name;
     sizeEl.textContent = `${(file.size / 1024).toFixed(1)} KB`;
-    
+
     if (file.type === 'application/pdf') {
       iconEl.textContent = 'picture_as_pdf';
     } else {
       iconEl.textContent = 'image';
     }
-    
+
     preview.classList.remove('hidden');
   }
 }
@@ -1150,9 +1457,11 @@ async function transmitChatMessage(text) {
   const chatInput = document.getElementById('chat-text-input');
   const preview = document.getElementById('chat-attachment-preview');
 
-  if (!friendId) return;
+  if (!friendId) {
+    showBrutalistToast('Select a friend node before sending a message.', 'info');
+    return;
+  }
 
-  // Disable inputs during send
   if (chatInput) chatInput.disabled = true;
 
   try {
@@ -1160,7 +1469,6 @@ async function transmitChatMessage(text) {
     let fileUrl = null;
     let content = text;
 
-    // Validate chat message content (if no file, text is required)
     if (!selectedFile) {
       const vResult = validate('CHAT_MESSAGE', { content });
       if (!vResult.valid) {
@@ -1169,13 +1477,19 @@ async function transmitChatMessage(text) {
       }
     }
 
-    // Handle File Attachment Uploading
     if (selectedFile) {
-      const fileExt = selectedFile.name.split('.').pop();
+      const validMagic = await verifyChatAttachmentSignature(selectedFile);
+      if (!validMagic) {
+        throw new Error('Blocked attachment with mismatched binary signature.');
+      }
+      const lastDot = selectedFile.name.lastIndexOf('.');
+      const baseRaw = lastDot > 0 ? selectedFile.name.slice(0, lastDot) : selectedFile.name;
+      const extRaw = lastDot > 0 ? selectedFile.name.slice(lastDot + 1).toLowerCase() : (selectedFile.type === 'application/pdf' ? 'pdf' : 'bin');
+      const safeBase = baseRaw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60) || 'file';
+      const safeExt = extRaw.replace(/[^a-z0-9]/g, '') || 'bin';
       const folderPath = `${myId}_${friendId}`;
-      const fileName = `${folderPath}/${Date.now()}_${selectedFile.name}`;
+      const fileName = `${folderPath}/${Date.now()}_${safeBase}.${safeExt}`;
 
-      // Upload to private bucket
       const { data, error: uploadErr } = await supabase.storage
         .from('chat-attachments')
         .upload(fileName, selectedFile, {
@@ -1192,7 +1506,6 @@ async function transmitChatMessage(text) {
       }
     }
 
-    // Insert Chat Message Row
     const { data: newMsg, error: insertErr } = await supabase
       .from('chat_messages')
       .insert({
@@ -1207,7 +1520,6 @@ async function transmitChatMessage(text) {
 
     if (insertErr) throw insertErr;
 
-    // Send Alert Notification to receiver
     await supabase.from('notifications').insert({
       user_id: friendId,
       message: `New message from ${myProfile.first_name}: ${messageType === 'text' ? content.substring(0, 30) : '[' + messageType + ' file]'}`,
@@ -1215,23 +1527,23 @@ async function transmitChatMessage(text) {
       data: { sender_id: myId }
     });
 
-    // Clear file selection
     selectedFile = null;
     if (preview) preview.classList.add('hidden');
+    const fileInput = document.getElementById('chat-file-input');
+    if (fileInput) fileInput.value = '';
     if (chatInput) {
       chatInput.value = '';
       chatInput.focus();
     }
 
-    // Render immediately in feed
     appendChatBubble(newMsg, false);
   } catch (err) {
     console.error('Send message error:', err);
-    alert(getFriendlyErrorMessage(err, 'Failed to transmit message.'));
+    showBrutalistToast(getFriendlyErrorMessage(err, 'Failed to transmit message.'), 'error');
   } finally {
     if (chatInput) {
-      chatInput.disabled = false;
-      chatInput.focus();
+      chatInput.disabled = !activeChatFriendId;
+      if (activeChatFriendId) chatInput.focus();
     }
   }
 }
@@ -1252,7 +1564,7 @@ async function loadChallengeFriendSelect() {
   try {
     const { data: friends, error } = await supabase
       .from('friendships')
-      .select('*')
+      .select('id, sender_id, receiver_id')
       .eq('status', 'accepted')
       .or(`sender_id.eq.${myProfile.id},receiver_id.eq.${myProfile.id}`);
 
@@ -1283,10 +1595,9 @@ async function loadChallengeFriendSelect() {
 }
 
 async function createNewChallenge() {
-  // Rate limit check
-  const rlCheck = checkRateLimit('AUTHENTICATED', myProfile?.id);
+  const rlCheck = checkRateLimit('AUTHENTICATED', myProfile?.id, true);
   if (!rlCheck.allowed) {
-    alert(rlCheck.message);
+    showBrutalistToast(rlCheck.message, 'error');
     return;
   }
 
@@ -1296,7 +1607,13 @@ async function createNewChallenge() {
   const durationSelect = document.getElementById('challenge-duration-select');
 
   if (!friendSelect || !friendSelect.value) {
-    alert('Please select a competitor friend node.');
+    showBrutalistToast('Please select a competitor friend node.', 'error');
+    return;
+  }
+
+  const srvCheck = await checkServerRateLimit('social', myProfile?.id);
+  if (!srvCheck.allowed) {
+    showBrutalistToast(srvCheck.message, 'error');
     return;
   }
 
@@ -1332,12 +1649,12 @@ async function createNewChallenge() {
       data: { challenge_id: data.id }
     });
 
-    alert('Challenge invitation transmitted safely to receiver node.');
+    showBrutalistToast('Challenge invitation transmitted safely to receiver node.', 'success');
     friendSelect.value = '';
     loadChallengesTab();
   } catch (err) {
     console.error('Challenge creation error:', err);
-    alert(getFriendlyErrorMessage(err, 'Challenge transmission failed.'));
+    showBrutalistToast(getFriendlyErrorMessage(err, 'Challenge transmission failed.'), 'error');
   } finally {
     if (submitBtn) submitBtn.disabled = false;
   }
@@ -1391,18 +1708,41 @@ async function loadIncomingChallenges() {
       const durationNames = { '3days': '3 Days', '1week': '1 Week', '2weeks': '2 Weeks', '1month': '1 Month' };
       const filterText = c.session_length_filter > 0 ? `[sessions &ge; ${c.session_length_filter}m]` : '[any session length]';
 
+      const pFirst = p.first_name || '';
+      const pLast = p.last_name || '';
       const div = document.createElement('div');
       div.className = 'border border-primary bg-secondary/20 p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4';
-      div.innerHTML = `
-        <div>
-          <h4 class="text-xs font-bold text-primary uppercase">Challenge from ${p.first_name || ''} ${p.last_name || ''}</h4>
-          <p class="text-[10px] text-zinc-500 font-mono uppercase mt-1">Goal: ${typeNames[c.challenge_type]} ${filterText} // Duration: ${durationNames[c.duration]}</p>
-        </div>
-        <div class="flex gap-2 self-end md:self-auto">
-          <button onclick="window.acceptChallengeDirect('${c.id}', '${c.creator_id}')" class="bg-green-600 hover:bg-green-700 text-white py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all">Accept</button>
-          <button onclick="window.rejectChallengeDirect('${c.id}', '${c.creator_id}')" class="bg-red-600 hover:bg-red-700 text-white py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all">Reject</button>
-        </div>
-      `;
+
+      const leftCol = document.createElement('div');
+      const h4 = document.createElement('h4');
+      h4.className = 'text-xs font-bold text-primary uppercase';
+      h4.textContent = `Challenge from ${pFirst} ${pLast}`.trim();
+
+      const pGoal = document.createElement('p');
+      pGoal.className = 'text-[10px] text-zinc-500 font-mono uppercase mt-1';
+      pGoal.textContent = `Goal: ${typeNames[c.challenge_type] || 'Focus'} ${filterText} // Duration: ${durationNames[c.duration] || '7 Days'}`;
+
+      leftCol.appendChild(h4);
+      leftCol.appendChild(pGoal);
+
+      const rightCol = document.createElement('div');
+      rightCol.className = 'flex gap-2 self-end md:self-auto';
+
+      const acceptBtn = document.createElement('button');
+      acceptBtn.className = 'bg-green-600 hover:bg-green-700 text-white py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all';
+      acceptBtn.textContent = 'Accept';
+      acceptBtn.onclick = () => window.acceptChallengeDirect(c.id, c.creator_id);
+
+      const rejectBtn = document.createElement('button');
+      rejectBtn.className = 'bg-red-600 hover:bg-red-700 text-white py-1 px-3 text-[9px] uppercase font-bold tracking-widest transition-all';
+      rejectBtn.textContent = 'Reject';
+      rejectBtn.onclick = () => window.rejectChallengeDirect(c.id, c.creator_id);
+
+      rightCol.appendChild(acceptBtn);
+      rightCol.appendChild(rejectBtn);
+
+      div.appendChild(leftCol);
+      div.appendChild(rightCol);
       container.appendChild(div);
     });
   } catch (err) {
@@ -1483,7 +1823,7 @@ async function loadActiveChallenges() {
         <!-- Header -->
         <div class="flex justify-between items-start mb-4 border-b border-primary/20 pb-2">
           <div>
-            <h4 class="text-xs font-bold text-primary uppercase">VS ${opp.first_name || ''} ${opp.last_name || ''}</h4>
+            <h4 class="text-xs font-bold text-primary uppercase">VS ${escapeHtml(opp.first_name || '')} ${escapeHtml(opp.last_name || '')}</h4>
             <p class="text-[9px] text-zinc-500 font-mono uppercase mt-0.5">${typeNames[c.challenge_type]} // ${c.session_length_filter > 0 ? 'min ' + c.session_length_filter + 'm sessions' : 'any sessions'}</p>
           </div>
           <div class="text-right">
@@ -1507,7 +1847,7 @@ async function loadActiveChallenges() {
           <!-- Competitor Progress -->
           <div class="space-y-1">
             <div class="flex justify-between text-[9px] font-mono uppercase">
-              <span class="text-secondary">${opp.first_name || ''} ${opp.last_name || ''}</span>
+              <span class="text-secondary">${escapeHtml(opp.first_name || '')} ${escapeHtml(opp.last_name || '')}</span>
               <span class="text-secondary font-bold">${oppPoints} Points</span>
             </div>
             <div class="w-full h-2 bg-primary/20 border border-primary/40 rounded-none overflow-hidden">
@@ -1603,7 +1943,7 @@ async function loadChallengesHistory() {
       div.innerHTML = `
         <div>
           <span class="text-[9px] font-mono text-zinc-500 uppercase">${dateStr}</span>
-          <h4 class="font-bold text-primary uppercase mt-0.5">VS ${opp.first_name || ''} ${opp.last_name || ''}</h4>
+          <h4 class="font-bold text-primary uppercase mt-0.5">VS ${escapeHtml(opp.first_name || '')} ${escapeHtml(opp.last_name || '')}</h4>
           <p class="text-[8px] text-zinc-500 font-mono uppercase mt-0.5">${typeNames[c.challenge_type]} // Score: ${myPoints} - ${oppPoints}</p>
         </div>
         <div>
@@ -1654,11 +1994,11 @@ window.acceptChallengeDirect = async (challengeId, creatorId) => {
       data: { challenge_id: challengeId }
     });
 
-    alert('Challenge accepted! The clock is ticking.');
+    showBrutalistToast('Challenge accepted! The clock is ticking.', 'success');
     loadChallengesTab();
   } catch (err) {
     console.error('Accept challenge error:', err);
-    alert(getFriendlyErrorMessage(err, 'Failed to accept challenge.'));
+    showBrutalistToast(getFriendlyErrorMessage(err, 'Failed to accept challenge.'), 'error');
   }
 };
 
@@ -1674,7 +2014,6 @@ window.rejectChallengeDirect = async (challengeId, creatorId) => {
 
     if (error) throw error;
 
-    // Notify creator
     await supabase.from('notifications').insert({
       user_id: creatorId,
       message: `${myProfile.first_name} ${myProfile.last_name} declined your challenge invite.`,
@@ -1682,11 +2021,11 @@ window.rejectChallengeDirect = async (challengeId, creatorId) => {
       data: { challenge_id: challengeId }
     });
 
-    alert('Challenge request rejected.');
+    showBrutalistToast('Challenge request rejected.', 'info');
     loadChallengesTab();
   } catch (err) {
     console.error('Reject challenge error:', err);
-    alert(getFriendlyErrorMessage(err, 'Failed to reject challenge.'));
+    showBrutalistToast(getFriendlyErrorMessage(err, 'Failed to reject challenge.'), 'error');
   }
 };
 
@@ -1703,10 +2042,10 @@ window.cancelChallengeDirect = async (challengeId) => {
 
     if (error) throw error;
 
-    alert('Challenge canceled.');
+    showBrutalistToast('Challenge canceled.', 'info');
     loadChallengesTab();
   } catch (err) {
     console.error('Cancel challenge error:', err);
-    alert(getFriendlyErrorMessage(err, 'Failed to cancel challenge.'));
+    showBrutalistToast(getFriendlyErrorMessage(err, 'Failed to cancel challenge.'), 'error');
   }
 };

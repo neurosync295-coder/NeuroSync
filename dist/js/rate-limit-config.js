@@ -39,12 +39,13 @@ export const RATE_LIMIT_CONFIG = {
   },
 
   /**
-   * AUTHENTICATED tier — looser limits for logged-in users.
+   * AUTHENTICATED tier — limits for logged-in users.
    * Applies to: profile saves, mood logs, feedback, social writes, uploads.
+   * Lowered to 20/window to restrict casual abuse before server-side rate limits enforce.
    */
   AUTHENTICATED: {
     windowMs: 60 * 1000,             // 1-minute sliding window
-    maxAttempts: 60,                  // 60 requests per minute
+    maxAttempts: 20,                  // 20 requests per minute (hardened from 60)
     backoffType: 'linear',
     backoffBaseMs: 500,               // 0.5-second delay when throttled
     backoffMultiplier: 1,

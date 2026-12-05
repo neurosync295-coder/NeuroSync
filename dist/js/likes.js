@@ -3,7 +3,7 @@ import { supabase } from './supabase.js';
 /**
  * Toggle a like on a post
  * @param {string} postId - The ID of the post/content
- * @param {string} userId - The Firebase UID of the user
+ * @param {string} userId - The Supabase UID of the user
  */
 export async function toggleLike(postId, userId) {
     try {
@@ -63,7 +63,7 @@ export async function getLikeCount(postId) {
 /**
  * Check if a user has liked a post
  * @param {string} postId - The ID of the post/content
- * @param {string} userId - The Firebase UID of the user
+ * @param {string} userId - The Supabase UID of the user
  */
 export async function hasLiked(postId, userId) {
     if (!userId) return false;

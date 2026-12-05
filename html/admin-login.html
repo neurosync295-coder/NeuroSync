@@ -55,10 +55,14 @@
             position: relative;
             overflow: hidden;
         }
-        .btn-neural:hover {
+        .btn-neural:hover:not(:disabled) {
             transform: scale(1.02);
             opacity: 0.9;
             box-shadow: 0 0 25px var(--accent-signal-dim, rgba(249, 115, 22, 0.4));
+        }
+        .btn-neural:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
         }
         #error-msg {
             color: #EF4444;
@@ -85,36 +89,80 @@
         <form id="admin-login-form" class="space-y-6">
             <div>
                 <label class="block text-[10px] uppercase tracking-[0.3em] font-bold text-zinc-400 mb-2">Identifier</label>
-                <input type="text" id="username" required class="input-neural w-full p-4 text-sm" placeholder="ADMIN_ID" />
+                <input type="email" id="username" required class="input-neural w-full p-4 text-sm" placeholder="admin@example.com" />
             </div>
             <div>
                 <label class="block text-[10px] uppercase tracking-[0.3em] font-bold text-zinc-400 mb-2">Cipher_Key</label>
                 <input type="password" id="password" required class="input-neural w-full p-4 text-sm" placeholder="••••••••" />
             </div>
-            <button type="submit" class="btn-neural w-full py-4 text-xs mt-4">Execute_Login</button>
-            <div id="error-msg">Access Denied: Invalid Credentials</div>
+            <button type="submit" id="submit-btn" class="btn-neural w-full py-4 text-xs mt-4">Execute_Login</button>
+            <div id="error-msg"></div>
         </form>
     </div>
 
-    <script>
+    <script type="module">
+        import { supabase } from '/js/supabase.js';
+
         const form = document.getElementById('admin-login-form');
         const errorMsg = document.getElementById('error-msg');
+        const submitBtn = document.getElementById('submit-btn');
 
-        form.addEventListener('submit', (e) => {
+        // Surface error flags set by the auth guard on redirect
+        const urlParams = new URLSearchParams(window.location.search);
+        const errorFlag = urlParams.get('error');
+        if (errorFlag === 'unauthorized') {
+            showError('Access Denied: Insufficient Permissions');
+        } else if (errorFlag === 'profile_error') {
+            showError('Access Denied: Profile Verification Failed');
+        }
+
+        form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const u = document.getElementById('username').value;
-            const p = document.getElementById('password').value;
+            setLoading(true);
 
-            // Hardcoded Credentials
-            if (u === 'Admin' && p === 'NeuroNext@4397') {
-                // Set session token (client-side only for this hardcoded mock)
-                sessionStorage.setItem('root_admin_session', 'ACTIVE_' + Date.now());
-                window.location.href = 'admin-dashboard.html';
-            } else {
-                errorMsg.style.opacity = '1';
-                setTimeout(() => { errorMsg.style.opacity = '0'; }, 3000);
+            const email = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+
+            const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+                email,
+                password
+            });
+
+            if (signInError || !signInData.session) {
+                showError('Access Denied: Invalid Credentials');
+                setLoading(false);
+                return;
             }
+
+            // Server-side role verification before granting admin access
+            const { data: profile, error: profileError } = await supabase
+                .from('profiles')
+                .select('role')
+                .eq('id', signInData.session.user.id)
+                .single();
+
+            if (profileError || !profile || profile.role !== 'Admin') {
+                // Revoke the session immediately — non-admin must not remain signed in
+                await supabase.auth.signOut();
+                showError('Access Denied: Admin Role Required');
+                setLoading(false);
+                return;
+            }
+
+            // role === 'Admin' confirmed — proceed to dashboard
+            window.location.href = 'admin-dashboard.html';
         });
+
+        function showError(message) {
+            errorMsg.textContent = message;
+            errorMsg.style.opacity = '1';
+            setTimeout(() => { errorMsg.style.opacity = '0'; }, 3000);
+        }
+
+        function setLoading(isLoading) {
+            submitBtn.disabled = isLoading;
+            submitBtn.textContent = isLoading ? 'Verifying...' : 'Execute_Login';
+        }
     </script>
 </body>
 </html>

@@ -17,10 +17,19 @@
 
 /* ---- Flip Clock Wrapper ---- */
 .flip-clock {
+    --card-width: 5.5rem;
+    --card-height: 9rem;
+    --font-size: 7rem;
+    --colon-font-size: 4.5rem;
+    --colon-margin-top: 0.15rem;
+    --label-size: 0.6rem;
+    --label-spacing: 0.25em;
+    --clock-gap: 0.75rem;
+
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    gap: 0.75rem;
+    gap: var(--clock-gap);
     font-family: 'Space Grotesk', monospace;
     font-weight: 700;
     /* Deeper perspective = more pronounced 3D effect */
@@ -47,9 +56,9 @@
 /* MINUTES / SECONDS label */
 .flip-unit-label {
     margin-top: 0.6rem;
-    font-size: 0.6rem;
+    font-size: var(--label-size);
     font-weight: 700;
-    letter-spacing: 0.25em;
+    letter-spacing: var(--label-spacing);
     text-transform: uppercase;
     color: rgba(255, 255, 255, 0.35);
     font-family: 'Space Grotesk', monospace;
@@ -58,8 +67,8 @@
 /* Card container */
 .flip-card {
     position: relative;
-    width: 5.5rem;
-    height: 9rem;        /* Can be any value — digit centering is relative */
+    width: var(--card-width);
+    height: var(--card-height);        /* Can be any value — digit centering is relative */
     background: transparent;
     border: none;
     box-shadow: none;
@@ -158,14 +167,14 @@
     position: absolute;
     left: 0;
     width: 100%;
-    height: 200%;            /* = full card height from inside a half panel */
+    height: var(--card-height);            /* Use explicit card height variable to avoid nested percentage bugs */
     
     /* Center the digit at the fold line */
     display: flex;
     align-items: center;
     justify-content: center;
     
-    font-size: 7rem;
+    font-size: var(--font-size);
     font-weight: 700;
     color: #FFFFFF;
     line-height: 1;
@@ -187,12 +196,13 @@
 
 /* ---- Colon ---- */
 .flip-colon {
-    font-size: 4.5rem;
+    font-size: var(--colon-font-size);
     line-height: 1;
     color: #FFFFFF;
     opacity: 0.8;
     align-self: center;
-    margin-bottom: 0.15rem;
+    margin-top: var(--colon-margin-top);
+    margin-bottom: 0px;
 }
 
 /* ---- Flip Leaf (the animated panel) ---- */
@@ -503,16 +513,32 @@
 /* Mobile responsive scaling overrides for Flip Clock */
 @media (max-width: 640px) {
     .flip-clock {
-        transform: scale(0.75) !important;
-        transform-origin: center center !important;
+        --card-width: 4.2rem;
+        --card-height: 7.2rem;
+        --font-size: 5.2rem;
+        --colon-font-size: 3.5rem;
+        --colon-margin-top: 1.0rem;
+        --label-size: 0.5rem;
+        --label-spacing: 0.15em;
+        --clock-gap: 0.5rem;
+
+        transform: none !important;
         margin: 1rem auto !important;
     }
 }
 
 @media (max-width: 380px) {
     .flip-clock {
-        transform: scale(0.62) !important;
-        transform-origin: center center !important;
+        --card-width: 3.5rem;
+        --card-height: 6.0rem;
+        --font-size: 4.2rem;
+        --colon-font-size: 2.8rem;
+        --colon-margin-top: 0.8rem;
+        --label-size: 0.45rem;
+        --label-spacing: 0.1em;
+        --clock-gap: 0.35rem;
+
+        transform: none !important;
         margin: 0.5rem auto !important;
     }
 }

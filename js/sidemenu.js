@@ -303,7 +303,7 @@ async function updateSidebarFromSupabase(supabase, user) {
         if (sideClass) sideClass.textContent = p.class_grade || (user ? 'Student' : 'Not Connected');
 
         if (sidePhoto) {
-            if (p.photo_url) {
+            if (isSafeImageUrl(p.photo_url)) {
                 sidePhoto.style.backgroundImage = `url("${p.photo_url}")`;
                 sidePhoto.innerHTML = '';
             } else {

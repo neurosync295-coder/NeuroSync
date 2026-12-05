@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
     <script src="/js/theme.js"></script>
-    <script src="/js/admin-auth-guard.js"></script>
+    <script type="module" src="/js/admin-auth-guard.js"></script>
     <link rel="stylesheet" href="/css/global.css" />
     <style>
         :root {
@@ -67,8 +67,8 @@
                 <p class="text-[9px] text-zinc-500 font-mono">STATUS: CONNECTED</p>
                 <p class="text-[10px] text-white font-bold font-mono">OPERATOR: ROOT_ADMIN</p>
             </div>
-            <button onclick="sessionStorage.removeItem('root_admin_session'); window.location.href='admin-login.html';" 
-                class="size-10 border border-white/10 hover:border-red-500 transition-colors flex items-center justify-center group">
+            <button onclick="adminLogout()"
+                class="size-10 border border-white/10 hover:border-red-500 transition-colors flex items-center justify-center group" title="Sign Out">
                 <span class="material-symbols-outlined text-sm text-zinc-500 group-hover:text-red-500">logout</span>
             </button>
         </div>
@@ -131,6 +131,14 @@
                             <!-- JS Injection -->
                         </tbody>
                     </table>
+                </div>
+                <!-- Pagination Controls (#71) -->
+                <div id="materials-pagination" class="flex items-center justify-between pt-3 text-[10px] font-mono text-zinc-500">
+                    <span id="materials-page-info">PAGE 1</span>
+                    <div class="flex gap-2">
+                        <button type="button" id="materials-prev-btn" class="px-3 py-1.5 border border-zinc-800 hover:border-orange-500 text-zinc-400 hover:text-orange-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors">PREV</button>
+                        <button type="button" id="materials-next-btn" class="px-3 py-1.5 border border-zinc-800 hover:border-orange-500 text-zinc-400 hover:text-orange-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors">NEXT</button>
+                    </div>
                 </div>
             </div>
 
@@ -210,6 +218,18 @@
                 <div class="pt-4 flex gap-4">
                     <button type="button" onclick="closeModal()" class="flex-1 py-4 border border-zinc-800 text-[10px] font-black uppercase tracking-widest hover:bg-white/5 transition-all">Cancel</button>
                     <button type="submit" class="flex-1 py-4 bg-orange-500 text-black text-[10px] font-black uppercase tracking-widest hover:bg-orange-400 transition-all">Confirm_Sync</button>
+                </div>
+
+                <!-- Inline Custom Category Input (#9 — replaces browser prompt()) -->
+                <div id="inline-category-panel" class="hidden border border-zinc-800 bg-zinc-900/80 p-3 space-y-2">
+                    <label id="inline-category-label" class="block text-[9px] uppercase tracking-[0.2em] text-orange-400 font-bold">Add Category</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="inline-category-input" maxlength="50" placeholder="Enter valid name (2-50 chars)"
+                            class="flex-1 bg-black border border-zinc-700 p-2 text-xs font-mono outline-none focus:border-orange-500" />
+                        <button type="button" id="inline-category-save" class="px-3 py-1 bg-orange-500 text-black text-[10px] font-black uppercase tracking-wider">Add</button>
+                        <button type="button" id="inline-category-cancel" class="px-3 py-1 border border-zinc-700 text-[10px] font-mono uppercase">Cancel</button>
+                    </div>
+                    <p id="inline-category-error" class="hidden text-[10px] text-red-400 font-mono"></p>
                 </div>
             </form>
         </div>

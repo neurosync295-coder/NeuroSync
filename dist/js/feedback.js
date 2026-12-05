@@ -1,8 +1,9 @@
 // feedback.js - Handle user feedback collection
 import { supabase } from './supabase.js';
 import { updateRewards } from './rewards.js';
-import { checkRateLimit, recordAttempt } from '/js/rate-limiter.js';
+import { checkRateLimit, checkServerRateLimit } from '/js/rate-limiter.js';
 import { validate, firstError } from '/js/input-validator.js';
+import { escapeHtml } from './utils.js';
 
 // Initialize feedback functionality
 export function initFeedback() {
@@ -24,10 +25,16 @@ async function handleFeedbackSubmission(event) {
     return;
   }
 
-  // Rate limit check
-  const rlCheck = checkRateLimit('AUTHENTICATED', user.id);
+  // Rate limit check (#50 autoRecord)
+  const rlCheck = checkRateLimit('AUTHENTICATED', user.id, true);
   if (!rlCheck.allowed) {
     showNotification(rlCheck.message, 'error');
+    return;
+  }
+
+  const srvCheck = await checkServerRateLimit('authenticated', user.id);
+  if (!srvCheck.allowed) {
+    showNotification(srvCheck.message, 'error');
     return;
   }
 
@@ -43,11 +50,14 @@ async function handleFeedbackSubmission(event) {
     return;
   }
 
-  try {
-    const submitBtn = event.target.querySelector('button[type="submit"]');
-    const originalBtnText = submitBtn.textContent;
+  const submitBtn = event.target.querySelector('button[type="submit"]');
+  const originalBtnText = submitBtn ? submitBtn.textContent : 'Submit';
+  if (submitBtn) {
     submitBtn.disabled = true;
     submitBtn.textContent = 'Submitting...';
+  }
+
+  try {
 
     // Get user profile for additional context
     const { data: profileData } = await supabase
@@ -91,12 +101,14 @@ async function handleFeedbackSubmission(event) {
     // Refresh history
     loadUserFeedback();
 
-    submitBtn.disabled = false;
-    submitBtn.textContent = originalBtnText;
-
   } catch (error) {
     console.error('Error submitting feedback:', error);
     showNotification('Failed to submit feedback. Please try again.', 'error');
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalBtnText;
+    }
   }
 }
 
@@ -134,22 +146,24 @@ export async function loadUserFeedback() {
       const statusColor = feedback.status === 'addressed' ? 'text-green-500' :
         feedback.status === 'reviewed' ? 'text-blue-500' : 'text-accent-signal';
 
+      const rawMsg = String(feedback.message || '');
+      const snippet = rawMsg.substring(0, 100) + (rawMsg.length > 100 ? '...' : '');
       feedbackItem.innerHTML = `
         <div class="absolute left-0 top-0 bottom-0 w-1 bg-[#27272A] group-hover:bg-accent-signal transition-colors"></div>
         <div class="flex justify-between items-start mb-3 ml-2">
-          <h4 class="font-bold text-primary text-sm font-mono truncate max-w-[200px]">${feedback.subject}</h4>
-          <span class="text-[10px] font-mono border border-raw px-1 py-0.5 ${statusColor} uppercase tracking-wider">${feedback.status}</span>
+          <h4 class="font-bold text-primary text-sm font-mono truncate max-w-[200px]">${escapeHtml(feedback.subject)}</h4>
+          <span class="text-[10px] font-mono border border-raw px-1 py-0.5 ${statusColor} uppercase tracking-wider">${escapeHtml(feedback.status)}</span>
         </div>
-        <p class="text-xs font-mono text-secondary mb-3 ml-2">${feedback.message.substring(0, 100)}${feedback.message.length > 100 ? '...' : ''}</p>
+        <p class="text-xs font-mono text-secondary mb-3 ml-2">${escapeHtml(snippet)}</p>
         <div class="flex justify-between items-center text-[10px] text-muted font-mono ml-2 border-t border-raw pt-2">
-          <span>TX: ${feedback.feedback_type}</span>
-          <span>TS: ${submittedDate}</span>
+          <span>TX: ${escapeHtml(feedback.feedback_type)}</span>
+          <span>TS: ${escapeHtml(submittedDate)}</span>
         </div>
         ${feedback.admin_response ? `
           <div class="mt-3 ml-2 p-2 bg-graphite border-l-2 border-green-500/50 relative overflow-hidden">
             <div class="absolute inset-0 bg-green-500/5 pointer-events-none"></div>
             <p class="text-[10px] text-green-500 font-mono mb-1">SYS_RESPONSE:</p>
-            <p class="text-xs text-primary font-mono">${feedback.admin_response}</p>
+            <p class="text-xs text-primary font-mono">${escapeHtml(feedback.admin_response)}</p>
           </div>
         ` : ''}
       `;

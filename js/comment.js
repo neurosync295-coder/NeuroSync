@@ -4,7 +4,7 @@ import { validate, firstError } from '/js/input-validator.js';
 /**
  * Add a new comment to a post
  * @param {string} postId - The ID of the post/content
- * @param {string} userId - The Firebase UID of the user
+ * @param {string} userId - The Supabase UID of the user
  * @param {string} name - The display name of the user
  * @param {string} text - The comment content
  */
@@ -59,7 +59,7 @@ export async function getComments(postId) {
 /**
  * Delete a comment
  * @param {string} commentId - The ID of the comment in Supabase
- * @param {string} userId - The Firebase UID (for authorization check)
+ * @param {string} userId - The Supabase UID (for authorization check)
  */
 export async function deleteComment(commentId, userId) {
     try {

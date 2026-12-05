@@ -500,3 +500,217 @@
   }
 }
 
+/* ================================================
+   16. MOBILE BOTTOM NAVIGATION BAR
+   Instagram-style fixed bottom tab bar (≤768px)
+   Covers: Android App (Capacitor) + Android Web
+   ================================================ */
+
+/* ── Hide top navbar on mobile — bottom nav takes over ── */
+@media (max-width: 768px) {
+    #universal-navbar {
+        display: none !important;
+    }
+
+    /* Also hide the spacer div injected after the navbar */
+    #universal-navbar-container > div:last-child {
+        display: none !important;
+    }
+
+    /* Ensure page content clears the bottom nav (64px bar + safe area) */
+    body {
+        padding-bottom: calc(64px + env(safe-area-inset-bottom, 12px)) !important;
+    }
+
+    /* Remove the default pt-20 top padding since navbar is gone */
+    main {
+        padding-top: 12px !important;
+    }
+}
+
+/* ── Bottom Nav Container — hidden on desktop, flex on mobile ── */
+#mobile-bottom-nav {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-top: 8px;
+    background: rgba(13, 13, 14, 0.97);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border-top: 1px solid rgba(249, 115, 22, 0.12);
+    box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.6), 0 -1px 0 rgba(249, 115, 22, 0.05);
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-around;
+}
+
+@media (max-width: 768px) {
+    #mobile-bottom-nav {
+        display: flex;
+    }
+}
+
+/* ── Tab Items ── */
+.mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 3px;
+    min-width: 48px;  /* WCAG / Android: ≥48dp touch target */
+    min-height: 48px;
+    padding: 4px 6px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    text-decoration: none;
+    position: relative;
+    color: rgba(255, 255, 255, 0.3);
+    transition: color 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+    flex: 1;
+    user-select: none;
+}
+
+.mobile-nav-item:active {
+    opacity: 0.7;
+}
+
+/* ── Icon (Material Symbols) ── */
+.mobile-nav-icon {
+    font-size: 24px;
+    line-height: 1;
+    transition: color 0.2s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+    /* Material Symbols variable font: outlined (unfilled) by default */
+    font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+}
+
+/* ── Label ── */
+.mobile-nav-label {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: inherit;
+    line-height: 1;
+    transition: color 0.2s ease;
+    font-family: 'Space Grotesk', 'Noto Sans', sans-serif;
+    white-space: nowrap;
+}
+
+/* ── Active Dot (orange indicator below icon) ── */
+.mobile-nav-dot {
+    display: block;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: transparent;
+    margin-top: 1px;
+    transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* ─────────────────────────────────────────────────
+   ACTIVE STATE — Signal Orange (#F97316)
+   Icon fills + glows, label turns orange, dot appears
+   ───────────────────────────────────────────────── */
+.mobile-nav-active {
+    color: #F97316 !important;
+}
+
+.mobile-nav-active .mobile-nav-icon {
+    color: #F97316;
+    transform: translateY(-2px) scale(1.05);
+    /* Switch to filled icon style */
+    font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    filter: drop-shadow(0 0 8px rgba(249, 115, 22, 0.55));
+}
+
+.mobile-nav-active .mobile-nav-label {
+    color: #F97316;
+}
+
+.mobile-nav-active .mobile-nav-dot {
+    background: #F97316;
+    transform: scale(1.4);
+    box-shadow: 0 0 5px rgba(249, 115, 22, 0.7);
+}
+
+/* ── Profile Photo in tab (5th tab) ── */
+.mobile-nav-photo {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(255, 255, 255, 0.05);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    flex-shrink: 0;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Active profile photo: orange ring */
+.mobile-nav-active .mobile-nav-photo {
+    border-color: #F97316;
+    box-shadow: 0 0 0 1.5px rgba(249, 115, 22, 0.3);
+}
+
+/* ── Floating ≡ Menu Button — top-left, Option B ── */
+#mobile-float-menu-btn {
+    display: none;
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 60;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid rgba(249, 115, 22, 0.25);
+    background: rgba(13, 13, 14, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-radius: 8px;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 20px;
+    transition: border-color 0.2s ease, color 0.2s ease, background 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+}
+
+#mobile-float-menu-btn .material-symbols-outlined {
+    font-size: 20px;
+    line-height: 1;
+    font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+}
+
+#mobile-float-menu-btn:active {
+    border-color: #F97316;
+    color: #F97316;
+    background: rgba(249, 115, 22, 0.08);
+}
+
+@media (max-width: 768px) {
+    #mobile-float-menu-btn {
+        display: flex;
+    }
+}
+
+/* ── Suppress bottom nav on auth/admin-login pages ── */
+body.page-auth #mobile-bottom-nav,
+body.page-auth #mobile-float-menu-btn,
+body.page-admin-login #mobile-bottom-nav,
+body.page-admin-login #mobile-float-menu-btn {
+    display: none !important;
+}

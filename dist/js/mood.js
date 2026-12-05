@@ -1,7 +1,13 @@
 import { supabase } from '/js/supabase.js';
-import { updateRewards } from './rewards.js';
-import { checkRateLimit, recordAttempt } from '/js/rate-limiter.js';
+import { updateRewards, awardBadgeDirect } from './rewards.js';
+import { checkRateLimit } from '/js/rate-limiter.js';
 import { validate, firstError } from '/js/input-validator.js';
+import { escapeHtml } from '/js/utils.js';
+
+const MAX_MESSAGE_LENGTH = 1000;
+const MAX_CHAT_HISTORY = 20;
+let moodAuthListenerRegistered = false;
+const activeCopingIntervals = new Set();
 
 // ---- Conversation State ----
 export let conversationState = {
@@ -17,7 +23,7 @@ export const moodTips = {
   Sad: ["SYSTEM_RECOVERY: Validate emotional telemetry without interception.", "EXTERNAL_UPLINK: Seek trusted peer connection.", "JOURNAL_DUMP: Export raw emotional data to secure archive."],
   Anxious: ["BREATH_SYNC: Sequence 4-4-4 neural grounding.", "SENSOR_GROUNDING: Scan 5 sights, 4 textures, 3 frequencies.", "DEFRAGMENTATION: Break monolithic obstacles into actionable nodes."],
   Ambitious: ["MOMENTUM_LOCK: Establish micro-milestones for synaptic reward.", "VISUAL_HUD: Synthesize victory scenario in mental space.", "POWER_RESERVE: Allocate peak energy to primary mission parameters."],
-  Excited: ["PRODUCTIVITY_UPLINK: Channel surge into core development.", "MOTIVATION_SYNC: Initiate new mission sequence with high confidence.", "TELEMTRY_LOG: Record achievement trajectory for future reference."],
+  Excited: ["PRODUCTIVITY_UPLINK: Channel surge into core development.", "MOTIVATION_SYNC: Initiate new mission sequence with high confidence.", "TELEMETRY_LOG: Record achievement trajectory for future reference."],
   Angry: ["SYSTEM_PAUSE: Interrupt reactive sequence. Cooling required.", "THERMAL_DISSIPATION: Initiate physical discharge (movement/exertion).", "LOG_ANALYSIS: Constructive export of grievance via text buffer."],
   Stressed: ["LOAD_BALANCING: Prioritize critical process. Drop non-essential tasks.", "ENVIRONMENTAL_SYNC: 5-minute external sensor recalibration.", "MUSCLE_RELAX: Sequential nodal tension release (PMR)."],
   Tired: ["REBOOT_MANDATORY: Rest is a maintenance protocol, not a failure.", "POWER_NAP: Initiate 20-minute rapid cell recovery.", "BIOMETRIC_FUEL: Hydrate and ingest high-grade nutrients."],
@@ -43,13 +49,38 @@ export async function initMoodModule() {
         await computeStreak();
     }
 
-    supabase.auth.onAuthStateChange(async (event, session) => {
-        if (session?.user) {
-            conversationState.currentUserId = session.user.id;
-            await loadChatHistory();
-            await computeStreak();
-        }
-    });
+    if (!moodAuthListenerRegistered) {
+        moodAuthListenerRegistered = true;
+        supabase.auth.onAuthStateChange(async (event, session) => {
+            if (session?.user && (event === 'SIGNED_IN' || event === 'USER_UPDATED')) {
+                conversationState.currentUserId = session.user.id;
+                await loadChatHistory();
+                await computeStreak();
+            }
+        });
+    }
+
+    // Wire up character counter & limit on chat input (#51)
+    const chatInput = document.getElementById('chat-input');
+    const chatSendBtn = document.getElementById('chat-send-btn');
+    if (chatInput && !chatInput.hasAttribute('data-limit-bound')) {
+        chatInput.setAttribute('data-limit-bound', 'true');
+        const counter = document.createElement('span');
+        counter.id = 'chat-char-counter';
+        counter.className = 'text-[10px] font-mono text-secondary opacity-70 mt-1 block text-right';
+        counter.textContent = `0 / ${MAX_MESSAGE_LENGTH}`;
+        chatInput.parentElement?.appendChild(counter);
+
+        chatInput.addEventListener('input', () => {
+            const len = chatInput.value.length;
+            const remaining = MAX_MESSAGE_LENGTH - len;
+            counter.textContent = remaining >= 0
+                ? `${len} / ${MAX_MESSAGE_LENGTH}`
+                : `${Math.abs(remaining)} chars over limit`;
+            counter.classList.toggle('text-red-500', remaining < 0);
+            if (chatSendBtn) chatSendBtn.disabled = remaining < 0;
+        });
+    }
 
     // Wire up search if it exists
     document.getElementById('history-search')?.addEventListener('input', e => {
@@ -63,8 +94,8 @@ export async function initMoodModule() {
 export async function saveMoodEntry(mood) {
     if (!conversationState.currentUserId) return;
 
-    // Rate limit check
-    const rlCheck = checkRateLimit('AUTHENTICATED', conversationState.currentUserId);
+    // Rate limit check with autoRecord enabled (#50)
+    const rlCheck = checkRateLimit('AUTHENTICATED', conversationState.currentUserId, true);
     if (!rlCheck.allowed) {
         const statusEl = document.getElementById('mood-status');
         if (statusEl) {
@@ -130,7 +161,7 @@ export async function loadChatHistory() {
             item.innerHTML = `
                 <span class="history-emoji">${moodEmojiMap[d.mood] || '🙂'}</span>
                 <div class="history-content">
-                    <p class="history-mood">${d.mood}</p>
+                    <p class="history-mood">${escapeHtml(d.mood)}</p>
                     <p class="history-timestamp">${formatTimestamp(date)}</p>
                 </div>`;
             list.appendChild(item);
@@ -153,9 +184,29 @@ export async function computeStreak() {
         if (error) throw error;
 
         const dates = new Set(moods.map(d => new Date(d.timestamp).toDateString()).filter(Boolean));
-        let streak = 0, day = new Date();
-        while (dates.has(day.toDateString())) { streak++; day.setDate(day.getDate() - 1); }
-        
+        const today = new Date();
+        const yesterday = new Date(today);
+        yesterday.setDate(today.getDate() - 1);
+
+        let startDay = new Date();
+        if (!dates.has(today.toDateString()) && dates.has(yesterday.toDateString())) {
+            startDay = yesterday;
+        } else if (!dates.has(today.toDateString())) {
+            const streakEl = document.getElementById('streak-display');
+            if (streakEl) {
+                streakEl.textContent = '0 CYCLES';
+                streakEl.classList.remove('active-streak');
+            }
+            return;
+        }
+
+        let streak = 0;
+        const day = startDay;
+        while (dates.has(day.toDateString())) {
+            streak++;
+            day.setDate(day.getDate() - 1);
+        }
+
         const streakEl = document.getElementById('streak-display');
         if (streakEl) {
             streakEl.textContent = `${streak} CYCLE${streak !== 1 ? 'S' : ''}`;
@@ -166,30 +217,24 @@ export async function computeStreak() {
     }
 }
 
-// ---- AI Interactivity ----
-
-const localResponses = {
-    0: mood => `ANALYSIS: Detecting **${mood.toUpperCase()}** state. Uplinking validation protocols. 🛰️\n\n${moodTips[mood]?.[Math.floor(Math.random()*3)] || "RECALIBRATING: Take a moment for internal sensor check."}\n\nBUFFER_OPEN: Describe the synaptic triggers for this state.`,
-    1: () => `DATA_RECEIVED: Processing input. Synchronizing support buffers. ⚡\n\nJOURNAL_PROMPT_READY: Would you like to execute a reflection sequence, or bypass to coping tactical?`,
-    2: mood => `REFLECTION_SEQUENCE initiated:\n\n*"${
-        mood === 'Happy' ? "IDENTIFY_JOY: Which specific interaction triggered this positive surge?" :
-        mood === 'Sad' ? "COMFORT_SCAN: List three high-fidelity anchors in your current environment." :
-        "SELF_COMPASSION_PROTOCOL: What is one empathetic action for the current node?"
-    }"*\n\nBUFFER_READY: Export reflections below.`,
-    default: () => `STABLE_UPLINK: I am maintaining connection. Every state is a transient data point. 💜\n\nMISSION_CONTROL: Log next state, explore tacticals, or terminate session?`
-};
-
 export async function handleUserMessage(message, chatWindow, chatInput) {
-    if (!message.trim()) return;
-    
+    if (!message || !message.trim()) return;
+    if (message.length > MAX_MESSAGE_LENGTH) {
+        appendMessageToUI(`Message too long. Please keep it under ${MAX_MESSAGE_LENGTH} characters.`, 'bot', chatWindow);
+        return;
+    }
+
     // UI Update: User Message
     appendMessageToUI(message, 'user', chatWindow);
     conversationState.conversationHistory.push({ role: 'user', content: message, ts: new Date() });
-    if (chatInput) chatInput.value = '';
+    if (chatInput) {
+        chatInput.value = '';
+        chatInput.dispatchEvent(new Event('input'));
+    }
 
     // Typing Logic
     const typing = showTypingIndicator(chatWindow);
-    await new Promise(r => setTimeout(r, 800 + Math.random() * 400));
+    await new Promise(r => setTimeout(r, 600 + Math.random() * 400));
     typing.remove();
 
     // AI Response (check for coping widget commands)
@@ -204,8 +249,21 @@ export async function handleUserMessage(message, chatWindow, chatInput) {
     } else if (cleanMsg === 'COOL_DOWN') {
         reply = `INITIATING_COOL_DOWN: Thermal cooling sequence active. Please initiate countdown.\n\n[WIDGET:ANGER_COPING]`;
     } else {
-        reply = localResponses[conversationState.convStep]?.(conversationState.currentMood || 'Calm') || localResponses.default();
-        conversationState.convStep++;
+        try {
+            const { data, error } = await supabase.functions.invoke('chat', {
+                body: {
+                    message,
+                    currentMood: conversationState.currentMood,
+                    history: conversationState.conversationHistory.slice(-MAX_CHAT_HISTORY)
+                }
+            });
+
+            if (error) throw error;
+            reply = data.reply || 'ERROR: Telemetry response stream corrupted.';
+        } catch (e) {
+            console.error('CHAT_UPLINK_ERROR:', e);
+            reply = `ERROR_UPLINK_FAILED: Primary neural relay offline. Please try again later.`;
+        }
     }
     
     appendMessageToUI(reply, 'bot', chatWindow);
@@ -216,13 +274,16 @@ export async function handleUserMessage(message, chatWindow, chatInput) {
 
 // ---- UI Helpers ----
 
+const relativeTimeFormatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+
 function formatTimestamp(d) {
-    const now = new Date();
-    const diff = Math.floor((now - d) / 60000);
-    if (diff < 1) return 'JUST_NOW';
-    if (diff < 60) return `${diff}M_AGO`;
-    if (diff < 1440) return `${Math.floor(diff / 60)}H_AGO`;
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase();
+    const diffMs = Date.now() - d.getTime();
+    const diffMins = Math.round(diffMs / 60000);
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return relativeTimeFormatter.format(-diffMins, 'minute');
+    const diffHrs = Math.round(diffMins / 60);
+    if (diffHrs < 24) return relativeTimeFormatter.format(-diffHrs, 'hour');
+    return d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
 }
 
 function appendMessageToUI(text, role, chatWindow) {
@@ -328,6 +389,8 @@ function updateQuickReplies() {
 }
 
 export function resetConversationUI() {
+    activeCopingIntervals.forEach(id => clearInterval(id));
+    activeCopingIntervals.clear();
     conversationState.convStep = 0;
     conversationState.currentMood = null;
     conversationState.conversationHistory = [];
@@ -368,12 +431,18 @@ function renderCopingWidget(type, container) {
             
             let phase = 0; // 0: inhale, 1: hold, 2: exhale
             breathInterval = setInterval(() => {
+                if (!document.contains(circle)) {
+                    clearInterval(breathInterval);
+                    activeCopingIntervals.delete(breathInterval);
+                    return;
+                }
                 phase = (phase + 1) % 3;
                 if (phase === 0) {
                     cycle++;
                     progress.textContent = `Cycles: ${cycle}/4`;
                     if (cycle >= 4) {
                         clearInterval(breathInterval);
+                        activeCopingIntervals.delete(breathInterval);
                         instructions.textContent = 'Sync Complete. Respiration balanced.';
                         circle.style.transform = 'scale(1)';
                         circle.textContent = 'DONE';
@@ -389,6 +458,7 @@ function renderCopingWidget(type, container) {
                     circle.style.transform = 'scale(1)';
                 }
             }, 4000);
+            activeCopingIntervals.add(breathInterval);
         });
     } else if (type === 'ANXIETY_COPING') {
         const prompts = [
@@ -472,6 +542,8 @@ function renderCopingWidget(type, container) {
         });
         
         function runStressPhase() {
+            if (!document.contains(instructionEl) || !document.contains(timerEl)) return;
+
             if (phase >= steps.length) {
                 container.innerHTML = `
                     <div class="border border-accent p-6 bg-accent/5 font-mono text-xs w-full max-w-sm text-center space-y-2">
@@ -489,14 +561,21 @@ function renderCopingWidget(type, container) {
             timerEl.textContent = timer;
             
             interval = setInterval(() => {
+                if (!document.contains(instructionEl) || !document.contains(timerEl)) {
+                    clearInterval(interval);
+                    activeCopingIntervals.delete(interval);
+                    return;
+                }
                 timer--;
                 timerEl.textContent = timer;
                 if (timer <= 0) {
                     clearInterval(interval);
+                    activeCopingIntervals.delete(interval);
                     phase++;
                     runStressPhase();
                 }
             }, 1000);
+            activeCopingIntervals.add(interval);
         }
     } else if (type === 'ANGER_COPING') {
         container.innerHTML = `
@@ -521,15 +600,23 @@ function renderCopingWidget(type, container) {
             instructionEl.textContent = 'SYSTEM_PAUSE: Inhaling and cooling. Do not react.';
             
             interval = setInterval(() => {
+                if (!document.contains(timerEl)) {
+                    clearInterval(interval);
+                    activeCopingIntervals.delete(interval);
+                    return;
+                }
                 timer--;
                 timerEl.textContent = timer;
                 
                 // Color cooling visual effect
                 const progressPct = timer / 10;
-                container.firstElementChild.style.borderColor = `rgba(249, 115, 22, ${progressPct})`;
+                if (container.firstElementChild) {
+                    container.firstElementChild.style.borderColor = `rgba(249, 115, 22, ${progressPct})`;
+                }
                 
                 if (timer <= 0) {
                     clearInterval(interval);
+                    activeCopingIntervals.delete(interval);
                     container.innerHTML = `
                         <div class="border border-accent p-6 bg-accent/5 font-mono text-xs w-full max-w-sm text-center space-y-2">
                             <span class="text-3xl select-none">❄️</span>
@@ -540,25 +627,35 @@ function renderCopingWidget(type, container) {
                     awardCopingBadge('coping_anger');
                 }
             }, 1000);
+            activeCopingIntervals.add(interval);
         });
     }
 }
 
-function awardCopingBadge(badgeType) {
-    import('/js/supabase.js').then(async ({ supabase: supabaseClient }) => {
-        const { data: { session } } = await supabaseClient.auth.getSession();
-        if (session?.user) {
-            import('/js/rewards.js').then(({ awardBadgeDirect }) => {
-                if (badgeType === 'breath') {
-                    const count = parseInt(localStorage.getItem('ns-breathing-count') || '0') + 1;
-                    localStorage.setItem('ns-breathing-count', count.toString());
-                    awardBadgeDirect(session.user.id, 'breath_1');
-                    if (count >= 10) awardBadgeDirect(session.user.id, 'breath_10');
-                    if (count >= 30) awardBadgeDirect(session.user.id, 'breather_pro');
-                } else {
-                    awardBadgeDirect(session.user.id, badgeType);
-                }
-            });
+async function awardCopingBadge(badgeType) {
+    const userId = conversationState.currentUserId;
+    if (!userId) return;
+
+    if (badgeType === 'breath') {
+        let count = 0;
+        try {
+            // Authoritative server-side breathing session increment (#55)
+            const { data, error } = await supabase.rpc('increment_breathing_count');
+            if (!error && data?.success) {
+                count = data.count;
+            } else {
+                throw new Error(error?.message || 'RPC unavailable');
+            }
+        } catch {
+            // Graceful fallback if RPC isn't migrated yet
+            count = parseInt(localStorage.getItem('ns-breathing-count') || '0', 10) + 1;
+            try { localStorage.setItem('ns-breathing-count', String(count)); } catch {}
         }
-    });
+
+        awardBadgeDirect(userId, 'breath_1');
+        if (count >= 10) awardBadgeDirect(userId, 'breath_10');
+        if (count >= 30) awardBadgeDirect(userId, 'breather_pro');
+    } else {
+        awardBadgeDirect(userId, badgeType);
+    }
 }

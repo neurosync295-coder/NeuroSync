@@ -1,12 +1,12 @@
 import { supabase } from './supabase.js';
-import { checkRateLimit, recordAttempt } from '/js/rate-limiter.js';
-import { validate, validateFile, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
+import { checkRateLimit, checkServerRateLimit } from '/js/rate-limiter.js';
+import { validate, validateFile, firstError, getFriendlyErrorMessage, MAX_PDF_SIZE_BYTES } from '/js/input-validator.js';
+import { normalizeClassGrade } from '/js/utils.js';
 
 export function initUploadPage() {
     const form = document.getElementById('upload-form');
     const fileInput = document.getElementById('file-upload');
     const dropzoneUi = document.getElementById('dropzone-ui');
-    const dropzoneText = document.getElementById('dropzone-text');
     const fileSelectedUi = document.getElementById('file-selected-ui');
     const fileNameDisplay = document.getElementById('fileNameDisplay') || document.getElementById('file-name-display');
     const fileSizeDisplay = document.getElementById('fileSizeDisplay') || document.getElementById('file-size-display');
@@ -20,7 +20,6 @@ export function initUploadPage() {
 
     const successScreen = document.getElementById('success-screen');
     const uploadAnotherBtn = document.getElementById('upload-another-btn');
-    const mainFormContainer = form.parentElement;
 
     let selectedFile = null;
 
@@ -48,7 +47,7 @@ export function initUploadPage() {
             streamSelect.required = true;
             subjectContainer.classList.remove('col-span-2', 'md:col-span-2');
             subjectContainer.classList.add('col-span-1', 'md:col-span-1');
-            
+
             const streamVal = streamSelect.value;
             if (streamVal && subjectsMap[streamVal]) {
                 populateSubjects(subjectsMap[streamVal]);
@@ -94,7 +93,6 @@ export function initUploadPage() {
     }
 
     // --- Drag and Drop Handlers ---
-    // (Existing handlers remain the same...)
     ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
         dropzoneUi.addEventListener(eventName, preventDefaults, false);
     });
@@ -110,14 +108,17 @@ export function initUploadPage() {
     function handleFiles(files) {
         if (files.length === 0) return;
         const file = files[0];
-        if (file.type !== 'application/pdf') { alert("Error: PDF ONLY."); return; }
-        if (file.size > 10 * 1024 * 1024) { alert("Error: 10MB LIMIT."); return; }
+        if (file.type !== 'application/pdf') { alert('Error: PDF ONLY.'); return; }
+        if (file.size > MAX_PDF_SIZE_BYTES) {
+            alert(`Error: File must be under ${MAX_PDF_SIZE_BYTES / (1024 * 1024)}MB.`);
+            return;
+        }
 
         selectedFile = file;
         dropzoneUi.classList.add('hidden');
         fileSelectedUi.classList.remove('hidden');
         fileNameDisplay.textContent = file.name;
-        fileSizeDisplay.textContent = (file.size / 1024).toFixed(1) + " KB";
+        fileSizeDisplay.textContent = (file.size / 1024).toFixed(1) + ' KB';
     }
 
     removeFileBtn.addEventListener('click', () => {
@@ -128,15 +129,31 @@ export function initUploadPage() {
     });
 
     // --- Form Submission ---
-
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!selectedFile) return;
 
-        // Rate limit check
-        const rlCheck = checkRateLimit('AUTHENTICATED');
+        // 0. Session Check before rate limiting (fixes undefined user ReferenceError)
+        const { data: { session } } = await supabase.auth.getSession();
+        const user = session?.user;
+        if (!user) {
+            statusText.textContent = 'Connection Lost. Please re-authenticate.';
+            statusText.classList.remove('hidden');
+            return;
+        }
+
+        // Rate limit check (Client UX layer with autoRecord #50)
+        const rlCheck = checkRateLimit('AUTHENTICATED', user.id, true);
         if (!rlCheck.allowed) {
             statusText.textContent = rlCheck.message;
+            statusText.classList.remove('hidden');
+            return;
+        }
+
+        // Server-side rate limit check (authoritative)
+        const srvCheck = await checkServerRateLimit('upload', user.id);
+        if (!srvCheck.allowed) {
+            statusText.textContent = srvCheck.message;
             statusText.classList.remove('hidden');
             return;
         }
@@ -144,7 +161,7 @@ export function initUploadPage() {
         const formData = {
             title: document.getElementById('title').value,
             chapter: document.getElementById('chapter').value,
-            classLevel: document.getElementById('class_level').value,
+            classLevel: normalizeClassGrade(document.getElementById('class_level').value),
             subject: document.getElementById('subject').value,
             description: document.getElementById('description').value,
             credit: document.getElementById('credit').value
@@ -158,10 +175,10 @@ export function initUploadPage() {
             return;
         }
 
-        // File validation
+        // File validation using single MAX_PDF_SIZE_BYTES constant (#40)
         const fileCheck = validateFile(selectedFile, {
             allowedTypes: ['application/pdf'],
-            maxSizeBytes: 50 * 1024 * 1024,
+            maxSizeBytes: MAX_PDF_SIZE_BYTES,
         });
         if (!fileCheck.valid) {
             statusText.textContent = fileCheck.error;
@@ -169,25 +186,31 @@ export function initUploadPage() {
             return;
         }
 
+        // Extract and validate extension before sanitizing base name (#21, #41)
+        const originalName = selectedFile.name;
+        const lastDotIndex = originalName.lastIndexOf('.');
+        const baseName = lastDotIndex > 0 ? originalName.substring(0, lastDotIndex) : originalName;
+        const fileExt = lastDotIndex > 0 ? originalName.substring(lastDotIndex + 1).toLowerCase() : '';
+        if (fileExt !== 'pdf') {
+            statusText.textContent = 'Only PDF files are accepted.';
+            statusText.classList.remove('hidden');
+            return;
+        }
+        const safeBaseName = baseName.replace(/[^a-z0-9]/gi, '_').substring(0, 50) || 'material';
+
         submitBtn.disabled = true;
-        submitBtn.querySelector('span').textContent = "Executing...";
-        updateProgress(5, "Initializing Handshake...");
+        submitBtn.querySelector('span').textContent = 'Executing...';
+        updateProgress(5, 'Initializing Handshake...');
 
         try {
-            // 1. Session Check
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session) throw new Error("Connection Lost. Please re-authenticate.");
-
-            const user = session.user;
-            updateProgress(20, "Authenticating Profile...");
+            updateProgress(20, 'Authenticating Profile...');
 
             const { data: profile } = await supabase.from('profiles').select('first_name, last_name').eq('id', user.id).single();
             const uploaderName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : user.email.split('@')[0];
 
-            // 2. Storage Upload
-            updateProgress(40, "Transmitting PDF to Secure Hive...");
-            const fileExt = selectedFile.name.split('.').pop();
-            const fileName = `${user.id}/${Date.now()}_${selectedFile.name.replace(/[^a-z0-9]/gi, '_')}.${fileExt}`;
+            // 2. Storage Upload (no double extension #21)
+            updateProgress(40, 'Transmitting PDF to Secure Hive...');
+            const fileName = `${user.id}/${Date.now()}_${safeBaseName}.${fileExt}`;
 
             const { error: uploadError } = await supabase.storage
                 .from('study-materials')
@@ -196,9 +219,8 @@ export function initUploadPage() {
             if (uploadError) throw new Error(`Storage Breach: ${uploadError.message}`);
 
             // 3. Metadata Sync
-            updateProgress(75, "Synchronizing Metadata...");
+            updateProgress(75, 'Synchronizing Metadata...');
 
-            // Get Public URL for the file_url column
             const { data: { publicUrl } } = supabase.storage.from('study-materials').getPublicUrl(fileName);
 
             const { error: dbError } = await supabase
@@ -220,22 +242,17 @@ export function initUploadPage() {
                 }]);
 
             if (dbError) {
-                // Rollback storage
                 await supabase.storage.from('study-materials').remove([fileName]);
                 throw new Error(`Database Rejection: ${dbError.message} (Code: ${dbError.code})`);
             }
 
             // 4. Rewards
-            updateProgress(90, "Registering submission...");
-            
-            // Check for badges (e.g. Vault Contributor)
+            updateProgress(90, 'Registering submission...');
+
             import('./rewards.js').then(m => m.checkAndAwardBadges(user.id)).catch(err => console.error(err));
+            console.log('[Upload] Material submitted. Reward pending admin validation.');
 
-            // XP is now awarded upon admin APPROVAL in admin-dashboard.js
-            // This prevents reward spam and incentivizes quality content.
-            console.log("[Upload] Material submitted. Reward pending admin validation.");
-
-            updateProgress(100, "Protocol Success.");
+            updateProgress(100, 'Protocol Success.');
             setTimeout(() => {
                 form.classList.add('hidden');
                 successScreen.classList.remove('hidden');
@@ -260,7 +277,6 @@ export function initUploadPage() {
     uploadAnotherBtn.addEventListener('click', () => {
         form.reset();
 
-        // Reset File state
         selectedFile = null;
         fileInput.value = '';
         fileSelectedUi.classList.add('hidden');
@@ -277,7 +293,6 @@ export function initUploadPage() {
         btnSpan.appendChild(document.createTextNode(' Execute Upload'));
         if (progressContainer) progressContainer.classList.add('hidden');
 
-        // Swap UI
         successScreen.classList.add('hidden');
         form.classList.remove('hidden');
     });

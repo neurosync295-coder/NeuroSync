@@ -1,5 +1,51 @@
 import { supabase } from './supabase.js';
 
+// Escape untrusted text before inserting into HTML
+export function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
+// Validate that an external image/file URL uses https and belongs to Supabase storage
+export function isSafeSupabaseUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && parsed.hostname.endsWith('.supabase.co');
+  } catch {
+    return false;
+  }
+}
+
+// Canonicalize class/grade values (e.g., "10th", "10", "Class 10") -> "Class 10"
+export function normalizeClassGrade(raw) {
+  if (!raw) return '';
+  const str = String(raw).trim();
+  const stripped = str.replace(/\s+/g, '').replace(/class/i, '').replace(/[^0-9]/g, '');
+  const num = parseInt(stripped, 10);
+  if (isNaN(num) || num < 1 || num > 12) return str;
+  return `Class ${num}`;
+}
+
+// Brutalist non-blocking toast matching NeuroSync design system
+export function showBrutalistToast(message, type = 'success', duration = 3500) {
+  const palette = type === 'error'
+    ? 'border-red-500/60 bg-black text-red-400'
+    : type === 'info'
+      ? 'border-blue-500/60 bg-black text-blue-400'
+      : 'border-green-500/60 bg-black text-green-400';
+
+  const toast = document.createElement('div');
+  toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] px-6 py-3 border font-mono text-xs uppercase tracking-widest shadow-lg ${palette}`;
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), duration);
+}
+
 // Get current user data from Supabase
 export async function getUserData() {
   const { data: { session } } = await supabase.auth.getSession();
@@ -67,9 +113,9 @@ export async function isAuthenticated() {
 }
 
 // Redirect to auth page if not authenticated
-export function requireAuth() {
-  if (!isAuthenticated()) {
-    window.location.href = 'auth.html';
+export async function requireAuth() {
+  if (!(await isAuthenticated())) {
+    window.location.href = '/html/auth.html';
     return false;
   }
   return true;

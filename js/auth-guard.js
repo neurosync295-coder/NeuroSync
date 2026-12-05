@@ -1,6 +1,6 @@
 /**
  * NeuroSync Auth Guard
- * Protects restricted routes and redirects unauthenticated users to the index page.
+ * Protects restricted routes and redirects unauthenticated users to the auth page.
  */
 
 import { supabase } from '/js/supabase.js';
@@ -9,8 +9,39 @@ const PUBLIC_PATHS = [
     '/',
     '/index.html',
     '/html/auth.html',
+    '/html/about.html',
     '/html/admin-login.html'
 ];
+
+function isPublicRoute(pathname) {
+    let normalized = pathname || '/';
+    if (normalized === '' || normalized === '/') {
+        normalized = '/index.html';
+    }
+    return PUBLIC_PATHS.some(path => {
+        if (path === '/') return normalized === '/index.html' || normalized === '/';
+        return normalized.endsWith(path);
+    });
+}
+
+function isRetryableError(err) {
+    const msg = err?.message || '';
+    return msg.includes('Lock') ||
+        msg.includes('NetworkError') ||
+        msg.includes('fetch') ||
+        err?.name === 'TypeError';
+}
+
+function revealProtectedContent() {
+    document.documentElement.style.visibility = 'visible';
+    const pageContent = document.getElementById('page-content');
+    if (pageContent) pageContent.style.visibility = 'visible';
+}
+
+// Hide protected page content immediately until auth is verified (#98)
+if (!isPublicRoute(window.location.pathname)) {
+    document.documentElement.style.visibility = 'hidden';
+}
 
 async function checkAuth() {
     let session = null;
@@ -22,39 +53,27 @@ async function checkAuth() {
             const { data, error } = await supabase.auth.getSession();
             if (error) throw error;
             session = data.session;
-            break; // Success
+            break;
         } catch (err) {
             console.warn(`NeuroSync Guard: Session fetch attempt ${retries + 1} failed:`, err.message);
-            if (err.message.includes('Lock')) {
+            if (isRetryableError(err)) {
                 retries++;
-                await new Promise(r => setTimeout(r, 500)); // Wait for lock
+                await new Promise(r => setTimeout(r, 500 * retries));
             } else {
-                break; // Non-lock error, stop retrying
+                break;
             }
         }
     }
 
-    const currentPath = window.location.pathname;
-    
-    // Normalize path to handle root and .html variations
-    let normalizedPath = currentPath;
-    if (normalizedPath === '' || normalizedPath === '/') {
-        normalizedPath = '/index.html';
-    }
-
-    const isPublic = PUBLIC_PATHS.some(path => {
-        if (path === '/') return normalizedPath === '/index.html' || normalizedPath === '/';
-        // Check if path ends with any public paths
-        return normalizedPath.endsWith(path);
-    });
+    const isPublic = isPublicRoute(window.location.pathname);
 
     if (!session && !isPublic) {
         console.warn('NeuroSync Guard: Unauthorized access attempt. Redirecting to auth sector.');
-        // Redirect to auth page
-        const isSubdir = normalizedPath.includes('/html/');
-        // window.location.href = '/html/auth.html';
-        // return;
+        window.location.href = '/html/auth.html';
+        return;
     }
+
+    revealProtectedContent();
 
     if (session) {
         console.log('NeuroSync Guard: Sync active. Session verified for UID:', session.user.id.substring(0, 8));
@@ -65,22 +84,9 @@ async function checkAuth() {
 checkAuth();
 
 // Listen for auth state changes
-supabase.auth.onAuthStateChange((event, session) => {
+supabase.auth.onAuthStateChange((event) => {
     console.log(`[AuthGuard] Event: ${event}`);
-    if (event === 'SIGNED_OUT') {
-        const currentPath = window.location.pathname;
-        let normalizedPath = currentPath;
-        if (normalizedPath === '' || normalizedPath === '/') {
-            normalizedPath = '/index.html';
-        }
-        const isPublic = PUBLIC_PATHS.some(path => {
-            if (path === '/') return normalizedPath === '/index.html' || normalizedPath === '/';
-            return normalizedPath.endsWith(path);
-        });
-
-        if (!isPublic) {
-            const isSubdir = normalizedPath.includes('/html/');
-            window.location.href = '/html/auth.html';
-        }
+    if (event === 'SIGNED_OUT' && !isPublicRoute(window.location.pathname)) {
+        window.location.href = '/html/auth.html';
     }
 });
