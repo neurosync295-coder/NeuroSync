@@ -1,19 +1,17 @@
 {
   "scripts": {
-    "build": "node build.js",
-    "deploy": "wrangler deploy",
-    "android:sync": "npm run build && npx cap sync",
-    "android:run": "npx cap run android"
+    "build:css": "tailwindcss -i ./css/tailwind-input.css -o ./css/tailwind.css --minify",
+    "build": "npm run build:css && node build.js",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@capacitor/android": "^8.4.1",
-    "@capacitor/app": "^8.1.0",
-    "@capacitor/browser": "^8.0.3",
-    "@capacitor/cli": "^8.4.1",
-    "@capacitor/core": "^8.4.1"
+    "@supabase/supabase-js": "^2.49.4"
   },
   "devDependencies": {
+    "@tailwindcss/container-queries": "^0.1.1",
+    "@tailwindcss/forms": "^0.5.10",
     "dotenv": "^16.4.5",
+    "tailwindcss": "^3.4.17",
     "wrangler": "^4.110.0"
   }
 }

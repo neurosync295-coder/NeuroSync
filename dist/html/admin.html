@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
     <link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect" />
     <link
         href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap"
@@ -13,61 +13,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
     <title>Neural Admin - NeuroSync</title>
     <link href="data:image/x-icon;base64," rel="icon" type="image/x-icon" />
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="/css/tailwind.css" />
     <link rel="stylesheet" href="/css/global.css" />
     <link rel="stylesheet" href="/css/mobile-optimizations.css" />
     <script type="module" src="/js/admin-auth-guard.js"></script>
     <script src="/js/sidemenu.js"></script>
     <script src="/js/theme.js"></script>
     <script src="/js/navbar-component.js"></script>
-    <script type="module" src="/js/auth-guard.js"></script>
-    <script type="module">
-        import { supabase } from '/js/supabase.js';
-
-        // Check authentication and load profile
-        supabase.auth.onAuthStateChange(async (event, session) => {
-            if (!session && event !== 'INITIAL_SESSION') {
-                if (!session) { window.location.href = '/html/auth.html'; return; }
-            } else if (session) {
-                await checkAdminStatus(session.user);
-            }
-        });
-
-        // Initial check
-        (async () => {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session) { window.location.href = 'auth.html'; return; }
-            await checkAdminStatus(session.user);
-        })();
-
-        async function checkAdminStatus(user) {
-            if (!user) return;
-
-            try {
-                const { data: profile } = await supabase
-                    .from('profiles')
-                    .select('first_name, last_name, role')
-                    .eq('id', user.id)
-                    .single();
-
-                if (!profile || !profile.role || profile.role.toLowerCase() !== 'admin') {
-                    // Unauthorized: Kick them back to dashboard
-                    window.location.href = '/html/dashboard.html';
-                    return;
-                }
-
-                document.getElementById('display-name').textContent = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || user.email.split('@')[0];
-                document.getElementById('display-role').textContent = profile.role.toUpperCase();
-                
-                // Remove loading overlay once verified
-                document.getElementById('security-scan').style.display = 'none';
-                
-            } catch (error) {
-                console.error('Error loading profile:', error);
-                window.location.href = '/html/dashboard.html';
-            }
-        }
-    </script>
+    <script type="module" src="/js/admin-portal.js"></script>
     <style>
         .tech-panel {
             background: linear-gradient(135deg, rgba(22, 22, 24, 0.9) 0%, rgba(13, 13, 14, 0.95) 100%);
@@ -215,19 +168,19 @@
                             <div class="space-y-4">
                                 <div class="flex justify-between items-center border-b border-raw pb-2">
                                     <span class="font-mono text-xs text-secondary">CORE_LATENCY</span>
-                                    <span class="font-mono text-sm text-green-500 font-bold">14ms</span>
+                                    <span id="core-latency" class="font-mono text-sm text-green-500 font-bold">--</span>
                                 </div>
                                 <div class="flex justify-between items-center border-b border-raw pb-2">
                                     <span class="font-mono text-xs text-secondary">ACTIVE_USERS</span>
-                                    <span class="font-mono text-sm text-primary font-bold">1,248</span>
+                                    <span id="active-users-count" class="font-mono text-sm text-primary font-bold">--</span>
                                 </div>
                                 <div class="flex justify-between items-center border-b border-raw pb-2">
                                     <span class="font-mono text-xs text-secondary">LOAD_AVERAGE</span>
-                                    <span class="font-mono text-sm text-primary font-bold">24%</span>
+                                    <span class="font-mono text-sm text-primary font-bold">NOMINAL</span>
                                 </div>
                                 <div class="flex justify-between items-center border-b border-raw pb-2">
                                     <span class="font-mono text-xs text-secondary">DATABASE_STATUS</span>
-                                    <span class="font-mono text-sm text-green-500 font-bold">SYNCED</span>
+                                    <span id="database-status" class="font-mono text-sm text-green-500 font-bold">CHECKING</span>
                                 </div>
                             </div>
                         </div>
@@ -279,7 +232,7 @@
                                     </div>
                                     <p class="text-sm text-secondary font-mono leading-relaxed">Audit uploaded study materials, verify integrity, and approve for public neural hive distribution.</p>
                                 </div>
-                                <a href="/html/material-admin.html" class="btn-neural py-3 px-6 text-center text-sm flex items-center justify-center gap-2 mt-4">
+                                <a href="/html/admin-dashboard.html" class="btn-neural py-3 px-6 text-center text-sm flex items-center justify-center gap-2 mt-4">
                                     <span>ACCESS_MODULE</span>
                                     <span class="material-symbols-outlined text-sm">arrow_forward</span>
                                 </a>

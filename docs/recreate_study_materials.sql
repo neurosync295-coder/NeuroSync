@@ -32,34 +32,45 @@ ALTER TABLE public.study_materials ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Allow public select on approved" ON public.study_materials
     FOR SELECT USING (status = 'approved' OR approval_status = 'approved');
 
--- INSERT: Authenticated users can insert new materials
+-- INSERT: Authenticated users can insert new pending materials under their own UID
 CREATE POLICY "Allow authenticated insert" ON public.study_materials
-    FOR INSERT WITH CHECK (auth.role() = 'authenticated');
+    FOR INSERT TO authenticated
+    WITH CHECK (
+        auth.uid() = uploader_id
+        AND COALESCE(status, 'pending') = 'pending'
+        AND COALESCE(approval_status, 'pending') = 'pending'
+    );
 
--- UPDATE: Owners can update their pending uploads; teachers/admins can update any
-CREATE POLICY "Allow update for owners or admins" ON public.study_materials
-    FOR UPDATE USING (
-        auth.uid() = uploader_id OR 
+-- UPDATE: Strictly restricted to teachers/admins
+CREATE POLICY "Allow update for teachers or admins" ON public.study_materials
+    FOR UPDATE TO authenticated
+    USING (
+        EXISTS (
+            SELECT 1 FROM public.profiles 
+            WHERE id = auth.uid() AND (role = 'Teacher' OR role = 'Admin')
+        )
+    )
+    WITH CHECK (
         EXISTS (
             SELECT 1 FROM public.profiles 
             WHERE id = auth.uid() AND (role = 'Teacher' OR role = 'Admin')
         )
     );
 
--- DELETE: Owners can delete their pending uploads; teachers/admins can delete any
-CREATE POLICY "Allow delete for owners or admins" ON public.study_materials
-    FOR DELETE USING (
-        auth.uid() = uploader_id OR 
+-- DELETE: Strictly restricted to admins
+CREATE POLICY "Allow delete for admins" ON public.study_materials
+    FOR DELETE TO authenticated
+    USING (
         EXISTS (
             SELECT 1 FROM public.profiles 
-            WHERE id = auth.uid() AND (role = 'Teacher' OR role = 'Admin')
+            WHERE id = auth.uid() AND role = 'Admin'
         )
     );
 
--- 5. Grant permissions to anon and authenticated roles
+-- 5. Grant permissions strictly to authenticated users (#31 — never anon)
 GRANT ALL ON public.study_materials TO postgres;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.study_materials TO authenticated;
-GRANT SELECT, INSERT ON public.study_materials TO anon;
+REVOKE INSERT, UPDATE, DELETE ON public.study_materials FROM anon;
 
 -- 6. Trigger to keep 'status' and 'approval_status' in sync automatically
 CREATE OR REPLACE FUNCTION sync_study_materials_status()

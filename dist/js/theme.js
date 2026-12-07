@@ -247,10 +247,10 @@ const THEMES = {
     }
 };
 
-// Make THEMES globally accessible
+// Make THEMES and applyTheme globally accessible (#16)
 window.NEUROSYNC_THEMES = THEMES;
 
-function applyTheme(themeKey) {
+function applyTheme(themeKey, isUserAction = true) {
     const themeObj = THEMES[themeKey] || THEMES['dark'];
     const root = document.documentElement;
 
@@ -259,7 +259,7 @@ function applyTheme(themeKey) {
 
     // Toggle body & html classes
     const isDark = themeObj.isDark;
-    
+
     root.classList.toggle('dark', isDark);
     root.classList.toggle('light', !isDark);
     root.classList.toggle('theme-dark', isDark);
@@ -270,8 +270,8 @@ function applyTheme(themeKey) {
         document.body.classList.toggle('light', !isDark);
     }
 
-    // Update icon on ALL toggle buttons (pages sometimes have more than one)
-    document.querySelectorAll('#theme-toggle .material-symbols-outlined').forEach(icon => {
+    // Update icon on ALL toggle buttons (including navbar toggle)
+    document.querySelectorAll('#theme-toggle .material-symbols-outlined, #nav-theme-toggle .material-symbols-outlined').forEach(icon => {
         icon.textContent = !isDark ? 'light_mode' : 'dark_mode';
     });
 
@@ -281,7 +281,20 @@ function applyTheme(themeKey) {
     if (isDark) {
         localStorage.setItem('ns-last-dark-theme', themeKey);
     }
+
+    // Award Chameleon badge on user-initiated theme changes (#16)
+    if (isUserAction) {
+        import('/js/supabase.js').then(async ({ supabase }) => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session?.user) {
+                import('/js/rewards.js').then(({ awardBadgeDirect }) => {
+                    awardBadgeDirect(session.user.id, 'theme_switch');
+                }).catch(() => { });
+            }
+        }).catch(() => { });
+    }
 }
+window.applyTheme = applyTheme;
 
 // Apply immediately from localStorage to prevent flash
 (function () {
@@ -307,7 +320,7 @@ function applyTheme(themeKey) {
 
     document.addEventListener('DOMContentLoaded', () => {
         // Full variable + class apply once DOM is ready (to catch body)
-        applyTheme(saved);
+        applyTheme(saved, false);
 
         // Wire ALL toggle buttons
         document.querySelectorAll('#theme-toggle').forEach(btn => {
@@ -315,17 +328,7 @@ function applyTheme(themeKey) {
                 const current = localStorage.getItem('ns-theme') || 'dark';
                 // Toggle: if currently light, switch to last saved dark theme; if currently dark, switch to light.
                 const newTheme = (current === 'light') ? (localStorage.getItem('ns-last-dark-theme') || 'dark') : 'light';
-                applyTheme(newTheme);
-
-                // Award Chameleon badge if user is logged in
-                import('/js/supabase.js').then(async ({ supabase }) => {
-                    const { data: { session } } = await supabase.auth.getSession();
-                    if (session?.user) {
-                        import('/js/rewards.js').then(({ awardBadgeDirect }) => {
-                            awardBadgeDirect(session.user.id, 'theme_switch');
-                        }).catch(e => console.log(e));
-                    }
-                }).catch(e => {});
+                applyTheme(newTheme, true);
             });
         });
     });

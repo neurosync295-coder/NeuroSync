@@ -18,17 +18,34 @@ DROP POLICY IF EXISTS "Admin can insert notifications" ON public.notifications;
 DROP POLICY IF EXISTS "Enable insert for anon (admin panel)" ON public.notifications;
 DROP POLICY IF EXISTS "Users can update own notifications" ON public.notifications;
 
--- Create Policies
+-- Create Policies (authenticated + relational ownership only)
 CREATE POLICY "Users can view own notifications" ON public.notifications
-    FOR SELECT USING (auth.uid() = user_id);
+    FOR SELECT TO authenticated
+    USING (auth.uid() = user_id);
 
-CREATE POLICY "Enable insert for anon (admin panel)" ON public.notifications
-    FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Notifications: valid relational or staff insert" ON public.notifications;
+CREATE POLICY "Notifications: valid relational or staff insert" ON public.notifications
+    FOR INSERT TO authenticated
+    WITH CHECK (
+        auth.uid() = user_id
+        OR public.is_teacher_or_admin()
+        OR EXISTS (
+            SELECT 1 FROM public.friendships f
+            WHERE (f.sender_id = auth.uid() AND f.receiver_id = user_id)
+               OR (f.receiver_id = auth.uid() AND f.sender_id = user_id)
+        )
+        OR EXISTS (
+            SELECT 1 FROM public.challenges c
+            WHERE (c.creator_id = auth.uid() AND c.competitor_id = user_id)
+               OR (c.competitor_id = auth.uid() AND c.creator_id = user_id)
+        )
+    );
 
 CREATE POLICY "Users can update own notifications" ON public.notifications
-    FOR UPDATE USING (auth.uid() = user_id);
+    FOR UPDATE TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
 
--- Ensure anon role has permissions
-GRANT ALL ON public.notifications TO anon;
-GRANT ALL ON public.notifications TO authenticated;
+REVOKE ALL ON public.notifications FROM anon;
+GRANT SELECT, INSERT, UPDATE ON public.notifications TO authenticated;
 GRANT ALL ON public.notifications TO service_role;

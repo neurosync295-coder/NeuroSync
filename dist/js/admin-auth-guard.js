@@ -1,14 +1,22 @@
 /**
  * NeuroSync Admin Auth Guard
  * Server-verified role check via Supabase Auth + profiles table.
- * Replaces the insecure sessionStorage-based gate entirely.
+ * Hides document content immediately until Admin role is confirmed.
  */
 
 import { supabase } from '/js/supabase.js';
 
-(async () => {
-    const isLoginPage = window.location.pathname.endsWith('admin-login.html');
+const isLoginPage = window.location.pathname.endsWith('admin-login.html');
 
+if (!isLoginPage) {
+    document.documentElement.style.visibility = 'hidden';
+}
+
+function revealAdminPage() {
+    document.documentElement.style.visibility = 'visible';
+}
+
+(async () => {
     const { data: { session }, error: sessionError } = await supabase.auth.getSession();
 
     if (sessionError) {
@@ -45,5 +53,8 @@ import { supabase } from '/js/supabase.js';
     if (isLoginPage) {
         // Already authenticated admin hitting the login page — skip to dashboard
         window.location.href = 'admin-dashboard.html';
+        return;
     }
+
+    revealAdminPage();
 })();

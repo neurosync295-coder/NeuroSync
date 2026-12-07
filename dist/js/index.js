@@ -1,9 +1,10 @@
 // NeuroSync Obsidian Stream Interactivity
 import { supabase } from './supabase.js';
-import { getThresholdForLevel, getLevelName } from './rewards.js';
+import { getLevelProgress } from './rewards.js';
 import { initFocusTimer } from './focus.js';
-import { checkRateLimit, recordAttempt } from '/js/rate-limiter.js';
+import { checkRateLimit, checkServerRateLimit } from '/js/rate-limiter.js';
 import { validate, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
+import { escapeHtml } from './utils.js';
 
 document.addEventListener('DOMContentLoaded', function () {
   // ============ REVEAL ON SCROLL ============
@@ -58,16 +59,16 @@ document.addEventListener('DOMContentLoaded', function () {
       const xpTrackingContainer = document.getElementById('xp-tracking-container');
       if (currentUser) {
         if (xpTrackingContainer) xpTrackingContainer.classList.remove('hidden');
-        
+
         // Fetch and display initial XP stats
         const { data: rewards } = await supabase
           .from('rewards')
           .select('total_points, avatar_level')
           .eq('user_id', currentUser.id)
           .single();
-        
+
         if (rewards) {
-          updateXpAndEvolutionUI(rewards.total_points, rewards.avatar_level);
+          updateXpAndEvolutionUI(rewards.total_points);
         }
       } else {
         if (xpTrackingContainer) xpTrackingContainer.classList.add('hidden');
@@ -79,23 +80,17 @@ document.addEventListener('DOMContentLoaded', function () {
   checkInitialSession();
 
   // ============ UNIFIED XP & EVOLUTION UI ============
-  function updateXpAndEvolutionUI(points, level) {
+  function updateXpAndEvolutionUI(points) {
+    const stats = getLevelProgress(points);
+
     // 1. Evolution section
     const evolutionProgress = document.getElementById('index-evolution-progress');
     const levelDisplay = document.getElementById('index-level-display');
     const nextLevelName = document.getElementById('index-next-level-name');
 
-    if (levelDisplay) levelDisplay.textContent = `LVL_${level.toString().padStart(2, '0')}`;
-    if (nextLevelName) nextLevelName.textContent = getLevelName(level + 1);
-
-    if (evolutionProgress) {
-      const currentThreshold = getThresholdForLevel(level);
-      const nextThreshold = getThresholdForLevel(level + 1);
-      const range = nextThreshold - currentThreshold;
-      const progressWithinLevel = points - currentThreshold;
-      const percent = range > 0 ? Math.min(Math.max((progressWithinLevel / range) * 100, 0), 100) : 100;
-      evolutionProgress.style.width = `${percent}%`;
-    }
+    if (levelDisplay) levelDisplay.textContent = `LVL_${stats.level.toString().padStart(2, '0')}`;
+    if (nextLevelName) nextLevelName.textContent = stats.nextLevelName;
+    if (evolutionProgress) evolutionProgress.style.width = `${stats.percentage}%`;
 
     // 2. XP Tracking Bar under timer
     const currentLevelDisplay = document.getElementById('current-level-display');
@@ -103,18 +98,53 @@ document.addEventListener('DOMContentLoaded', function () {
     const nextLevelXpDisplay = document.getElementById('next-level-xp-display');
     const xpProgressBar = document.getElementById('xp-progress-bar');
 
-    if (currentLevelDisplay) currentLevelDisplay.textContent = level;
-    if (currentXpDisplay) currentXpDisplay.textContent = points;
-    
-    const nextThreshold = getThresholdForLevel(level + 1);
-    if (nextLevelXpDisplay) nextLevelXpDisplay.textContent = nextThreshold;
+    if (currentLevelDisplay) currentLevelDisplay.textContent = stats.level;
+    if (currentXpDisplay) currentXpDisplay.textContent = stats.points;
+    if (nextLevelXpDisplay) nextLevelXpDisplay.textContent = stats.isMaxLevel ? 'MAX' : stats.nextThreshold;
+    if (xpProgressBar) xpProgressBar.style.width = `${stats.percentage}%`;
+  }
 
-    if (xpProgressBar) {
-      const currentThreshold = getThresholdForLevel(level);
-      const range = nextThreshold - currentThreshold;
-      const progressWithinLevel = points - currentThreshold;
-      const percent = range > 0 ? Math.min(Math.max((progressWithinLevel / range) * 100, 0), 100) : 100;
-      xpProgressBar.style.width = `${percent}%`;
+  async function loadRecentActivityRelay(userId, supabaseClient) {
+    const container = document.getElementById('activity-logs-container');
+    if (!container) return;
+
+    try {
+      const [moodsRes, sessionsRes] = await Promise.all([
+        supabaseClient.from('moods').select('mood, timestamp').eq('user_id', userId).order('timestamp', { ascending: false }).limit(3),
+        supabaseClient.from('focus_sessions').select('duration_minutes, completed, start_time').eq('user_id', userId).order('start_time', { ascending: false }).limit(3)
+      ]);
+
+      const items = [
+        ...(moodsRes.data || []).map(m => ({ label: `MOOD // ${m.mood}`, detail: 'Bio-telemetry state logged', ts: m.timestamp })),
+        ...(sessionsRes.data || []).map(s => ({ label: s.completed ? `FOCUS // ${s.duration_minutes}M` : 'FOCUS // PAUSED', detail: s.completed ? 'Cognitive session completed' : 'Incomplete focus quest', ts: s.start_time }))
+      ].sort((a, b) => new Date(b.ts) - new Date(a.ts)).slice(0, 6);
+
+      container.innerHTML = '';
+      if (items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'p-6 bg-[#161618] text-secondary text-xs font-mono uppercase col-span-full';
+        empty.textContent = 'No telemetry activity recorded yet.';
+        container.appendChild(empty);
+        return;
+      }
+
+      items.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'p-6 bg-[#161618] flex flex-col gap-2';
+        const title = document.createElement('div');
+        title.className = 'text-[10px] font-mono font-bold text-accent uppercase tracking-widest';
+        title.textContent = item.label;
+        const body = document.createElement('p');
+        body.className = 'text-xs text-primary font-medium';
+        body.textContent = item.detail;
+        const tsEl = document.createElement('span');
+        tsEl.className = 'text-[9px] font-mono text-secondary opacity-70';
+        tsEl.textContent = new Date(item.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        card.append(title, body, tsEl);
+        container.appendChild(card);
+      });
+    } catch (err) {
+      console.warn('Activity relay load error:', err);
     }
   }
 
@@ -127,33 +157,48 @@ document.addEventListener('DOMContentLoaded', function () {
     const evolutionSection = document.getElementById('evolution-section');
     const activityRelay = document.getElementById('activity-relay');
     const xpTrackingContainer = document.getElementById('xp-tracking-container');
+    const loggedOutActions = document.getElementById('logged-out-actions');
+    const loggedInGreeting = document.getElementById('logged-in-greeting');
+    const userGreetingName = document.getElementById('user-greeting-name');
 
     if (user) {
       if (connectBtn) {
         connectBtn.textContent = 'Dashboard';
         connectBtn.href = '/html/dashboard.html';
       }
+      if (loggedOutActions) loggedOutActions.classList.add('hidden');
+      if (loggedInGreeting) {
+        loggedInGreeting.classList.remove('hidden');
+        loggedInGreeting.classList.add('flex');
+      }
       if (evolutionSection) evolutionSection.classList.remove('hidden');
       if (activityRelay) activityRelay.classList.remove('hidden');
       if (xpTrackingContainer) xpTrackingContainer.classList.remove('hidden');
 
-      // Fetch user rewards to update UI
-      const { data: rewards } = await supabaseClient
-        .from('rewards')
-        .select('total_points, avatar_level')
-        .eq('user_id', user.id)
-        .single();
-      
+      const [{ data: rewards }, { data: prof }] = await Promise.all([
+        supabaseClient.from('rewards').select('total_points, avatar_level').eq('user_id', user.id).maybeSingle(),
+        supabaseClient.from('profiles').select('first_name, username').eq('id', user.id).maybeSingle()
+      ]);
+
+      if (userGreetingName) {
+        const friendly = prof?.first_name || prof?.username || user.email?.split('@')[0] || 'Traveler';
+        userGreetingName.textContent = `Welcome, ${friendly}`;
+      }
       if (rewards) {
         updateXpAndEvolutionUI(rewards.total_points, rewards.avatar_level);
       }
-      
-      // Load active challenge banner if present
+
+      loadRecentActivityRelay(user.id, supabaseClient);
       loadActiveChallengeBanner(user.id, 'active-challenge-banner-container', supabaseClient);
     } else {
       if (connectBtn) {
         connectBtn.textContent = 'Connect';
         connectBtn.href = '/html/auth.html';
+      }
+      if (loggedOutActions) loggedOutActions.classList.remove('hidden');
+      if (loggedInGreeting) {
+        loggedInGreeting.classList.add('hidden');
+        loggedInGreeting.classList.remove('flex');
       }
       if (evolutionSection) evolutionSection.classList.add('hidden');
       if (activityRelay) activityRelay.classList.add('hidden');
@@ -171,7 +216,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .select('total_points, avatar_level')
         .eq('user_id', userId)
         .single();
-      
+
       if (rewards) {
         updateXpAndEvolutionUI(rewards.total_points, rewards.avatar_level);
       }
@@ -234,7 +279,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (commentForm) {
       commentForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        
+
         if (!currentUser) {
           if (window.openAuthModal) {
             window.openAuthModal();
@@ -249,10 +294,21 @@ document.addEventListener('DOMContentLoaded', function () {
         const postId = postIdInput.value;
         const userId = currentUser.id;
 
-        // Strict schema validation
+        // Strict schema validation & rate limit (#31)
         const vResult = validate('COMMENT', { name, text, postId });
         if (!vResult.valid) {
           alert(firstError(vResult));
+          return;
+        }
+
+        const rlCheck = checkRateLimit('AUTHENTICATED', userId, true);
+        if (!rlCheck.allowed) {
+          alert(rlCheck.message);
+          return;
+        }
+        const srvCheck = await checkServerRateLimit('authenticated', userId);
+        if (!srvCheck.allowed) {
+          alert(srvCheck.message);
           return;
         }
 
@@ -291,7 +347,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     try {
       const { ALL_BADGES } = await import('./rewards.js');
-      
+
       container.innerHTML = '';
       extraContainer.innerHTML = '';
 
@@ -363,20 +419,20 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!audioEl || !btnEl) return;
     const audios = [rainSound, natureSound, whiteNoiseSound];
     const buttons = [btnRain, btnNature, btnWhiteNoise];
-    
+
     const wasPlaying = !audioEl.paused;
-    
+
     // Stop all first
     audios.forEach(a => { if (a) { a.pause(); } });
     buttons.forEach(b => { if (b) { b.classList.remove('border-accent', 'text-accent'); b.classList.add('border-primary', 'text-secondary'); } });
     if (audioActiveIndicator) audioActiveIndicator.classList.add('hidden');
-    
+
     if (!wasPlaying) {
       audioEl.play().catch(err => console.log('Audio playback blocked by browser:', err));
       btnEl.classList.remove('border-primary', 'text-secondary');
       btnEl.classList.add('border-accent', 'text-accent');
       if (audioActiveIndicator) audioActiveIndicator.classList.remove('hidden');
-      
+
       // Track playing state for rewards
       window.ambientSoundPlaying = audioEl.id;
     } else {
@@ -387,6 +443,21 @@ document.addEventListener('DOMContentLoaded', function () {
   if (btnRain && rainSound) btnRain.addEventListener('click', () => toggleAmbientSound(rainSound, btnRain));
   if (btnNature && natureSound) btnNature.addEventListener('click', () => toggleAmbientSound(natureSound, btnNature));
   if (btnWhiteNoise && whiteNoiseSound) btnWhiteNoise.addEventListener('click', () => toggleAmbientSound(whiteNoiseSound, btnWhiteNoise));
+
+  document.querySelectorAll('[data-action="open-auth"]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (window.openAuthModal) window.openAuthModal();
+      else window.location.href = '/html/auth.html';
+    });
+  });
+
+  document.querySelectorAll('[data-action="scroll-target"]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-target');
+      const target = targetId ? document.getElementById(targetId) : null;
+      if (target) target.scrollIntoView({ behavior: 'smooth' });
+    });
+  });
 });
 
 async function loadActiveChallengeBanner(userId, containerId, supabaseClient) {
@@ -412,7 +483,7 @@ async function loadActiveChallengeBanner(userId, containerId, supabaseClient) {
     const c = challenges[0];
 
     const { data: profiles, error: profErr } = await supabaseClient
-      .from('profiles')
+      .from('public_profiles')
       .select('id, first_name, last_name, username')
       .in('id', [c.creator_id, c.competitor_id]);
 
@@ -448,16 +519,18 @@ async function loadActiveChallengeBanner(userId, containerId, supabaseClient) {
       longest_single_session: 'Longest Focus Session'
     };
 
+    const oppFull = escapeHtml(`${opponent.first_name || ''} ${opponent.last_name || ''}`.trim() || 'User');
+    const oppShort = escapeHtml(opponent.first_name ? opponent.first_name.toUpperCase() : 'OPP');
+
     container.innerHTML = `
       <div class="border border-accent/40 bg-accent/5 p-4 flex flex-col md:flex-row justify-between items-center gap-6 shadow-[0_0_15px_rgba(249,115,22,0.05)] rounded-none">
         <div class="flex-grow w-full md:w-auto">
           <div class="flex items-center gap-3 mb-1">
             <span class="text-[9px] font-black uppercase tracking-[0.2em] text-accent animate-pulse">COGNITIVE SYNC CHALLENGE // ACTIVE_RELAY</span>
-            <span class="text-[8px] font-mono text-zinc-500 uppercase">${timeLeftText}</span>
+            <span class="text-[8px] font-mono text-zinc-500 uppercase">${escapeHtml(timeLeftText)}</span>
           </div>
-          <h4 class="text-xs font-bold text-primary uppercase">VS ${opponent.first_name || ''} ${opponent.last_name || ''} // ${challengeTypesNames[c.challenge_type]}</h4>
+          <h4 class="text-xs font-bold text-primary uppercase">VS ${oppFull} // ${escapeHtml(challengeTypesNames[c.challenge_type] || 'Focus')}</h4>
           
-          <!-- Progress bar comparing both -->
           <div class="mt-3 flex items-center gap-3 w-full max-w-md">
             <span class="text-[9px] font-mono font-bold text-accent min-w-[30px]">YOU (${myPoints})</span>
             <div class="flex-grow h-2 bg-primary/20 border border-primary/40 flex">
@@ -466,7 +539,7 @@ async function loadActiveChallengeBanner(userId, containerId, supabaseClient) {
             <div class="flex-grow h-2 bg-primary/20 border border-primary/40 flex justify-end">
               <div class="bg-zinc-600 h-full" style="width: ${oppPercent}%"></div>
             </div>
-            <span class="text-[9px] font-mono text-secondary min-w-[30px] text-right">${opponent.first_name ? opponent.first_name.toUpperCase() : 'OPP'} (${oppPoints})</span>
+            <span class="text-[9px] font-mono text-secondary min-w-[30px] text-right">${oppShort} (${oppPoints})</span>
           </div>
         </div>
         

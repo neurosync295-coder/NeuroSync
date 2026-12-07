@@ -11,7 +11,8 @@ const EMAIL_RE = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0
 
 // ── Allowed values ──
 
-const VALID_ROLES = ['Student', 'Teacher', 'Admin'];
+// User-selectable roles only; Admin elevation is strictly server-controlled (#1, #25)
+const VALID_ROLES = ['Student', 'Teacher'];
 
 // Canonical class grade format across the entire application (#86)
 const VALID_CLASS_GRADES = ['Class 9', 'Class 10', 'Class 11', 'Class 12'];
@@ -100,7 +101,7 @@ const SCHEMAS = {
     role: {
       type: 'string', required: false,
       enum: VALID_ROLES,
-      message: 'Role must be Student, Teacher, or Admin.',
+      message: 'Role must be Student or Teacher.',
     },
     photoUrl: {
       type: 'string', required: false,
@@ -108,11 +109,13 @@ const SCHEMAS = {
       format: 'url',
       custom: (value) => {
         if (!value) return true;
+        if (/[\s'"()\\<>\x00-\x1F\x7F]/.test(value)) {
+          return 'Photo URL contains invalid characters.';
+        }
         try {
           const url = new URL(value);
-          const isSupabase = url.protocol === 'https:' && url.hostname.endsWith('.supabase.co');
-          const isLocalhost = url.hostname === 'localhost';
-          return isSupabase || isLocalhost || 'Photo URL must be a Supabase storage URL.';
+          const isPinnedSupabase = url.protocol === 'https:' && !url.username && !url.password && url.hostname === 'wpluzesjitwmklpwvqlv.supabase.co';
+          return isPinnedSupabase || 'Photo URL must be a valid HTTPS URL on this project’s Supabase storage.';
         } catch {
           return 'Photo URL must be a Supabase storage URL.';
         }
@@ -355,8 +358,8 @@ export function validateField(value, rules) {
 export function validate(schemaName, data) {
   const schema = SCHEMAS[schemaName];
   if (!schema) {
-    console.warn(`[Validator] Unknown schema: ${schemaName}`);
-    return { valid: true, errors: [] };
+    console.error(`[Validator] Unknown schema: ${schemaName}`);
+    return { valid: false, errors: [{ field: '_schema', message: 'Validation configuration error.' }] };
   }
 
   const errors = [];

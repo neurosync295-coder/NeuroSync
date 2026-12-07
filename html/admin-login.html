@@ -3,8 +3,10 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
     <title>Neural Admin Login - NeuroSync</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/tailwind.css" />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
     <script src="/js/theme.js"></script>
@@ -100,69 +102,6 @@
         </form>
     </div>
 
-    <script type="module">
-        import { supabase } from '/js/supabase.js';
-
-        const form = document.getElementById('admin-login-form');
-        const errorMsg = document.getElementById('error-msg');
-        const submitBtn = document.getElementById('submit-btn');
-
-        // Surface error flags set by the auth guard on redirect
-        const urlParams = new URLSearchParams(window.location.search);
-        const errorFlag = urlParams.get('error');
-        if (errorFlag === 'unauthorized') {
-            showError('Access Denied: Insufficient Permissions');
-        } else if (errorFlag === 'profile_error') {
-            showError('Access Denied: Profile Verification Failed');
-        }
-
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            setLoading(true);
-
-            const email = document.getElementById('username').value.trim();
-            const password = document.getElementById('password').value;
-
-            const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-                email,
-                password
-            });
-
-            if (signInError || !signInData.session) {
-                showError('Access Denied: Invalid Credentials');
-                setLoading(false);
-                return;
-            }
-
-            // Server-side role verification before granting admin access
-            const { data: profile, error: profileError } = await supabase
-                .from('profiles')
-                .select('role')
-                .eq('id', signInData.session.user.id)
-                .single();
-
-            if (profileError || !profile || profile.role !== 'Admin') {
-                // Revoke the session immediately — non-admin must not remain signed in
-                await supabase.auth.signOut();
-                showError('Access Denied: Admin Role Required');
-                setLoading(false);
-                return;
-            }
-
-            // role === 'Admin' confirmed — proceed to dashboard
-            window.location.href = 'admin-dashboard.html';
-        });
-
-        function showError(message) {
-            errorMsg.textContent = message;
-            errorMsg.style.opacity = '1';
-            setTimeout(() => { errorMsg.style.opacity = '0'; }, 3000);
-        }
-
-        function setLoading(isLoading) {
-            submitBtn.disabled = isLoading;
-            submitBtn.textContent = isLoading ? 'Verifying...' : 'Execute_Login';
-        }
-    </script>
+    <script type="module" src="/js/admin-login-page.js"></script>
 </body>
 </html>

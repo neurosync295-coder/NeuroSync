@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
     <title>NeuroSync | Mood Telemetry</title>
     <meta name="description" content="Track your emotional state and get AI-powered insights with NeuroSync Mood Telemetry." />
 
@@ -14,7 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
 
     <!-- Tailwind -->
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="/css/tailwind.css" />
 
     <!-- Global Resources (order matters) -->
     <link rel="stylesheet" href="/css/global.css" />
@@ -197,105 +197,6 @@
     </main>
 
     <!-- ── NEURAL CONTROLLER ── -->
-    <script type="module">
-        import * as MoodModule from '/js/mood.js';
-
-        document.addEventListener('DOMContentLoaded', () => {
-            MoodModule.initMoodModule();
-
-            const chatWindow   = document.getElementById('chat-window');
-            const chatForm     = document.getElementById('chat-form');
-            const chatInput    = document.getElementById('chat-input');
-            const moodButtons  = document.querySelectorAll('.mood-btn');
-            const resetBtn     = document.getElementById('reset-uplink');
-            const catFilters   = document.querySelectorAll('.cat-filter');
-
-            // ── Sidebar Toggle (mobile) ──
-            const sidebar         = document.getElementById('mood-sidebar');
-            const overlay         = document.getElementById('mood-sidebar-overlay');
-            const toggleBtn       = document.getElementById('mood-sidebar-toggle');
-            const closeBtn        = document.getElementById('mood-sidebar-close');
-            const inlineHistBtn   = document.getElementById('mood-history-btn-inline');
-
-            function openSidebar() {
-                sidebar.classList.add('mood-sidebar--open');
-                overlay.classList.add('mood-sidebar-overlay--visible');
-            }
-            function closeSidebar() {
-                sidebar.classList.remove('mood-sidebar--open');
-                overlay.classList.remove('mood-sidebar-overlay--visible');
-            }
-
-            toggleBtn?.addEventListener('click', openSidebar);
-            inlineHistBtn?.addEventListener('click', openSidebar);
-            closeBtn?.addEventListener('click', closeSidebar);
-            overlay?.addEventListener('click', closeSidebar);
-
-            // ── Chat Submission ──
-            chatForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                if (!chatInput.value.trim()) return;
-                await MoodModule.handleUserMessage(chatInput.value, chatWindow, chatInput);
-            });
-
-            // ── Quick Replies ──
-            window.addEventListener('ns-quick-reply', async (e) => {
-                await MoodModule.handleUserMessage(e.detail, chatWindow, chatInput);
-            });
-
-            // ── Mood Selection ──
-            moodButtons.forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    moodButtons.forEach(b => b.classList.remove('selected'));
-                    btn.classList.add('selected');
-
-                    const mood = btn.dataset.mood;
-                    MoodModule.conversationState.currentMood = mood;
-                    MoodModule.conversationState.convStep = 0;
-
-                    await MoodModule.saveMoodEntry(mood);
-                    await MoodModule.handleUserMessage(`LOG_STATE: ${mood.toUpperCase()}`, chatWindow, chatInput);
-                });
-            });
-
-            // ── Category Filtering ──
-            catFilters.forEach(f => {
-                f.addEventListener('click', () => {
-                    catFilters.forEach(x => x.classList.remove('active'));
-                    f.classList.add('active');
-                    const cat = f.dataset.cat;
-                    moodButtons.forEach(b => {
-                        b.style.display = (cat === 'all' || b.dataset.cat === cat) ? 'flex' : 'none';
-                    });
-                });
-            });
-
-            // ── Reset / Reboot ──
-            resetBtn.addEventListener('click', () => {
-                MoodModule.resetConversationUI?.();
-                chatWindow.innerHTML = '';
-                moodButtons.forEach(b => b.classList.remove('selected'));
-                initializeGreeting();
-            });
-
-            // ── Initial Greeting ──
-            function initializeGreeting() {
-                setTimeout(() => {
-                    const wrap = document.createElement('div');
-                    wrap.className = 'msg-wrap msg-anim role-bot';
-                    const greeting = 'UPLINK_STABLE. Neural Assistant ready for synchronization.<br><br><strong>STATUS_QUERY:</strong> How is your current neural state? Toggle the Sensor Array or provide manual input.';
-                    wrap.innerHTML = `
-                        <div class="bot-avatar-mini">
-                            <span class="material-symbols-outlined" style="font-size:14px;">smart_toy</span>
-                        </div>
-                        <div class="msg-bubble bot-bubble">${greeting}</div>
-                    `;
-                    chatWindow.appendChild(wrap);
-                    chatWindow.scrollTop = chatWindow.scrollHeight;
-                }, 400);
-            }
-            initializeGreeting();
-        });
-    </script>
+    <script type="module" src="/js/mood-page.js"></script>
 </body>
 </html>

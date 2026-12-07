@@ -178,7 +178,6 @@ async function saveProfile() {
   const lastName = document.getElementById('lastName').value;
   const age = document.getElementById('age').value;
   const classGrade = normalizeClassGrade(document.getElementById('classGrade').value);
-  const role = document.getElementById('role').value;
   const photoUrl = document.getElementById('photoUrl').value.trim();
 
   // Secondary domain check for photoUrl (#60)
@@ -192,8 +191,8 @@ async function saveProfile() {
     return;
   }
 
-  // Strict schema validation
-  const vResult = validate('PROFILE', { username, firstName, lastName, age, classGrade, role, photoUrl });
+  // Strict schema validation (#1: role is server-managed, never submitted by client)
+  const vResult = validate('PROFILE', { username, firstName, lastName, age, classGrade, photoUrl });
   if (!vResult.valid) {
     const messageBox = document.getElementById('message');
     if (messageBox) {
@@ -237,7 +236,6 @@ async function saveProfile() {
         last_name: lastName,
         age: parseInt(age, 10) || null,
         class_grade: classGrade,
-        role: role,
         photo_url: photoUrl,
         email: user.email,
         updated_at: new Date().toISOString()
@@ -256,7 +254,7 @@ async function saveProfile() {
     const displayName = document.getElementById('display-name');
     const displayRole = document.getElementById('display-role');
     if (displayName) displayName.textContent = `${firstName} ${lastName}`.trim() || 'Welcome!';
-    if (displayRole) displayRole.textContent = role || 'Student';
+    if (displayRole) displayRole.textContent = document.getElementById('role')?.value || 'Student';
 
     const messageBox = document.getElementById('message');
     if (messageBox) {

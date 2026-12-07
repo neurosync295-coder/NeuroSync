@@ -58,15 +58,24 @@ async function handleFeedbackSubmission(event) {
   }
 
   try {
+    const isAnonymous = document.getElementById('anonymous')?.checked ?? false;
 
-    // Get user profile for additional context
-    const { data: profileData } = await supabase
-      .from('profiles')
-      .select('first_name, last_name, role, class_grade')
-      .eq('id', user.id)
-      .single();
+    // Get user profile for additional context when not anonymous (#23)
+    let pData = {};
+    if (!isAnonymous) {
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('first_name, last_name, role, class_grade')
+        .eq('id', user.id)
+        .single();
+      pData = profileData || {};
+    }
 
-    const pData = profileData || {};
+    const displayName = isAnonymous
+      ? 'Anonymous'
+      : (pData.first_name && pData.last_name
+          ? `${pData.first_name} ${pData.last_name}`
+          : user.email.split('@')[0]);
 
     // Submit feedback to Supabase
     const { error } = await supabase
@@ -74,16 +83,14 @@ async function handleFeedbackSubmission(event) {
       .insert([
         {
           user_id: user.id,
-          user_email: user.email,
-          user_name: pData.first_name && pData.last_name
-            ? `${pData.first_name} ${pData.last_name}`
-            : user.email.split('@')[0],
+          user_email: isAnonymous ? 'Redacted' : user.email,
+          user_name: displayName,
           feedback_type: feedbackType,
           subject: subject,
           message: message,
           rating: parseInt(rating),
-          user_role: pData.role || 'Student',
-          user_class: pData.class_grade || 'Not specified',
+          user_role: isAnonymous ? 'Anonymous' : (pData.role || 'Student'),
+          user_class: isAnonymous ? 'Redacted' : (pData.class_grade || 'Not specified'),
           status: 'pending'
         }
       ]);
@@ -96,7 +103,7 @@ async function handleFeedbackSubmission(event) {
     document.getElementById('feedback-form').reset();
 
     // Update rewards (+1 point for feedback)
-    await updateRewards(user.id, 1);
+    await updateRewards(user.id, 1, 'feedback');
 
     // Refresh history
     loadUserFeedback();

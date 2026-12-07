@@ -74,7 +74,9 @@ CREATE POLICY "Users can send friendship requests" ON public.friendships
 
 DROP POLICY IF EXISTS "Users can update own friendships" ON public.friendships;
 CREATE POLICY "Users can update own friendships" ON public.friendships
-    FOR UPDATE USING (auth.uid() = receiver_id OR auth.uid() = sender_id);
+    FOR UPDATE TO authenticated
+    USING (auth.uid() = receiver_id AND status = 'pending')
+    WITH CHECK (auth.uid() = receiver_id AND status IN ('accepted', 'rejected'));
 
 DROP POLICY IF EXISTS "Users can delete own friendships" ON public.friendships;
 CREATE POLICY "Users can delete own friendships" ON public.friendships
@@ -106,8 +108,11 @@ CREATE POLICY "Users can insert own chat messages" ON public.chat_messages
     FOR INSERT WITH CHECK (auth.uid() = sender_id);
 
 DROP POLICY IF EXISTS "Users can update/delete own chat messages" ON public.chat_messages;
-CREATE POLICY "Users can update/delete own chat messages" ON public.chat_messages
-    FOR ALL USING (auth.uid() = sender_id OR auth.uid() = receiver_id);
+DROP POLICY IF EXISTS "Users can update own chat status" ON public.chat_messages;
+CREATE POLICY "Users can update own chat status" ON public.chat_messages
+    FOR UPDATE TO authenticated
+    USING (auth.uid() = receiver_id)
+    WITH CHECK (auth.uid() = receiver_id);
 
 
 -- 5. CHALLENGES TABLE
@@ -138,11 +143,23 @@ CREATE POLICY "Users can view own challenges" ON public.challenges
 
 DROP POLICY IF EXISTS "Users can create challenges" ON public.challenges;
 CREATE POLICY "Users can create challenges" ON public.challenges
-    FOR INSERT WITH CHECK (auth.uid() = creator_id);
+    FOR INSERT TO authenticated
+    WITH CHECK (
+        auth.uid() = creator_id
+        AND creator_id <> competitor_id
+        AND status = 'pending'
+        AND EXISTS (
+            SELECT 1 FROM public.friendships f
+            WHERE f.status = 'accepted'
+              AND (
+                (f.sender_id = auth.uid() AND f.receiver_id = competitor_id)
+                OR (f.receiver_id = auth.uid() AND f.sender_id = competitor_id)
+              )
+        )
+    );
 
+-- Direct client updates disabled (#4); transitions must use accept_challenge / reject_challenge / cancel_challenge RPCs
 DROP POLICY IF EXISTS "Users can update own challenges" ON public.challenges;
-CREATE POLICY "Users can update own challenges" ON public.challenges
-    FOR UPDATE USING (auth.uid() = creator_id OR auth.uid() = competitor_id);
 
 
 -- 6. FOCUS SESSION SCORING TRIGGER

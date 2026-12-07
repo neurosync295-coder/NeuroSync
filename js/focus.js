@@ -134,7 +134,7 @@ function setTimerActiveState(active) {
   const startBtn = document.getElementById('start-btn');
   const pauseBtn = document.getElementById('pause-btn');
   const bgVideo = document.getElementById('timer-bg-video');
-  const presetBtns = document.querySelectorAll('#time-15, #time-25, #time-30, #time-45, #custom-duration-submit');
+  const presetBtns = document.querySelectorAll('#time-15, #time-25, #time-30, #time-45, #custom-duration-submit, #focus-subject-select');
 
   presetBtns.forEach(btn => {
     btn.disabled = active;
@@ -164,6 +164,32 @@ function setTimerActiveState(active) {
   }
 }
 
+// Synthesized Web Audio API chimes replacing SoundJay MP3s (#30)
+function playFocusChime(kind) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const freqs = kind === 'complete' ? [523.25, 659.25, 783.99, 1046.5] : [440, 554.37];
+    freqs.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const start = ctx.currentTime + idx * 0.08;
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.1, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.36);
+    });
+  } catch {
+    // Ignore Web Audio errors when autoplay is restricted
+  }
+}
+
 // Start a focus session
 async function startFocusSession() {
   const { data: { session } } = await supabase.auth.getSession();
@@ -180,31 +206,42 @@ async function startFocusSession() {
 
   if (isSessionRunning) return;
 
-  const spellCastSound = document.getElementById('spell-cast-sound');
-  if (spellCastSound) {
-    spellCastSound.volume = 0.3;
-    spellCastSound.play().catch(e => console.log('Audio play blocked', e));
-  }
+  playFocusChime('start');
 
   isSessionRunning = true;
   setTimerActiveState(true);
+
+  const selectedSubject = document.getElementById('focus-subject-select')?.value?.trim() || null;
 
   // If starting a fresh session (not resuming)
   if (!currentSessionId) {
     sessionStartTime = new Date();
     try {
-      const { data, error } = await supabase
+      const payload = {
+        user_id: user.id,
+        start_time: sessionStartTime.toISOString(),
+        duration_minutes: 0,
+        target_duration_minutes: sessionDurationSeconds / 60,
+        completed: false,
+        session_type: 'Focus',
+        subject: selectedSubject, // Saved for subject specialization badges (R2)
+      };
+
+      let { data, error } = await supabase
         .from('focus_sessions')
-        .insert({
-          user_id: user.id,
-          start_time: sessionStartTime.toISOString(),
-          duration_minutes: 0,
-          target_duration_minutes: sessionDurationSeconds / 60,
-          completed: false,
-          session_type: 'Focus'
-        })
+        .insert(payload)
         .select()
         .single();
+
+      // Graceful fallback if focus_sessions.subject column has not been migrated yet
+      if (error && /subject/i.test(error.message || '')) {
+        delete payload.subject;
+        ({ data, error } = await supabase
+          .from('focus_sessions')
+          .insert(payload)
+          .select()
+          .single());
+      }
 
       if (error) throw error;
       currentSessionId = data.id;
@@ -288,7 +325,7 @@ async function completeFocusSession() {
     // Compute numeric XP based on session duration (1 XP per minute, capped at 120) (#15, #99)
     const sessionMinutes = Math.round(sessionDurationSeconds / 60);
     const xpEarned = Math.min(Math.max(sessionMinutes, 1), 120);
-    const result = await updateRewards(user.id, xpEarned).catch(err => {
+    const result = await updateRewards(user.id, xpEarned, 'focus').catch(err => {
       console.error('Reward update failed:', err);
       return null;
     });
@@ -395,12 +432,8 @@ function triggerVictory(earnedPoints) {
   const victoryBanner = document.getElementById('victory-banner');
   const victoryBannerContent = document.getElementById('victory-banner-content');
   const earnedXpDisplay = document.getElementById('earned-xp');
-  const questCompleteSound = document.getElementById('quest-complete-sound');
 
-  if (questCompleteSound) {
-    questCompleteSound.volume = 0.3;
-    questCompleteSound.play().catch(e => console.log('Audio play blocked', e));
-  }
+  playFocusChime('complete');
 
   // Particles burst
   if (victoryParticles) {

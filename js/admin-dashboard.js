@@ -1,6 +1,6 @@
 import { supabase } from './supabase.js';
 import { validate, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
-import { escapeHtml, normalizeClassGrade, debounce, showBrutalistToast } from '/js/utils.js';
+import { escapeHtml, isSafeSupabaseUrl, normalizeClassGrade, debounce, showBrutalistToast, CLASS_PATH_MAP, reorganizeMaterialStorage } from '/js/utils.js';
 
 // Safe error formatter with fallback so error paths can never crash (#68)
 function safeErrorMessage(err, fallback = 'Action Failed.') {
@@ -23,23 +23,6 @@ function showAdminToast(message, type = 'info') {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function isValidUuid(id) {
     return typeof id === 'string' && UUID_RE.test(id);
-}
-
-// Canonical class storage folder whitelist (#42)
-const CLASS_PATH_MAP = {
-    'Class 9': '9th',
-    'Class 10': '10th',
-    'Class 11': '11th',
-    'Class 12': '12th'
-};
-
-function getClassStoragePath(classLevel) {
-    const canonical = normalizeClassGrade(classLevel);
-    const mapped = CLASS_PATH_MAP[canonical];
-    if (!mapped) {
-        throw new Error(`Invalid class level for storage: ${classLevel}`);
-    }
-    return mapped;
 }
 
 const MATERIALS_PAGE_SIZE = 50;
@@ -83,8 +66,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupPaginationControls();
     setupInlineCategoryControls();
     setupTableListeners();
+    setupUiActionListeners();
     setupRealtime();
 });
+
+function setupUiActionListeners() {
+    document.getElementById('admin-logout-btn')?.addEventListener('click', () => window.adminLogout());
+    document.getElementById('tab-materials')?.addEventListener('click', () => window.switchTab('materials'));
+    document.getElementById('tab-feedback')?.addEventListener('click', () => window.switchTab('feedback'));
+
+    document.querySelectorAll('[data-close-modal="approval"]').forEach(el => {
+        el.addEventListener('click', () => window.closeModal());
+    });
+    document.querySelectorAll('[data-close-modal="rejection"]').forEach(el => {
+        el.addEventListener('click', () => window.closeRejectionModal());
+    });
+    document.querySelectorAll('[data-close-modal="edit"]').forEach(el => {
+        el.addEventListener('click', () => window.closeEditModal());
+    });
+    document.querySelectorAll('[data-prompt-new]').forEach(el => {
+        el.addEventListener('click', () => window.promptNew(el.dataset.promptNew));
+    });
+}
 
 // Logout handler (#1)
 window.adminLogout = async () => {
@@ -362,14 +365,22 @@ async function resolveFeedback(id) {
 }
 
 function previewMaterial(url) {
-    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+    if (!isSafeSupabaseUrl(url)) {
+        showAdminToast('Blocked unsafe material preview URL.', 'error');
+        return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 function downloadMaterial(url, filename) {
-    if (!url) return;
+    if (!isSafeSupabaseUrl(url)) {
+        showAdminToast('Blocked unsafe material download URL.', 'error');
+        return;
+    }
     const a = document.createElement('a');
     a.href = url;
     a.download = filename || 'document.pdf';
+    a.rel = 'noopener noreferrer';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -479,47 +490,7 @@ window.closeModal = () => {
 };
 
 async function reorganizeStorage(material, classLevel, subject, type) {
-    const oldPath = material.file_path;
-
-    if (!oldPath) {
-        throw new Error('REGISTRY_ERROR: No file_path found in the database for this record.');
-    }
-
-    const fileExt = (oldPath.split('.').pop() || 'pdf').toLowerCase();
-    const safeTitle = (material.title || 'material').replace(/[^a-z0-9]/gi, '_').substring(0, 60);
-    const uniqueSuffix = Date.now().toString().slice(-6);
-    const storageClass = getClassStoragePath(classLevel); // Canonical whitelist (#42)
-    const safeSubject = subject.replace(/[^a-z0-9\s\-&()]/gi, '_');
-    const safeType = type.replace(/[^a-z0-9\s\-&()]/gi, '_');
-    const newPath = `${storageClass}/${safeSubject}/${safeType}/${safeTitle}_${uniqueSuffix}.${fileExt}`;
-
-    const { data: files, error: listError } = await supabase.storage
-        .from('study-materials')
-        .list(oldPath.split('/').slice(0, -1).join('/'), {
-            search: oldPath.split('/').pop()
-        });
-
-    if (listError || !files || files.length === 0) {
-        throw new Error(`SOURCE_OBJECT_MISSING: The file at '${oldPath}' was not found in the 'study-materials' bucket.`);
-    }
-
-    const { error: moveError } = await supabase.storage
-        .from('study-materials')
-        .copy(oldPath, newPath);
-
-    if (moveError) {
-        if (moveError.message.includes('row-level security')) {
-            throw new Error('STORAGE_RLS_VIOLATION: Permission denied on study-materials bucket.');
-        }
-        throw new Error(`Storage Copy Failed: ${moveError.message}`);
-    }
-
-    const { error: removeError } = await supabase.storage.from('study-materials').remove([oldPath]);
-    if (removeError) console.warn('CLEANUP_WARNING: Moved file successfully but failed to delete original.', removeError);
-
-    const { data: { publicUrl } } = supabase.storage.from('study-materials').getPublicUrl(newPath);
-
-    return { newPath, publicUrl };
+    return reorganizeMaterialStorage(material, classLevel, subject, type);
 }
 
 // Handle Approval Form
@@ -562,8 +533,11 @@ document.getElementById('approval-form').addEventListener('submit', async (e) =>
         if (notifError) console.warn('[Notifications] Approval alert failed:', notifError);
 
         try {
-            const { updateRewards } = await import('./rewards.js');
-            await updateRewards(material.uploader_id, 10);
+            const { error: xpError } = await supabase.rpc('admin_award_points', {
+                target_user_id: material.uploader_id,
+                xp_amount: 10
+            });
+            if (xpError) throw xpError;
         } catch (rErr) {
             console.warn('[Rewards] XP sync failed:', rErr);
         }

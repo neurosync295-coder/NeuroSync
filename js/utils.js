@@ -10,12 +10,17 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#x27;');
 }
 
-// Validate that an external image/file URL uses https and belongs to Supabase storage
+// Allowed Supabase project host (pinned to prevent arbitrary *.supabase.co URLs)
+export const ALLOWED_SUPABASE_HOST = 'wpluzesjitwmklpwvqlv.supabase.co';
+
+// Validate that an external image/file URL uses https, belongs to this Supabase project, and contains no CSS/URI injection chars
 export function isSafeSupabaseUrl(url) {
   if (!url || typeof url !== 'string') return false;
+  if (/[\s'"()\\<>\x00-\x1F\x7F]/.test(url)) return false;
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'https:' && parsed.hostname.endsWith('.supabase.co');
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;
+    return parsed.hostname === ALLOWED_SUPABASE_HOST;
   } catch {
     return false;
   }
@@ -29,6 +34,66 @@ export function normalizeClassGrade(raw) {
   const num = parseInt(stripped, 10);
   if (isNaN(num) || num < 1 || num > 12) return str;
   return `Class ${num}`;
+}
+
+// Canonical class storage folder whitelist (#42)
+export const CLASS_PATH_MAP = {
+  'Class 9': '9th',
+  'Class 10': '10th',
+  'Class 11': '11th',
+  'Class 12': '12th'
+};
+
+export function getClassStoragePath(classLevel) {
+  const canonical = normalizeClassGrade(classLevel);
+  const mapped = CLASS_PATH_MAP[canonical];
+  if (!mapped) {
+    throw new Error(`Invalid class level for storage: ${classLevel}`);
+  }
+  return mapped;
+}
+
+// Reorganize study-materials object into canonical <grade>/<Subject>/<Type>/ path on approval
+export async function reorganizeMaterialStorage(material, classLevel, subject, type) {
+  const oldPath = material?.file_path;
+  if (!oldPath) {
+    throw new Error('REGISTRY_ERROR: No file_path found in the database for this record.');
+  }
+
+  const fileExt = (oldPath.split('.').pop() || 'pdf').toLowerCase();
+  const safeTitle = (material.title || 'material').replace(/[^a-z0-9]/gi, '_').substring(0, 60);
+  const uniqueSuffix = Date.now().toString().slice(-6);
+  const storageClass = getClassStoragePath(classLevel);
+  const safeSubject = (subject || 'General').replace(/[^a-z0-9\s\-&()]/gi, '_');
+  const safeType = (type || 'Notes').replace(/[^a-z0-9\s\-&()]/gi, '_');
+  const newPath = `${storageClass}/${safeSubject}/${safeType}/${safeTitle}_${uniqueSuffix}.${fileExt}`;
+
+  const { data: files, error: listError } = await supabase.storage
+    .from('study-materials')
+    .list(oldPath.split('/').slice(0, -1).join('/'), {
+      search: oldPath.split('/').pop()
+    });
+
+  if (listError || !files || files.length === 0) {
+    throw new Error(`SOURCE_OBJECT_MISSING: The file at '${oldPath}' was not found in the 'study-materials' bucket.`);
+  }
+
+  const { error: moveError } = await supabase.storage
+    .from('study-materials')
+    .copy(oldPath, newPath);
+
+  if (moveError) {
+    if (moveError.message.includes('row-level security')) {
+      throw new Error('STORAGE_RLS_VIOLATION: Permission denied on study-materials bucket.');
+    }
+    throw new Error(`Storage Copy Failed: ${moveError.message}`);
+  }
+
+  const { error: removeError } = await supabase.storage.from('study-materials').remove([oldPath]);
+  if (removeError) console.warn('CLEANUP_WARNING: Moved file successfully but failed to delete original.', removeError);
+
+  const { data: { publicUrl } } = supabase.storage.from('study-materials').getPublicUrl(newPath);
+  return { newPath, publicUrl };
 }
 
 // Brutalist non-blocking toast matching NeuroSync design system

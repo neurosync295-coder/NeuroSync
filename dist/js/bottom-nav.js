@@ -107,9 +107,10 @@
 
     function isSafeImageUrl(url) {
         if (!url || typeof url !== 'string') return false;
+        if (/[\s'"()\\<>\x00-\x1F\x7F]/.test(url)) return false;
         try {
             const parsed = new URL(url);
-            return parsed.protocol === 'https:' && parsed.hostname.endsWith('.supabase.co');
+            return parsed.protocol === 'https:' && !parsed.username && !parsed.password && parsed.hostname === 'wpluzesjitwmklpwvqlv.supabase.co';
         } catch {
             return false;
         }
@@ -134,13 +135,15 @@
                 .eq('id', user.id)
                 .single();
 
+            photoEl.style.backgroundImage = 'none';
+            photoEl.innerHTML = '';
             if (isSafeImageUrl(profile?.photo_url)) {
-                photoEl.style.backgroundImage = `url("${profile.photo_url}")`;
-                photoEl.style.backgroundSize = 'cover';
-                photoEl.style.backgroundPosition = 'center';
-                photoEl.innerHTML = ''; // Clear icon once photo loads
+                const img = document.createElement('img');
+                img.src = profile.photo_url;
+                img.alt = 'Profile Avatar';
+                img.className = 'w-full h-full object-cover';
+                photoEl.appendChild(img);
             } else {
-                photoEl.style.backgroundImage = 'none';
                 photoEl.innerHTML = '<span class="material-symbols-outlined mobile-nav-icon" style="font-size:20px;">person</span>';
             }
         } catch (err) {

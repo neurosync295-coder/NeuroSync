@@ -33,15 +33,17 @@ DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Allow public select on profiles" ON public.profiles;
+DROP POLICY IF EXISTS "Profiles: owner or admin read full" ON public.profiles;
 
-CREATE POLICY "Allow public select on profiles" ON public.profiles
-    FOR SELECT USING (true);
+CREATE POLICY "Profiles: owner or admin read full" ON public.profiles
+    FOR SELECT TO authenticated
+    USING (auth.uid() = id OR public.is_admin());
 
 CREATE POLICY "Users can insert own profile" ON public.profiles
-    FOR INSERT WITH CHECK (auth.uid() = id);
+    FOR INSERT TO authenticated WITH CHECK (auth.uid() = id);
 
 CREATE POLICY "Users can update own profile" ON public.profiles
-    FOR UPDATE USING (auth.uid() = id);
+    FOR UPDATE TO authenticated USING (auth.uid() = id);
 
 
 -- ──────────────────────────────────────────────────────────
@@ -131,7 +133,9 @@ CREATE POLICY "Users can send friendship requests" ON public.friendships
     FOR INSERT WITH CHECK (auth.uid() = sender_id);
 
 CREATE POLICY "Users can update own friendships" ON public.friendships
-    FOR UPDATE USING (auth.uid() = receiver_id OR auth.uid() = sender_id);
+    FOR UPDATE TO authenticated
+    USING (auth.uid() = receiver_id AND status = 'pending')
+    WITH CHECK (auth.uid() = receiver_id AND status IN ('accepted', 'rejected'));
 
 CREATE POLICY "Users can delete own friendships" ON public.friendships
     FOR DELETE USING (auth.uid() = sender_id OR auth.uid() = receiver_id);
@@ -148,4 +152,6 @@ CREATE POLICY "Users can transmit chat messages" ON public.chat_messages
     FOR INSERT WITH CHECK (auth.uid() = sender_id);
 
 CREATE POLICY "Users can update own chat status" ON public.chat_messages
-    FOR UPDATE USING (auth.uid() = receiver_id OR auth.uid() = sender_id);
+    FOR UPDATE TO authenticated
+    USING (auth.uid() = receiver_id)
+    WITH CHECK (auth.uid() = receiver_id);

@@ -82,3 +82,10 @@ BEGIN
     DELETE FROM public.rate_limits WHERE created_at < now() - INTERVAL '1 hour';
 END;
 $$;
+
+-- Restrict direct RPC execution to service_role only
+REVOKE ALL ON FUNCTION public.check_rate_limit(TEXT, INT, INT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.check_rate_limit(TEXT, INT, INT) TO service_role;
+
+REVOKE ALL ON FUNCTION public.cleanup_stale_rate_limits() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.cleanup_stale_rate_limits() TO service_role;

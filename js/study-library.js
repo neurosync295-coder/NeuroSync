@@ -1,4 +1,12 @@
 import { supabase } from './supabase.js';
+import { escapeHtml, isSafeSupabaseUrl, normalizeClassGrade } from './utils.js';
+
+const CLASS_PATH_MAP = {
+  'Class 9': '9th',
+  'Class 10': '10th',
+  'Class 11': '11th',
+  'Class 12': '12th',
+};
 
 // Explorer State
 let currentPath = []; // Navigation path stack (e.g. ['Mathematics', 'Algebra'])
@@ -8,9 +16,11 @@ let dbFilesLookup = {}; // Lookup for approved database materials keyed by lower
 let viewMode = 'grid'; // 'grid' or 'list'
 let rawItemsList = []; // Storage items in current directory (folders & files)
 
+let studyLibraryListenersBound = false;
+
 // Initialize study library functionality
 export function initStudyLibrary() {
-  // Bind global functions to window for onclick handlers
+  // Bind global functions to window for legacy callers
   window.navigateInto = navigateInto;
   window.navigateUp = navigateUp;
   window.navigateToPathIndex = navigateToPathIndex;
@@ -19,6 +29,14 @@ export function initStudyLibrary() {
   window.viewMaterial = viewMaterial;
   window.downloadMaterial = downloadMaterial;
   window.shareMaterial = shareMaterial;
+
+  if (!studyLibraryListenersBound) {
+    studyLibraryListenersBound = true;
+    document.getElementById('search-input')?.addEventListener('keyup', searchMaterials);
+    document.getElementById('view-toggle-grid')?.addEventListener('click', () => setTopology('grid'));
+    document.getElementById('view-toggle-list')?.addEventListener('click', () => setTopology('list'));
+    document.getElementById('back-button')?.addEventListener('click', navigateUp);
+  }
 
   loadStudyMaterials();
 }
@@ -38,30 +56,31 @@ export async function loadStudyMaterials() {
         .eq('id', user.id)
         .single();
       if (profile?.class_grade) {
-          const grade = profile.class_grade.toString();
-          userClass = grade.startsWith('Class') ? grade : `Class ${grade}`;
-          if (grade.endsWith('th')) userClass = `Class ${grade.replace('th', '')}`;
+        const normalized = normalizeClassGrade(profile.class_grade);
+        if (CLASS_PATH_MAP[normalized]) {
+          userClass = normalized;
+        }
       }
     }
     userClassLevel = userClass;
-    storageClass = userClass.replace('Class ', '') + 'th';
+    storageClass = CLASS_PATH_MAP[userClass] || '10th';
 
     // Fetch all approved database records for the user's class level to build lookup map
     const classVariants = [userClass];
-    if (userClass.startsWith('Class ')) {
-        classVariants.push(userClass.replace('Class ', '') + 'th');
+    if (CLASS_PATH_MAP[userClass]) {
+      classVariants.push(CLASS_PATH_MAP[userClass]);
     }
     const { data: dbFiles } = await supabase
-        .from('study_materials')
-        .select('*')
-        .eq('status', 'approved')
-        .in('class_level', classVariants);
+      .from('study_materials')
+      .select('*')
+      .eq('status', 'approved')
+      .in('class_level', classVariants);
 
     dbFilesLookup = {};
     (dbFiles || []).forEach(f => {
-        if (f.file_path) {
-            dbFilesLookup[f.file_path.toLowerCase()] = f;
-        }
+      if (f.file_path) {
+        dbFilesLookup[f.file_path.toLowerCase()] = f;
+      }
     });
 
     // Load topology view preference from localStorage if set
@@ -86,7 +105,7 @@ async function fetchAndRenderCurrentPath() {
 
   // 1. Add transition class (fade & slide out)
   container.classList.add('opacity-0', 'translate-y-4');
-  
+
   // Wait for fade-out animation to complete
   await new Promise(resolve => setTimeout(resolve, 200));
 
@@ -95,9 +114,9 @@ async function fetchAndRenderCurrentPath() {
 
     // List folders & files at the current path
     const { data: storageItems, error: storageErr } = await supabase.storage
-        .from('study-materials')
-        .list(fullPath, { limit: 100 });
-        
+      .from('study-materials')
+      .list(fullPath, { limit: 100 });
+
     if (storageErr) throw storageErr;
 
     // Filter out hidden files
@@ -245,7 +264,11 @@ function createFolderGridCard(folder, idx) {
 
   const h3 = document.createElement('h3');
   h3.className = 'text-5xl lg:text-6xl serif-display leading-none text-primary italic group-hover:text-accent transition-colors mb-6 flex items-center gap-4';
-  h3.innerHTML = `<span class="material-symbols-outlined text-4xl group-hover:scale-110 transition-transform">folder</span> ${folder.name}`;
+  const folderIcon = document.createElement('span');
+  folderIcon.className = 'material-symbols-outlined text-4xl group-hover:scale-110 transition-transform';
+  folderIcon.textContent = 'folder';
+  h3.appendChild(folderIcon);
+  h3.appendChild(document.createTextNode(` ${folder.name || ''}`));
 
   const p = document.createElement('p');
   p.className = 'text-[10px] text-secondary leading-relaxed uppercase font-medium max-w-sm';
@@ -269,13 +292,13 @@ function createFolderGridCard(folder, idx) {
 function createFolderListItem(folder, idx) {
   const item = document.createElement('div');
   item.className = 'flex flex-col md:flex-row items-center justify-between p-6 border-2 border-primary bg-secondary hover:border-accent hover:bg-accent/5 transition-all w-full gap-6 cursor-pointer duration-300 transform hover:-translate-y-0.5';
-  item.onclick = () => navigateInto(folder.name);
+  item.addEventListener('click', () => navigateInto(folder.name));
 
   item.innerHTML = `
     <div class="flex items-center gap-6 flex-1 w-full">
         <span class="material-symbols-outlined text-4xl text-accent">folder</span>
         <div>
-            <h4 class="text-2xl font-black font-mono tracking-wide">${folder.name.toUpperCase()}</h4>
+            <h4 class="text-2xl font-black font-mono tracking-wide">${escapeHtml(String(folder.name || '').toUpperCase())}</h4>
             <p class="text-[10px] text-secondary">ACCESS NESTED MODULES // FOLDER</p>
         </div>
     </div>
@@ -292,58 +315,57 @@ function createFileGridCard(file, idx) {
 
   const fileId = matchedDbRow ? matchedDbRow.id : 'storage-' + Math.random().toString(36).substr(2, 9);
   const title = matchedDbRow ? matchedDbRow.title : file.name.replace(/\.pdf$/i, '').replace(/_/g, ' ').replace(/%20/g, ' ');
-  const description = matchedDbRow ? matchedDbRow.description : 'Manually uploaded study notes module.';
-  const uploaderName = matchedDbRow ? matchedDbRow.uploader_name : 'System Upload';
+  const description = matchedDbRow ? (matchedDbRow.description || 'Manually uploaded study notes module.') : 'Manually uploaded study notes module.';
+  const uploaderName = matchedDbRow ? (matchedDbRow.uploader_name || 'Student') : 'System Upload';
 
   const { data: { publicUrl } } = supabase.storage
-      .from('study-materials')
-      .getPublicUrl(filePath);
+    .from('study-materials')
+    .getPublicUrl(filePath);
 
   const card = document.createElement('div');
   const isAlt = idx % 2 === 1;
-  const safeFileId = fileId.toString().replace(/\./g, '-');
 
   card.className = `file-card group relative p-10 border-2 transition-all duration-300 flex flex-col justify-between h-full min-h-[340px] cursor-default transform hover:-translate-y-1
                     ${isAlt ? 'bg-accent text-slate-950 border-accent' : 'bg-secondary text-primary border-primary'}`;
 
+  const safeTitle = escapeHtml(title);
   card.innerHTML = `
     <div class="relative z-10 h-full flex flex-col justify-between">
       <div>
         <div class="flex items-center justify-between mb-8">
-           <span class="text-[9px] font-black px-3 py-1 border-2 ${isAlt ? 'border-slate-950 text-slate-950' : 'border-accent text-accent'} uppercase tracking-widest">${fileExt}</span>
+           <span class="text-[9px] font-black px-3 py-1 border-2 ${isAlt ? 'border-slate-950 text-slate-950' : 'border-accent text-accent'} uppercase tracking-widest">${escapeHtml(fileExt)}</span>
            <span class="text-[9px] font-bold font-mono uppercase tracking-tighter ${isAlt ? 'text-slate-950/40' : 'text-secondary'}">0x${idx.toString(16).toUpperCase()}</span>
         </div>
         
         <div>
           <h5 class="text-3xl lg:text-4xl serif-display italic leading-tight mb-4 group-hover:underline decoration-accent decoration-3 transition-all truncate" 
-              title="${title.replace(/"/g, '&quot;')}"
-              style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${title}</h5>
+              title="${safeTitle}"
+              style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${safeTitle}</h5>
           <div class="flex items-center gap-2 mb-8">
             <span class="text-[40px] grayscale contrast-125">${getFileIcon(fileExt.toLowerCase())}</span>
           </div>
-          <p class="text-[10px] leading-relaxed uppercase opacity-80 mb-6">${description}</p>
-          <div class="text-[8px] font-mono tracking-wider opacity-60">UPLOADER: ${uploaderName.toUpperCase()}</div>
+          <p class="text-[10px] leading-relaxed uppercase opacity-80 mb-6">${escapeHtml(description)}</p>
+          <div class="text-[8px] font-mono tracking-wider opacity-60">UPLOADER: ${escapeHtml(String(uploaderName).toUpperCase())}</div>
         </div>
       </div>
 
       <div class="mt-8 pt-8 border-t-2 ${isAlt ? 'border-slate-950/10' : 'border-primary/10'} flex flex-col gap-4">
         <div class="flex gap-2">
-          <button onclick="window.viewMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}')"
+          <button type="button" data-action="inspect"
                   class="bg-primary text-primary px-3 py-3 flex-1 text-[9px] font-black uppercase tracking-widest hover:bg-accent hover:text-slate-950 hover:border-accent transition-all ${isAlt ? 'border border-slate-950/20' : 'border border-primary/20'} cursor-pointer">
             INSPECT
           </button>
-          <button onclick="window.shareMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}', ${matchedDbRow ? 'true' : 'false'})"
+          <button type="button" data-action="share"
                   class="bg-primary text-primary px-3 py-3 border border-primary/20 hover:border-accent hover:bg-accent hover:text-slate-950 text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer" title="Share Notes">
             SHARE
           </button>
-          <button id="like-${safeFileId}" 
-                  class="px-3 py-3 border-2 ${isAlt ? 'border-slate-950 text-slate-950 hover:bg-slate-950 hover:text-accent' : 'border-primary text-primary hover:bg-accent hover:text-slate-950 hover:border-accent'} text-[9px] font-black uppercase flex items-center justify-center gap-1 transition-all like-btn cursor-pointer"
-                  data-file-id="${fileId}">
+          <button type="button" data-action="like"
+                  class="px-3 py-3 border-2 ${isAlt ? 'border-slate-950 text-slate-950 hover:bg-slate-950 hover:text-accent' : 'border-primary text-primary hover:bg-accent hover:text-slate-950 hover:border-accent'} text-[9px] font-black uppercase flex items-center justify-center gap-1 transition-all like-btn cursor-pointer">
             <span class="material-symbols-outlined text-sm">favorite</span>
             <span class="like-count">...</span>
           </button>
         </div>
-        <button onclick="window.downloadMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}')"
+        <button type="button" data-action="download"
                 class="w-full bg-accent text-slate-950 py-3 text-[9px] font-black uppercase tracking-widest hover:bg-secondary hover:text-accent border-2 border-accent transition-all cursor-pointer">
           SYNCHRONIZE_DATA
         </button>
@@ -351,7 +373,11 @@ function createFileGridCard(file, idx) {
     </div>
   `;
 
-  initLikeButton(fileId, matchedDbRow ? true : false);
+  card.querySelector('[data-action="inspect"]').addEventListener('click', () => viewMaterial(publicUrl, title));
+  card.querySelector('[data-action="share"]').addEventListener('click', () => shareMaterial(publicUrl, title, !!matchedDbRow));
+  card.querySelector('[data-action="download"]').addEventListener('click', () => downloadMaterial(publicUrl, title));
+  const likeBtn = card.querySelector('[data-action="like"]');
+  initLikeButton(fileId, !!matchedDbRow, likeBtn);
 
   return card;
 }
@@ -362,39 +388,53 @@ function createFileListItem(file, idx) {
   const filePath = [storageClass, ...currentPath, file.name].join('/');
   const matchedDbRow = dbFilesLookup[filePath.toLowerCase()];
 
+  const fileId = matchedDbRow ? matchedDbRow.id : 'storage-' + Math.random().toString(36).substr(2, 9);
   const title = matchedDbRow ? matchedDbRow.title : file.name.replace(/\.pdf$/i, '').replace(/_/g, ' ').replace(/%20/g, ' ');
-  const uploaderName = matchedDbRow ? matchedDbRow.uploader_name : 'System Upload';
+  const uploaderName = matchedDbRow ? (matchedDbRow.uploader_name || 'Student') : 'System Upload';
 
   const { data: { publicUrl } } = supabase.storage
-      .from('study-materials')
-      .getPublicUrl(filePath);
+    .from('study-materials')
+    .getPublicUrl(filePath);
 
   const item = document.createElement('div');
   item.className = 'flex flex-col lg:flex-row items-start lg:items-center justify-between p-6 border-2 border-primary bg-secondary hover:border-accent hover:bg-accent/5 transition-all w-full gap-6 duration-300 transform hover:-translate-y-0.5';
 
+  const safeTitle = escapeHtml(title);
   item.innerHTML = `
     <div class="flex items-center gap-6 flex-1 w-full">
         <span class="text-4xl select-none">${getFileIcon(fileExt.toLowerCase())}</span>
         <div class="truncate flex-1">
-            <h4 class="text-2xl font-black font-mono tracking-wide truncate" title="${title.replace(/"/g, '&quot;')}">${title.toUpperCase()}</h4>
-            <p class="text-[10px] text-secondary">UPLOADER: ${uploaderName.toUpperCase()} // FORMAT: ${fileExt}</p>
+            <h4 class="text-2xl font-black font-mono tracking-wide truncate" title="${safeTitle}">${escapeHtml(String(title).toUpperCase())}</h4>
+            <p class="text-[10px] text-secondary">UPLOADER: ${escapeHtml(String(uploaderName).toUpperCase())} // FORMAT: ${escapeHtml(fileExt)}</p>
         </div>
     </div>
     <div class="flex flex-wrap items-center gap-4 w-full lg:w-auto justify-start lg:justify-end">
-        <button onclick="window.viewMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}')"
+        <button type="button" data-action="inspect"
                 class="px-4 py-2 border border-primary/20 hover:border-accent hover:bg-accent hover:text-slate-950 text-[9px] font-black uppercase transition-all cursor-pointer">
             INSPECT
         </button>
-        <button onclick="window.shareMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}', ${matchedDbRow ? 'true' : 'false'})"
+        <button type="button" data-action="share"
                 class="px-4 py-2 border border-primary/20 hover:border-accent hover:bg-accent hover:text-slate-950 text-[9px] font-black uppercase transition-all cursor-pointer">
             SHARE
         </button>
-        <button onclick="window.downloadMaterial('${publicUrl.replace(/'/g, "\\'")}', '${title.replace(/'/g, "\\'")}')"
+        <button type="button" data-action="like"
+                class="px-3 py-2 border border-primary/20 hover:border-accent hover:bg-accent hover:text-slate-950 text-[9px] font-black uppercase flex items-center gap-1 transition-all like-btn cursor-pointer">
+            <span class="material-symbols-outlined text-sm">favorite</span>
+            <span class="like-count">...</span>
+        </button>
+        <button type="button" data-action="download"
                 class="px-4 py-2 bg-accent text-slate-950 hover:bg-secondary hover:text-accent border border-accent text-[9px] font-black uppercase transition-all cursor-pointer">
             DOWNLOAD
         </button>
     </div>
   `;
+
+  item.querySelector('[data-action="inspect"]').addEventListener('click', () => viewMaterial(publicUrl, title));
+  item.querySelector('[data-action="share"]').addEventListener('click', () => shareMaterial(publicUrl, title, !!matchedDbRow));
+  item.querySelector('[data-action="download"]').addEventListener('click', () => downloadMaterial(publicUrl, title));
+  const likeBtn = item.querySelector('[data-action="like"]');
+  initLikeButton(fileId, !!matchedDbRow, likeBtn);
+
   return item;
 }
 
@@ -452,61 +492,65 @@ export function searchMaterials() {
   renderExplorerItems();
 }
 
-// Dynamic likes setup
-async function initLikeButton(fileId, isRegistered) {
-  setTimeout(async () => {
-    const safeId = fileId.replace(/\./g, '-');
-    const likeBtn = document.getElementById(`like-${safeId}`);
-    if (!likeBtn) return;
+// Dynamic likes setup receiving the exact button reference (#27)
+async function initLikeButton(fileId, isRegistered, likeBtn) {
+  if (!likeBtn) return;
 
-    const countEl = likeBtn.querySelector('.like-count');
+  const countEl = likeBtn.querySelector('.like-count');
 
-    if (!isRegistered) {
-      if (countEl) countEl.textContent = '0';
-      likeBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        showNotification('Likes only available for registered database nodes.', 'error');
-      });
-      return;
+  if (!isRegistered) {
+    if (countEl) countEl.textContent = '0';
+    likeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showNotification('Likes only available for registered database nodes.', 'error');
+    });
+    return;
+  }
+
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    const user = session?.user;
+
+    const { getLikeCount, hasLiked, toggleLike } = await import('./likes.js');
+    const { count } = await getLikeCount(fileId);
+    if (countEl) countEl.textContent = count || 0;
+
+    if (user) {
+      const isLiked = await hasLiked(fileId, user.id);
+      if (isLiked) {
+        likeBtn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
+      }
     }
 
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const user = session?.user;
-
-      const { getLikeCount, hasLiked, toggleLike } = await import('./likes.js');
-      const { count } = await getLikeCount(fileId);
-      if (countEl) countEl.textContent = count || 0;
-
-      if (user) {
-        const isLiked = await hasLiked(fileId, user.id);
-        if (isLiked) {
-          likeBtn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
-        }
+    likeBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!user) {
+        showNotification('Identification required for node sync.', 'error');
+        return;
       }
 
-      likeBtn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        if (!user) {
-          showNotification('Identification required for node sync.', 'error');
-          return;
-        }
-
+      likeBtn.disabled = true;
+      try {
         const res = await toggleLike(fileId, user.id);
+        if (res.busy) return;
         const { count: newCount } = await getLikeCount(fileId);
         if (countEl) countEl.textContent = newCount || 0;
 
         if (res.action === 'liked') {
           likeBtn.classList.add('bg-accent', 'text-slate-950', 'border-accent');
-        } else {
+        } else if (res.action === 'unliked') {
           likeBtn.classList.remove('bg-accent', 'text-slate-950', 'border-accent');
+        } else if (res.error) {
+          showNotification(res.error, 'error');
         }
-      });
-    } catch (err) {
-      console.error('Error loading likes component:', err);
-      if (countEl) countEl.textContent = '0';
-    }
-  }, 150);
+      } finally {
+        likeBtn.disabled = false;
+      }
+    });
+  } catch (err) {
+    console.error('Error loading likes component:', err);
+    if (countEl) countEl.textContent = '0';
+  }
 }
 
 // File icon selector
@@ -518,67 +562,59 @@ function getFileIcon(fileType) {
   return icons[fileType] || '📄';
 }
 
-// View material logic with telemetry
+// View material logic with URL validation and server-side telemetry (#7, #27, #31)
 export function viewMaterial(fileUrl, fileName) {
+  if (!isSafeSupabaseUrl(fileUrl)) {
+    showNotification('Blocked unsafe external resource URL.', 'error');
+    return;
+  }
+
   const link = document.createElement('a');
   link.href = fileUrl;
   link.target = '_blank';
+  link.rel = 'noopener noreferrer';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
 
   import('./supabase.js').then(async ({ supabase: supabaseClient }) => {
     const { data: { session } } = await supabaseClient.auth.getSession();
-    if (session?.user) {
-      const todayStr = new Date().toDateString();
-      let firstDay = localStorage.getItem('ns-first-day');
-      if (!firstDay) {
-        localStorage.setItem('ns-first-day', todayStr);
-        firstDay = todayStr;
-      }
-      if (firstDay === todayStr) {
-        const viewsToday = parseInt(localStorage.getItem('ns-first-day-views') || '0') + 1;
-        localStorage.setItem('ns-first-day-views', viewsToday.toString());
-        if (viewsToday >= 5) {
-          import('./rewards.js').then(({ awardBadgeDirect }) => {
-            awardBadgeDirect(session.user.id, 'speedy_notes');
-          });
-        }
-      }
-      
-      const views = parseInt(localStorage.getItem('ns-vault-views') || '0') + 1;
-      localStorage.setItem('ns-vault-views', views.toString());
-      if (views >= 10) {
-        import('./rewards.js').then(({ awardBadgeDirect }) => {
-          awardBadgeDirect(session.user.id, 'vault_visitor');
-        });
+    if (!session?.user) return;
+    const { data, error } = await supabaseClient.rpc('increment_vault_counter', { p_counter_type: 'view' });
+    if (!error && data?.success) {
+      const { checkAndAwardBadges } = await import('./rewards.js');
+      if (data.views >= 10 || data.first_day_views >= 5) {
+        await checkAndAwardBadges(session.user.id);
       }
     }
-  });
+  }).catch(() => { });
 }
 
-// Download material with telemetry
+// Download material with URL validation and server-side telemetry (#7, #27, #31)
 export function downloadMaterial(fileUrl, fileName) {
+  if (!isSafeSupabaseUrl(fileUrl)) {
+    showNotification('Blocked unsafe download URL.', 'error');
+    return;
+  }
+
   const link = document.createElement('a');
   link.href = fileUrl;
-  link.download = fileName;
+  link.download = fileName || 'material.pdf';
   link.target = '_blank';
+  link.rel = 'noopener noreferrer';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
 
   import('./supabase.js').then(async ({ supabase: supabaseClient }) => {
     const { data: { session } } = await supabaseClient.auth.getSession();
-    if (session?.user) {
-      const downloads = parseInt(localStorage.getItem('ns-vault-downloads') || '0') + 1;
-      localStorage.setItem('ns-vault-downloads', downloads.toString());
-      if (downloads >= 25) {
-        import('./rewards.js').then(({ awardBadgeDirect }) => {
-          awardBadgeDirect(session.user.id, 'vault_leecher');
-        });
-      }
+    if (!session?.user) return;
+    const { data, error } = await supabaseClient.rpc('increment_vault_counter', { p_counter_type: 'download' });
+    if (!error && data?.success && data.downloads >= 25) {
+      const { checkAndAwardBadges } = await import('./rewards.js');
+      await checkAndAwardBadges(session.user.id);
     }
-  });
+  }).catch(() => { });
 }
 
 // Share material with telemetry

@@ -1,5 +1,5 @@
 import { supabase } from './supabase.js';
-import { validate, firstError } from '/js/input-validator.js';
+import { validate, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
 
 /**
  * Add a new comment to a post
@@ -9,7 +9,6 @@ import { validate, firstError } from '/js/input-validator.js';
  * @param {string} text - The comment content
  */
 export async function addComment(postId, userId, name, text) {
-    // Strict schema validation
     const vResult = validate('COMMENT', { name, text, postId });
     if (!vResult.valid) {
         return { success: false, error: firstError(vResult) };
@@ -32,7 +31,7 @@ export async function addComment(postId, userId, name, text) {
         return { success: true, data };
     } catch (error) {
         console.error('Error adding comment:', error);
-        return { success: false, error: error.message };
+        return { success: false, error: getFriendlyErrorMessage(error, 'Failed to submit comment.') };
     }
 }
 
@@ -52,7 +51,7 @@ export async function getComments(postId) {
         return { success: true, data };
     } catch (error) {
         console.error('Error getting comments:', error);
-        return { success: false, error: error.message };
+        return { success: false, error: getFriendlyErrorMessage(error, 'Failed to load comments.') };
     }
 }
 
@@ -67,12 +66,12 @@ export async function deleteComment(commentId, userId) {
             .from('comments')
             .delete()
             .eq('id', commentId)
-            .eq('user_id', userId); // Ensure only owner can delete
+            .eq('user_id', userId);
 
         if (error) throw error;
         return { success: true, data };
     } catch (error) {
         console.error('Error deleting comment:', error);
-        return { success: false, error: error.message };
+        return { success: false, error: getFriendlyErrorMessage(error, 'Failed to delete comment.') };
     }
 }

@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
     <title>Study Vault // Swiss Brutalism</title>
 
     <!-- Custom Fonts -->
@@ -17,7 +17,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
 
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="/css/tailwind.css" />
 
     <!-- Custom CSS Base -->
     <link rel="stylesheet" href="/css/global.css">
@@ -96,16 +96,7 @@
 
     <!-- Scripts -->
 
-    <script type="module">
-        import { supabase } from '/js/supabase.js';
-
-        // Initialize study library via shared event
-        document.addEventListener('neurosync:auth-update', (e) => {
-            import('/js/study-library.js').then(module => {
-                module.initStudyLibrary();
-            });
-        });
-    </script>
+    <script type="module" src="/js/study-library-page.js"></script>
 </head>
 
 <body class="bg-primary text-primary selection:bg-[var(--accent-signal)] selection:text-slate-950">
@@ -172,8 +163,7 @@
                             <label for="search-input"
                                 class="block text-[9px] tracking-[0.8em] font-black uppercase text-accent mb-8 italic">Query_Vault_Database</label>
                             <input type="text" id="search-input" placeholder="INITIATE SEARCH..."
-                                class="w-full bg-transparent border-b-4 border-primary text-5xl lg:text-7xl font-black text-primary placeholder:text-secondary/20 focus:border-accent outline-none transition-all rounded-none serif-display p-0 pb-6 uppercase"
-                                onkeyup="searchMaterials()">
+                                class="w-full bg-transparent border-b-4 border-primary text-5xl lg:text-7xl font-black text-primary placeholder:text-secondary/20 focus:border-accent outline-none transition-all rounded-none serif-display p-0 pb-6 uppercase">
                             <div class="mt-4 flex gap-4 overflow-x-auto pb-4 no-scrollbar">
                                 <span class="text-[10px] text-muted font-mono whitespace-nowrap">PARAMS: [SUBJECT, CLASS, AUTHOR, FOLDER]</span>
                             </div>
@@ -185,12 +175,12 @@
                                 <div class="flex flex-col gap-4 items-start lg:items-end">
                                     <div class="text-[9px] tracking-[0.5em] font-black uppercase text-muted text-[10px]">Topology</div>
                                     <div class="flex gap-2">
-                                        <button id="view-toggle-grid" onclick="setTopology('grid')"
+                                        <button type="button" id="view-toggle-grid"
                                             class="p-4 border-2 border-accent text-slate-950 bg-accent transition-all font-black"
                                             title="Grid Topology">
                                             <span class="material-symbols-outlined text-base block">grid_view</span>
                                         </button>
-                                        <button id="view-toggle-list" onclick="setTopology('list')"
+                                        <button type="button" id="view-toggle-list"
                                             class="p-4 border-2 border-primary text-primary bg-transparent transition-all font-black"
                                             title="List Topology">
                                             <span class="material-symbols-outlined text-base block">list</span>
@@ -199,7 +189,7 @@
                                 </div>
                                 <div class="flex flex-col gap-4 items-start lg:items-end">
                                     <div class="text-[9px] tracking-[0.5em] font-black uppercase text-muted text-[10px]">Navigation</div>
-                                    <button id="back-button" onclick="navigateUp()"
+                                    <button type="button" id="back-button"
                                         class="px-6 py-3 border-2 border-primary text-[10px] font-black uppercase tracking-widest transition-all bg-transparent text-primary hover:bg-accent hover:text-slate-950 hover:border-accent disabled:opacity-30 disabled:pointer-events-none flex items-center gap-2 cursor-pointer" disabled>
                                         <span class="material-symbols-outlined text-sm">arrow_upward</span>
                                         UP_LEVEL

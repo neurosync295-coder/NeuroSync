@@ -77,15 +77,18 @@ const TABS = {
   challenges: { btn: 'tab-challenges', content: 'content-challenges', load: loadChallengesTab }
 };
 
-// Creates an avatar <div> using DOM API — never injects photo_url into innerHTML.
+// Creates an avatar <div> using DOM API — uses <img> instead of CSS url(...) to prevent style injection.
 // sizeClass e.g. 'size-10', 'size-12', 'size-8'
 function createAvatarDiv(photoUrl, sizeClass) {
   const div = document.createElement('div');
-  div.className = `${sizeClass} border border-primary rounded-none`;
+  div.className = `${sizeClass} border border-primary rounded-none overflow-hidden`;
 
   if (isSafeImageUrl(photoUrl)) {
-    div.classList.add('bg-cover', 'bg-center');
-    div.style.backgroundImage = `url('${photoUrl}')`;
+    const img = document.createElement('img');
+    img.src = photoUrl;
+    img.alt = 'User Avatar';
+    img.className = 'w-full h-full object-cover';
+    div.appendChild(img);
   } else {
     div.classList.add('flex', 'items-center', 'justify-center', 'text-accent');
     div.innerHTML = '<span class="material-symbols-outlined text-md">person</span>';
@@ -302,7 +305,7 @@ function setupRealtimeNotifications(myId) {
       updateTabBadges().catch(err => console.warn('Badge update error:', err));
       if (activeChatFriendId === payload.new.sender_id) {
         appendChatBubble(payload.new, true);
-        supabase.from('chat_messages').update({ is_read: true }).eq('id', payload.new.id).then();
+        supabase.rpc('mark_chat_messages_read', { p_friend_id: payload.new.sender_id }).then();
       }
     })
     .on('postgres_changes', {
@@ -430,9 +433,9 @@ async function searchUsers(query) {
   const safeQuery = query.trim();
 
   try {
-    // Search username or uid excluding self (#58)
+    // Search username or uid excluding self (#58, #2 public_profiles)
     const { data: results, error } = await supabase
-      .from('profiles')
+      .from('public_profiles')
       .select('id, first_name, last_name, username, uid, photo_url, role')
       .neq('id', myProfile.id)
       .or(`username.ilike.%${safeQuery}%,uid.eq.${safeQuery.toUpperCase()}`)
@@ -551,7 +554,7 @@ async function loadLeaderboard() {
       const userIds = rewards.map(r => r.user_id);
       const [profRes, badgeRes, friendRes] = await Promise.all([
         supabase
-          .from('profiles')
+          .from('public_profiles')
           .select('id, first_name, last_name, photo_url, username, role, uid')
           .in('id', userIds),
         supabase
@@ -771,7 +774,7 @@ async function loadIncomingRequests() {
 
     const senderIds = requests.map(r => r.sender_id);
     const { data: profiles, error: profErr } = await supabase
-      .from('profiles')
+      .from('public_profiles')
       .select('id, first_name, last_name, photo_url, username, uid, role')
       .in('id', senderIds);
 
@@ -861,7 +864,7 @@ async function loadFriendsList() {
     // Collect opponent profiles
     const opponentIds = friends.map(f => f.sender_id === myProfile.id ? f.receiver_id : f.sender_id);
     const { data: profiles, error: profErr } = await supabase
-      .from('profiles')
+      .from('public_profiles')
       .select('id, first_name, last_name, photo_url, username, uid, role')
       .in('id', opponentIds);
 
@@ -1057,7 +1060,7 @@ async function loadChatFriends(skipAutoOpen = false) {
 
       const oppIds = friendRows.map(f => f.sender_id === myProfile.id ? f.receiver_id : f.sender_id);
       const { data: profRows } = await supabase
-        .from('profiles')
+        .from('public_profiles')
         .select('id, first_name, last_name, photo_url, username, role')
         .in('id', oppIds);
 
@@ -1184,11 +1187,15 @@ async function establishChatConnection(friendId, friendProfile) {
   if (roleHeader) roleHeader.textContent = `@${friendProfile.username || 'user'} // ${friendProfile.role || 'Student'}`;
 
   if (avatarHeader) {
+    avatarHeader.style.backgroundImage = 'none';
+    avatarHeader.innerHTML = '';
     if (isSafeImageUrl(friendProfile.photo_url)) {
-      avatarHeader.style.backgroundImage = `url('${friendProfile.photo_url}')`;
-      avatarHeader.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = friendProfile.photo_url;
+      img.alt = 'Chat Avatar';
+      img.className = 'w-full h-full object-cover';
+      avatarHeader.appendChild(img);
     } else {
-      avatarHeader.style.backgroundImage = 'none';
       avatarHeader.textContent = friendProfile.first_name ? friendProfile.first_name[0] : 'U';
     }
   }
@@ -1223,13 +1230,9 @@ async function loadChatMessageHistory(friendId, loadMore = false) {
 
     if (error) throw error;
 
-    // Await mark-as-read BEFORE rendering (#19, #95)
+    // Await mark-as-read RPC BEFORE rendering (#5, #19, #95)
     const { error: markError } = await supabase
-      .from('chat_messages')
-      .update({ is_read: true })
-      .eq('sender_id', friendId)
-      .eq('receiver_id', myProfile.id)
-      .eq('is_read', false);
+      .rpc('mark_chat_messages_read', { p_friend_id: friendId });
 
     if (markError) {
       console.warn('Failed to mark messages as read:', markError);
@@ -1292,8 +1295,8 @@ function appendChatBubble(msg, isIncoming, options = {}) {
   let contentHTML = '';
   if (msg.type === 'text' || msg.type === 'emoji') {
     contentHTML = `<div class="px-4 py-3 border text-sm leading-relaxed rounded-none font-mono ${isIncoming
-        ? 'bg-secondary/40 border-primary text-primary'
-        : 'bg-accent/5 border-accent text-primary'
+      ? 'bg-secondary/40 border-primary text-primary'
+      : 'bg-accent/5 border-accent text-primary'
       }">${escapeHtml(msg.content)}</div>`;
   } else if (msg.type === 'image') {
     if (isSafeChatFileRef(msg.file_url)) {
@@ -1355,7 +1358,7 @@ async function loadPrivateChatMedia(storagePath, imageElementId) {
     const img = document.getElementById(imageElementId);
     if (img) {
       img.src = objUrl;
-      img.onclick = () => window.open(objUrl, '_blank');
+      img.onclick = () => window.open(objUrl, '_blank', 'noopener,noreferrer');
     }
   } catch (err) {
     console.error('Private media load failure:', err);
@@ -1404,7 +1407,7 @@ function setupChatRealtimeSubscription(friendId) {
     }, (payload) => {
       if (activeChatFriendId === friendId) {
         appendChatBubble(payload.new, true);
-        supabase.from('chat_messages').update({ is_read: true }).eq('id', payload.new.id).then();
+        supabase.rpc('mark_chat_messages_read', { p_friend_id: friendId }).then();
       }
     })
     .subscribe();
@@ -1455,6 +1458,18 @@ async function transmitChatMessage(text) {
 
   if (!friendId) {
     showBrutalistToast('Select a friend node before sending a message.', 'info');
+    return;
+  }
+
+  // Client + authoritative server rate limit on chat messages (R1)
+  const rlCheck = checkRateLimit('AUTHENTICATED', myId, true);
+  if (!rlCheck.allowed) {
+    showBrutalistToast(rlCheck.message, 'error');
+    return;
+  }
+  const srvCheck = await checkServerRateLimit('social', myId);
+  if (!srvCheck.allowed) {
+    showBrutalistToast(srvCheck.message, 'error');
     return;
   }
 
@@ -1573,7 +1588,7 @@ async function loadChallengeFriendSelect() {
     }
 
     const { data: profiles } = await supabase
-      .from('profiles')
+      .from('public_profiles')
       .select('id, first_name, last_name, username')
       .in('id', opponentIds);
 
@@ -1682,7 +1697,7 @@ async function loadIncomingChallenges() {
 
     const creatorIds = challenges.map(c => c.creator_id);
     const { data: profiles, error: profErr } = await supabase
-      .from('profiles')
+      .from('public_profiles')
       .select('id, first_name, last_name, username')
       .in('id', creatorIds);
 
@@ -1772,7 +1787,7 @@ async function loadActiveChallenges() {
 
     const userIds = Array.from(new Set(challenges.flatMap(c => [c.creator_id, c.competitor_id])));
     const { data: profiles, error: profErr } = await supabase
-      .from('profiles')
+      .from('public_profiles')
       .select('id, first_name, last_name, username')
       .in('id', userIds);
 
@@ -1854,9 +1869,12 @@ async function loadActiveChallenges() {
 
         <!-- Cancel option -->
         <div class="mt-4 pt-2 border-t border-primary/10 flex justify-end">
-          <button onclick="window.cancelChallengeDirect('${c.id}')" class="text-[8px] font-bold text-red-500 hover:text-white uppercase tracking-widest hover:underline">Cancel Challenge</button>
+          <button type="button" data-cancel-challenge="${escapeHtml(c.id)}" class="text-[8px] font-bold text-red-500 hover:text-white uppercase tracking-widest hover:underline">Cancel Challenge</button>
         </div>
       `;
+      div.querySelector('[data-cancel-challenge]')?.addEventListener('click', () => {
+        window.cancelChallengeDirect(c.id);
+      });
       container.appendChild(div);
     });
   } catch (err) {
@@ -1886,7 +1904,7 @@ async function loadChallengesHistory() {
 
     const userIds = Array.from(new Set(challenges.flatMap(c => [c.creator_id, c.competitor_id])));
     const { data: profiles, error: profErr } = await supabase
-      .from('profiles')
+      .from('public_profiles')
       .select('id, first_name, last_name, username')
       .in('id', userIds);
 
@@ -1955,34 +1973,12 @@ async function loadChallengesHistory() {
 
 window.acceptChallengeDirect = async (challengeId, creatorId) => {
   try {
-    // Get challenge duration parameter
-    const { data: challenge } = await supabase
-      .from('challenges')
-      .select('duration')
-      .eq('id', challengeId)
-      .single();
-
-    // Map duration periods to end date
-    const durationDays = { '3days': 3, '1week': 7, '2weeks': 14, '1month': 30 };
-    const days = durationDays[challenge.duration] || 7;
-
-    const start = new Date();
-    const end = new Date();
-    end.setDate(start.getDate() + days);
-
-    const { error } = await supabase
-      .from('challenges')
-      .update({
-        status: 'active',
-        start_date: start.toISOString(),
-        end_date: end.toISOString(),
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', challengeId);
+    const { error } = await supabase.rpc('accept_challenge', {
+      p_challenge_id: challengeId
+    });
 
     if (error) throw error;
 
-    // Notify creator
     await supabase.from('notifications').insert({
       user_id: creatorId,
       message: `${myProfile.first_name} ${myProfile.last_name} accepted your challenge invitation! The competition has begun.`,
@@ -2000,13 +1996,9 @@ window.acceptChallengeDirect = async (challengeId, creatorId) => {
 
 window.rejectChallengeDirect = async (challengeId, creatorId) => {
   try {
-    const { error } = await supabase
-      .from('challenges')
-      .update({
-        status: 'rejected',
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', challengeId);
+    const { error } = await supabase.rpc('reject_challenge', {
+      p_challenge_id: challengeId
+    });
 
     if (error) throw error;
 
@@ -2028,13 +2020,9 @@ window.rejectChallengeDirect = async (challengeId, creatorId) => {
 window.cancelChallengeDirect = async (challengeId) => {
   if (!confirm('Are you sure you want to cancel this active challenge? The progress will be lost.')) return;
   try {
-    const { error } = await supabase
-      .from('challenges')
-      .update({
-        status: 'canceled',
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', challengeId);
+    const { error } = await supabase.rpc('cancel_challenge', {
+      p_challenge_id: challengeId
+    });
 
     if (error) throw error;
 

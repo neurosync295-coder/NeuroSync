@@ -1,15 +1,32 @@
-import { supabase } from '/js/supabase.js';
-import { checkAuthRateLimit, recordAttempt, resetOnSuccess, checkServerRateLimit } from '/js/rate-limiter.js';
-import { validate, firstError } from '/js/input-validator.js';
+import { supabase } from './supabase.js';
+import { checkAuthRateLimit, recordAttempt, resetOnSuccess, checkServerRateLimit } from './rate-limiter.js';
+import { validate, firstError } from './input-validator.js';
 
 // DOM elements
 const authForm = document.getElementById('auth-form');
 const googleSignInButton = document.getElementById('google-signin');
 
+// Surface any OAuth redirect errors returned in query/hash on page load
+(function showOAuthRedirectError() {
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const oauthErr = searchParams.get('error_description') || hashParams.get('error_description') || searchParams.get('error') || hashParams.get('error');
+  if (oauthErr && window.authPage) {
+    window.authPage.showError(decodeURIComponent(oauthErr.replace(/\+/g, ' ')));
+  }
+})();
+
 // Google Sign-In functionality (Supabase OAuth)
 if (googleSignInButton) {
+  window.__neurosyncGoogleReady = true;
   googleSignInButton.addEventListener('click', async () => {
+    const labelSpan = googleSignInButton.querySelector('span');
+    const originalLabel = labelSpan ? labelSpan.textContent : 'Google';
     googleSignInButton.disabled = true;
+    googleSignInButton.style.opacity = '0.7';
+    if (labelSpan) labelSpan.textContent = 'Connecting...';
+
+    let redirecting = false;
     try {
       if (window.authPage) window.authPage.clearError();
 
@@ -20,51 +37,40 @@ if (googleSignInButton) {
         return;
       }
 
-      // Server-side rate limit check (authoritative)
+      // Server-side rate limit check (authoritative when deployed, fast fail-open otherwise)
       const srvCheck = await checkServerRateLimit('auth', null);
       if (!srvCheck.allowed) {
         if (window.authPage) window.authPage.showError(srvCheck.message);
         return;
       }
 
-      // Check if running inside Capacitor native app
-      const isCapacitor = window.Capacitor && window.Capacitor.Plugins;
+      // Resolve dashboard redirect relative to current location so subpaths & root both work
+      const redirectTo = new URL('dashboard.html', window.location.href).href;
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo }
+      });
 
-      if (isCapacitor) {
-        const { Browser } = window.Capacitor.Plugins;
+      if (error) throw error;
+      if (!data?.url) throw new Error('OAuth URL not received. Please try again.');
 
-        // 1. Request OAuth URL from Supabase with deep link redirect, skipping redirect in the WebView
-        const { data, error } = await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: 'com.neurosync.app://auth-callback',
-            skipBrowserRedirect: true
-          }
-        });
-
-        if (error) throw error;
-        if (!data?.url) throw new Error('OAuth URL not received. Please try again.');
-
-        // 2. Open the Google Consent Screen in the System Browser / Custom Tab
-        await Browser.open({ url: data.url });
-      } else {
-        // Standard Web Login Redirect
-        const { data, error } = await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: window.location.origin + '/html/dashboard.html'
-          }
-        });
-
-        if (error) throw error;
-        if (!data?.url) throw new Error('OAuth URL not received. Please try again.');
-      }
+      redirecting = true;
+      // Fallback if WebView or browser did not immediately trigger navigation inside signInWithOAuth
+      setTimeout(() => {
+        if (document.visibilityState === 'visible') {
+          window.location.assign(data.url);
+        }
+      }, 150);
     } catch (error) {
       console.error('Google sign-in error:', error);
       recordAttempt('AUTH', null, true);
       if (window.authPage) window.authPage.showError(mapAuthError(error));
     } finally {
-      googleSignInButton.disabled = false;
+      if (!redirecting) {
+        googleSignInButton.disabled = false;
+        googleSignInButton.style.opacity = '';
+        if (labelSpan) labelSpan.textContent = originalLabel;
+      }
     }
   });
 }
@@ -90,7 +96,7 @@ if (authForm) {
 
     const email = document.getElementById('email').value.trim();
     const password = document.getElementById('password').value;
-    const nameInput = document.getElementById('name'); // Hoisted before branching (#11)
+    const nameInput = document.getElementById('display-name') || document.getElementById('name'); // Hoisted before branching (#11)
 
     if (!email || !password) {
       if (window.authPage) window.authPage.showError('Please fill in all required fields.');
@@ -181,6 +187,47 @@ if (authForm) {
       if (window.authPage) window.authPage.showError(mapAuthError(error));
     } finally {
       if (window.authPage) window.authPage.setLoading(false);
+    }
+  });
+}
+
+// Forgot Password Handler (#24)
+const forgotLink = document.getElementById('forgot-link');
+if (forgotLink) {
+  forgotLink.addEventListener('click', async (e) => {
+    e.preventDefault();
+    if (window.authPage) window.authPage.clearError();
+
+    const email = document.getElementById('email')?.value.trim() || '';
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (window.authPage) window.authPage.showError('Enter your registered email address first, then click Forgot Password.');
+      return;
+    }
+
+    const rlCheck = checkAuthRateLimit(email);
+    if (!rlCheck.allowed) {
+      if (window.authPage) window.authPage.showError(rlCheck.message);
+      return;
+    }
+
+    const srvCheck = await checkServerRateLimit('auth', email);
+    if (!srvCheck.allowed) {
+      if (window.authPage) window.authPage.showError(srvCheck.message);
+      return;
+    }
+
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: new URL('auth.html', window.location.href).href,
+      });
+      if (error) throw error;
+      if (window.authPage) {
+        window.authPage.showError('Password reset instructions sent. Check your inbox.');
+      }
+    } catch (error) {
+      console.error('Password reset error:', error);
+      recordAttempt('AUTH', email, true);
+      if (window.authPage) window.authPage.showError(mapAuthError(error));
     }
   });
 }

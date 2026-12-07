@@ -7,6 +7,17 @@
 const SIDEMENU_SCRIPT_SRC = document.currentScript ? document.currentScript.src : '';
 const SIDEMENU_SCRIPT_BASE = SIDEMENU_SCRIPT_SRC.substring(0, SIDEMENU_SCRIPT_SRC.lastIndexOf('/') + 1);
 
+function isSafeImageUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    if (/[\s'"()\\<>\x00-\x1F\x7F]/.test(url)) return false;
+    try {
+        const parsed = new URL(url);
+        return parsed.protocol === 'https:' && !parsed.username && !parsed.password && parsed.hostname === 'wpluzesjitwmklpwvqlv.supabase.co';
+    } catch {
+        return false;
+    }
+}
+
 // Global Exposure for Sequential Init
 window.initSideMenuInteractivity = () => {
     console.log('[SideMenu] Interactivity Setup Triggered');
@@ -41,7 +52,7 @@ const renderSideMenu = () => {
                     <span class="material-symbols-outlined text-sm">close</span>
                 </button>
                 <!-- User Profile Box -->
-                <div id="side-profile-box" onclick="window.location.href='/html/profile.html'"
+                <div id="side-profile-box"
                     class="flex items-center gap-3 mb-8 p-4 bg-[#161618] border border-[#27272A] cursor-pointer transition-all hover:bg-[#1C1C1E] hover:border-[var(--accent-signal,#F97316)]/30">
                     <div class="bg-center bg-no-repeat aspect-square bg-cover rounded-none size-12 border border-[#27272A]"
                         id="side-profile-photo">
@@ -95,7 +106,7 @@ const renderSideMenu = () => {
 
                 <!-- Sign Out Button at Bottom -->
                 <div class="mt-auto pt-4 border-t border-[#27272A]">
-                    <a href="#" onclick="if(typeof signOut === 'function') { signOut(); } else { window.location.href='${htmlPfx}auth.html'; }" 
+                    <a href="#" id="side-signout-btn"
                        class="nav-item flex items-center gap-3 px-4 py-3 text-[#A1A1AA] hover:bg-red-500/10 hover:text-red-400 transition-colors group/signout">
                         <span class="material-symbols-outlined text-red-400 group-hover/signout:scale-110 transition-transform">logout</span>
                         <span>Sign Out</span>
@@ -200,6 +211,27 @@ function setupMobileMenu() {
     if (closeBtn) closeBtn.onclick = toggleMenu;
     if (overlay) overlay.onclick = toggleMenu;
 
+    const sideProfileBox = document.getElementById('side-profile-box');
+    if (sideProfileBox && !sideProfileBox.dataset.bound) {
+        sideProfileBox.dataset.bound = 'true';
+        sideProfileBox.addEventListener('click', () => {
+            window.location.href = '/html/profile.html';
+        });
+    }
+
+    const sideSignoutBtn = document.getElementById('side-signout-btn');
+    if (sideSignoutBtn && !sideSignoutBtn.dataset.bound) {
+        sideSignoutBtn.dataset.bound = 'true';
+        sideSignoutBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (typeof window.signOut === 'function') {
+                window.signOut();
+            } else {
+                window.location.href = '/html/auth.html';
+            }
+        });
+    }
+
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && sideMenu && !sideMenu.classList.contains('-translate-x-full')) {
             toggleMenu();
@@ -236,9 +268,9 @@ function highlightActiveLink() {
 
         link.classList.remove('active-link');
 
-        // Match against href or data-path
-        const matchesPage = (href === page || dataPath === page);
-        const matchesFull = (href === (page + currentHash) || dataPath === (page + currentHash));
+        // Match against href or data-path (#31)
+        const matchesPage = (href === page || href === `/html/${page}` || dataPath === page);
+        const matchesFull = (href === (page + currentHash) || href === `/html/${page}${currentHash}` || dataPath === (page + currentHash));
 
         if (matchesPage || matchesFull) {
             link.classList.add('active-link');
@@ -249,7 +281,7 @@ function highlightActiveLink() {
 
     // Special case for dashboard root
     if (!page || page === 'index.html') {
-        const dashLink = document.querySelector('a[href="dashboard.html"]');
+        const dashLink = document.querySelector('#side-menu nav a[data-path="dashboard.html"]');
         if (dashLink) dashLink.classList.add('active-link');
     }
 }
@@ -303,12 +335,15 @@ async function updateSidebarFromSupabase(supabase, user) {
         if (sideClass) sideClass.textContent = p.class_grade || (user ? 'Student' : 'Not Connected');
 
         if (sidePhoto) {
+            sidePhoto.style.backgroundImage = 'none';
+            sidePhoto.innerHTML = '';
             if (isSafeImageUrl(p.photo_url)) {
-                sidePhoto.style.backgroundImage = `url("${p.photo_url}")`;
-                sidePhoto.innerHTML = '';
+                const img = document.createElement('img');
+                img.src = p.photo_url;
+                img.alt = 'Profile Avatar';
+                img.className = 'w-full h-full object-cover';
+                sidePhoto.appendChild(img);
             } else {
-                sidePhoto.style.backgroundImage = 'none';
-                sidePhoto.innerHTML = '';
                 const icon = document.createElement('span');
                 icon.className = 'material-symbols-outlined text-xl text-[var(--primary-color)] flex items-center justify-center w-full h-full';
                 icon.textContent = 'person';
@@ -349,9 +384,10 @@ async function updateSidebarFromSupabase(supabase, user) {
                 if (themeLink) themeLink.remove();
             }
 
-            if (p.role === 'Teacher' && !document.querySelector('a[href="teacher-dashboard.html"]')) {
+            if (p.role === 'Teacher' && !document.querySelector('a[data-path="teacher-dashboard.html"]')) {
                 const teacherLink = document.createElement('a');
-                teacherLink.href = 'teacher-dashboard.html';
+                teacherLink.href = '/html/teacher-dashboard.html';
+                teacherLink.setAttribute('data-path', 'teacher-dashboard.html');
                 teacherLink.className = 'nav-item';
 
                 const icon = document.createElement('span');
@@ -367,9 +403,10 @@ async function updateSidebarFromSupabase(supabase, user) {
                 nav.insertBefore(teacherLink, nav.children[1]);
                 highlightActiveLink();
             }
-            if (p.role === 'Admin' && !document.querySelector('a[href="admin.html"]')) {
+            if (p.role === 'Admin' && !document.querySelector('a[data-path="admin.html"]')) {
                 const adminLink = document.createElement('a');
-                adminLink.href = 'admin.html';
+                adminLink.href = '/html/admin.html';
+                adminLink.setAttribute('data-path', 'admin.html');
                 adminLink.className = 'nav-item';
 
                 const icon = document.createElement('span');

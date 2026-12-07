@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>NeuroSync - AI-Powered Focus & Mental Wellbeing Companion</title>
 
   <!-- Fonts -->
@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
 
   <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link rel="stylesheet" href="/css/tailwind.css" />
 
   <!-- Custom CSS -->
   <link rel="stylesheet" href="/css/global.css">
@@ -90,11 +90,10 @@
         </p>
         <div class="flex flex-col gap-6 mb-10">
           <div id="logged-out-actions" class="flex gap-4">
-            <button class="obsidian-button obsidian-button-primary" onclick="window.openAuthModal()">
+            <button type="button" data-action="open-auth" class="obsidian-button obsidian-button-primary">
               Start Syncing
             </button>
-            <button class="obsidian-button"
-              onclick="document.getElementById('focus-timer').scrollIntoView({behavior: 'smooth'})">
+            <button type="button" data-action="scroll-target" data-target="focus-timer" class="obsidian-button">
               Explore Engine
             </button>
           </div>
@@ -107,8 +106,7 @@
               <a href="/html/dashboard.html" class="obsidian-button obsidian-button-primary !py-2 !px-6">
                 Go to Dashboard
               </a>
-              <button class="obsidian-button !py-2 !px-6"
-                onclick="document.getElementById('activity-relay').scrollIntoView({behavior: 'smooth'})">
+              <button type="button" data-action="scroll-target" data-target="activity-relay" class="obsidian-button !py-2 !px-6">
                 View Activity
               </button>
             </div>
@@ -228,11 +226,11 @@
           <div class="flip-unit" id="min-unit">
             <div class="flip-unit-digits">
               <div class="flip-card" id="min-tens">
-                <div class="flip-card-top"><span>1</span></div>
-                <div class="flip-card-bottom"><span>1</span></div>
+                <div class="flip-card-top"><span>2</span></div>
+                <div class="flip-card-bottom"><span>2</span></div>
                 <div class="flip-card-leaf">
-                  <div class="flip-card-leaf-front"><span>1</span></div>
-                  <div class="flip-card-leaf-back"><span>1</span></div>
+                  <div class="flip-card-leaf-front"><span>2</span></div>
+                  <div class="flip-card-leaf-back"><span>2</span></div>
                 </div>
               </div>
               <div class="flip-card" id="min-ones">
@@ -286,12 +284,12 @@
             </button>
           </div>
 
-          <!-- Duration Presets -->
+          <!-- Duration Presets (#29 aligned 25 Min) -->
           <div class="timer-hide-on-active flex flex-wrap justify-center gap-4 max-w-lg mx-auto mb-6">
-            <button id="time-15" class="sync-preset active-preset">
+            <button id="time-15" class="sync-preset">
               15 Min
             </button>
-            <button id="time-25" class="sync-preset">
+            <button id="time-25" class="sync-preset active-preset">
               25 Min
             </button>
             <button id="time-30" class="sync-preset">
@@ -300,6 +298,25 @@
             <button id="time-45" class="sync-preset">
               45 Min
             </button>
+          </div>
+
+          <!-- Subject Selector (R2) -->
+          <div class="timer-hide-on-active max-w-xs mx-auto mb-4">
+            <select id="focus-subject-select"
+              class="w-full px-3 py-2 bg-[#0D0D0E] border border-[var(--bg-graphite)] text-primary text-xs font-mono uppercase tracking-wider focus:outline-none focus:border-[var(--accent-signal)]">
+              <option value="">Subject: General Focus</option>
+              <option value="Mathematics">Mathematics</option>
+              <option value="Physics">Physics</option>
+              <option value="Chemistry">Chemistry</option>
+              <option value="Biology">Biology</option>
+              <option value="History">History</option>
+              <option value="Geography">Geography</option>
+              <option value="Economics">Economics</option>
+              <option value="English">English</option>
+              <option value="Computer Science">Computer Science</option>
+              <option value="Sociology">Sociology</option>
+              <option value="Psychology">Psychology</option>
+            </select>
           </div>
 
           <!-- Custom Timer Input -->
@@ -409,10 +426,9 @@
               </div>
 
               <div class="flex gap-4">
-                <button class="obsidian-button obsidian-button-primary w-full justify-center"
-                  onclick="window.openAuthModal()">
+                <a href="/html/dashboard.html" class="obsidian-button obsidian-button-primary w-full justify-center">
                   Start Your Evolution
-                </button>
+                </a>
               </div>
             </div>
           </div>
@@ -550,7 +566,6 @@
           </div>
         </div>
       </div>
-      </div>
     </section>
 
     <!-- Activity Relay Section (Visible only when logged in) -->
@@ -624,21 +639,13 @@
     </div>
 
     <audio id="rain-sound" loop preload="none">
-      <source src="https://www.soundjay.com/misc/sounds/rain-03.mp3" type="audio/mpeg">
+      <source src="/assets/audio/rain.mp3" type="audio/mpeg">
     </audio>
     <audio id="nature-sound" loop preload="none">
-      <source src="https://www.soundjay.com/misc/sounds/forest-ambience.mp3" type="audio/mpeg">
+      <source src="/assets/audio/nature.mp3" type="audio/mpeg">
     </audio>
     <audio id="white-noise-sound" loop preload="none">
-      <source src="https://www.soundjay.com/misc/sounds/white-noise.mp3" type="audio/mpeg">
-    </audio>
-
-    <!-- Gamified Quest Sounds -->
-    <audio id="spell-cast-sound" preload="auto">
-      <source src="https://www.soundjay.com/misc/sounds/magic-chime-01.mp3" type="audio/mpeg">
-    </audio>
-    <audio id="quest-complete-sound" preload="auto">
-      <source src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" type="audio/mpeg">
+      <source src="/assets/audio/white-noise.mp3" type="audio/mpeg">
     </audio>
   </div>
 
@@ -688,7 +695,5 @@
   <script type="module" src="/js/index.js"></script>
   <script type="module" src="/js/fullscreen.js"></script>
 </body>
-
-</html>
 
 </html>

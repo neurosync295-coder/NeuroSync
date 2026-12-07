@@ -5,7 +5,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect" />
   <link
     href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap"
@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
   <title>Profile - NeuroSync</title>
   <link href="data:image/x-icon;base64," rel="icon" type="image/x-icon" />
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link rel="stylesheet" href="/css/tailwind.css" />
   <link rel="stylesheet" href="/css/global.css" />
   <link rel="stylesheet" href="/css/mobile-optimizations.css" />
   <script src="/js/sidemenu.js"></script>
@@ -162,15 +162,15 @@
                       Level</label>
                   </div>
 
-                  <!-- Brutalist Select -->
+                  <!-- Read-only Role Display (#1, #25) -->
                   <div class="relative group md:col-span-2 mt-4 pt-4 border-t border-dashed border-primary">
                     <p class="text-[10px] uppercase font-bold tracking-[0.2em] text-muted mb-4 opacity-70">System
-                      Privileges</p>
+                      Privileges (Managed by Administrator)</p>
                     <select id="role" disabled
-                      class="block w-full bg-transparent border-l-4 border-y-0 border-r-0 border-primary text-primary text-xl px-4 py-3 focus:outline-none focus:ring-0 focus:border-accent peer disabled:text-muted transition-colors appearance-none cursor-pointer">
+                      class="block w-full bg-transparent border-l-4 border-y-0 border-r-0 border-primary text-muted text-xl px-4 py-3 focus:outline-none focus:ring-0 peer disabled:text-muted appearance-none cursor-not-allowed">
                       <option value="Student" class="bg-secondary text-primary">Student User</option>
                       <option value="Teacher" class="bg-secondary text-primary">Teacher Admin</option>
-                      <option value="Parent" class="bg-secondary text-primary">Parent Observer</option>
+                      <option value="Admin" class="bg-secondary text-primary">Administrator</option>
                     </select>
                   </div>
 
@@ -210,82 +210,7 @@
 
   <!-- UI Logic -->
   <script type="module" src="/js/profile.js"></script>
-  <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      const editBtn = document.getElementById('edit-button');
-      const saveBtn = document.getElementById('save-button');
-      const inputs = document.querySelectorAll('#profile-form input, #profile-form select');
-      const changePhotoBtn = document.getElementById('change-photo-button');
-
-      editBtn.addEventListener('click', () => {
-        inputs.forEach(i => {
-          if (i.id !== 'photoUrl') {
-            i.removeAttribute('readonly');
-            i.removeAttribute('disabled');
-            i.classList.add('border-accent', 'text-primary');
-            if (i.tagName === 'SELECT') {
-              i.classList.remove('border-primary');
-              i.classList.add('border-accent');
-            }
-          }
-        });
-        editBtn.style.display = 'none';
-        saveBtn.style.display = 'flex';
-      });
-
-      saveBtn.addEventListener('click', () => {
-        if (typeof saveProfile === 'function') saveProfile();
-        inputs.forEach(i => {
-          i.setAttribute('readonly', true);
-          if (i.tagName === 'SELECT') {
-            i.setAttribute('disabled', true);
-            i.classList.add('border-primary');
-          }
-          i.classList.remove('border-accent', 'text-primary');
-        });
-        saveBtn.style.display = 'none';
-        editBtn.style.display = 'flex';
-      });
-
-      changePhotoBtn.addEventListener('click', () => {
-        if (typeof openUploadWidget === 'function') openUploadWidget();
-      });
-
-      // Tab switching
-      const tabPersonalData = document.getElementById('tab-personal-data');
-      const tabShowcase = document.getElementById('tab-showcase');
-      const personalDataContainer = document.getElementById('personal-data-container');
-      const badgeShowcaseContainer = document.getElementById('badge-showcase-container');
-      const profileActionButtons = document.getElementById('profile-action-buttons');
-
-      tabPersonalData.addEventListener('click', () => {
-        tabPersonalData.classList.add('border-b-2', 'border-accent', 'text-primary');
-        tabPersonalData.classList.remove('text-muted');
-        tabShowcase.classList.remove('border-b-2', 'border-accent', 'text-primary');
-        tabShowcase.classList.add('text-muted');
-        
-        personalDataContainer.classList.remove('hidden');
-        badgeShowcaseContainer.classList.add('hidden');
-        profileActionButtons.style.opacity = '1';
-        profileActionButtons.style.pointerEvents = 'auto';
-      });
-
-      tabShowcase.addEventListener('click', () => {
-        tabShowcase.classList.add('border-b-2', 'border-accent', 'text-primary');
-        tabShowcase.classList.remove('text-muted');
-        tabPersonalData.classList.remove('border-b-2', 'border-accent', 'text-primary');
-        tabPersonalData.classList.add('text-muted');
-        
-        personalDataContainer.classList.add('hidden');
-        badgeShowcaseContainer.classList.remove('hidden');
-        profileActionButtons.style.opacity = '0';
-        profileActionButtons.style.pointerEvents = 'none';
-        
-        // Trigger load showcase
-        if (typeof loadShowcase === 'function') loadShowcase();
-      });
-    });
-  </script>
+  <script type="module" src="/js/profile-page.js"></script>
 </body>
 
 </html>

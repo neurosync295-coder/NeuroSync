@@ -5,9 +5,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
     <title>Root Command Center - NeuroSync</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/tailwind.css" />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
     <script src="/js/theme.js"></script>
@@ -67,7 +67,7 @@
                 <p class="text-[9px] text-zinc-500 font-mono">STATUS: CONNECTED</p>
                 <p class="text-[10px] text-white font-bold font-mono">OPERATOR: ROOT_ADMIN</p>
             </div>
-            <button onclick="adminLogout()"
+            <button type="button" id="admin-logout-btn"
                 class="size-10 border border-white/10 hover:border-red-500 transition-colors flex items-center justify-center group" title="Sign Out">
                 <span class="material-symbols-outlined text-sm text-zinc-500 group-hover:text-red-500">logout</span>
             </button>
@@ -85,10 +85,10 @@
             
             <!-- Tabs Toggle -->
             <div class="flex border-b border-zinc-800">
-                <button id="tab-materials" class="px-6 py-4 text-xs font-bold uppercase tracking-widest text-orange-500 border-b-2 border-orange-500 bg-orange-500/5 transition-all" onclick="switchTab('materials')">
+                <button type="button" id="tab-materials" class="px-6 py-4 text-xs font-bold uppercase tracking-widest text-orange-500 border-b-2 border-orange-500 bg-orange-500/5 transition-all">
                     Materials_Review
                 </button>
-                <button id="tab-feedback" class="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-500 border-b-2 border-transparent transition-all" onclick="switchTab('feedback')">
+                <button type="button" id="tab-feedback" class="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-500 border-b-2 border-transparent transition-all">
                     User_Feedback
                 </button>
             </div>
@@ -171,7 +171,7 @@
         <div class="login-card p-10 w-full max-w-lg">
             <div class="flex justify-between items-start mb-6">
                 <h2 class="text-xl font-bold tracking-tight uppercase">Approve_Material</h2>
-                <button onclick="closeModal()" class="text-zinc-500 hover:text-white transition-colors">
+                <button type="button" data-close-modal="approval" class="text-zinc-500 hover:text-white transition-colors">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
@@ -183,7 +183,7 @@
                         <select id="modal-class" required class="flex-1 bg-zinc-900 border border-zinc-800 p-3 text-xs outline-none focus:border-orange-500">
                             <!-- Dynamic UI -->
                         </select>
-                        <button type="button" onclick="promptNew('class')" class="px-4 border border-zinc-800 hover:bg-white/5 transition-colors">
+                        <button type="button" data-prompt-new="class" class="px-4 border border-zinc-800 hover:bg-white/5 transition-colors">
                             <span class="material-symbols-outlined text-sm">add</span>
                         </button>
                     </div>
@@ -195,7 +195,7 @@
                         <select id="modal-subject" required class="flex-1 bg-zinc-900 border border-zinc-800 p-3 text-xs outline-none focus:border-orange-500">
                             <!-- Dynamic UI -->
                         </select>
-                        <button type="button" onclick="promptNew('subject')" class="px-4 border border-zinc-800 hover:bg-white/5 transition-colors">
+                        <button type="button" data-prompt-new="subject" class="px-4 border border-zinc-800 hover:bg-white/5 transition-colors">
                             <span class="material-symbols-outlined text-sm">add</span>
                         </button>
                     </div>
@@ -209,14 +209,14 @@
                             <option value="Practice Paper">Practice Paper</option>
                             <option value="PYQ">Previous Year Question Paper (PYQ)</option>
                         </select>
-                        <button type="button" onclick="promptNew('type')" class="px-4 border border-zinc-800 hover:bg-white/5 transition-colors">
+                        <button type="button" data-prompt-new="type" class="px-4 border border-zinc-800 hover:bg-white/5 transition-colors">
                             <span class="material-symbols-outlined text-sm">add</span>
                         </button>
                     </div>
                 </div>
 
                 <div class="pt-4 flex gap-4">
-                    <button type="button" onclick="closeModal()" class="flex-1 py-4 border border-zinc-800 text-[10px] font-black uppercase tracking-widest hover:bg-white/5 transition-all">Cancel</button>
+                    <button type="button" data-close-modal="approval" class="flex-1 py-4 border border-zinc-800 text-[10px] font-black uppercase tracking-widest hover:bg-white/5 transition-all">Cancel</button>
                     <button type="submit" class="flex-1 py-4 bg-orange-500 text-black text-[10px] font-black uppercase tracking-widest hover:bg-orange-400 transition-all">Confirm_Sync</button>
                 </div>
 
@@ -241,8 +241,8 @@
             <h2 class="text-xl font-bold tracking-tight uppercase mb-4 text-red-500">Confirm_Rejection</h2>
             <p class="text-zinc-500 text-sm mb-6">This action will mark the material as rejected and notify the user. Are you sure?</p>
             <div class="flex gap-4">
-                <button onclick="closeRejectionModal()" class="flex-1 py-4 border border-zinc-800 text-[10px] font-black uppercase tracking-widest hover:bg-white/5 transition-all">Abort</button>
-                <button id="confirm-reject-btn" class="flex-1 py-4 bg-red-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-red-500 transition-all">Confirm_Reject</button>
+                <button type="button" data-close-modal="rejection" class="flex-1 py-4 border border-zinc-800 text-[10px] font-black uppercase tracking-widest hover:bg-white/5 transition-all">Abort</button>
+                <button type="button" id="confirm-reject-btn" class="flex-1 py-4 bg-red-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-red-500 transition-all">Confirm_Reject</button>
             </div>
         </div>
     </div>
@@ -255,7 +255,7 @@
                     <h2 class="text-xl font-bold tracking-tight uppercase">Edit_Registry_Data</h2>
                     <p class="text-[10px] text-zinc-500 font-mono mt-1" id="edit-material-id">ID: --</p>
                 </div>
-                <button onclick="closeEditModal()" class="text-zinc-500 hover:text-white transition-colors">
+                <button type="button" data-close-modal="edit" class="text-zinc-500 hover:text-white transition-colors">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
@@ -292,7 +292,7 @@
                 </div>
 
                 <div class="pt-4 flex gap-4">
-                    <button type="button" onclick="closeEditModal()" class="flex-1 py-4 border border-zinc-800 text-[10px] font-black uppercase tracking-widest hover:bg-white/5 transition-all">Cancel</button>
+                    <button type="button" data-close-modal="edit" class="flex-1 py-4 border border-zinc-800 text-[10px] font-black uppercase tracking-widest hover:bg-white/5 transition-all">Cancel</button>
                     <button type="submit" class="flex-1 py-4 bg-orange-500 text-black text-[10px] font-black uppercase tracking-widest hover:bg-orange-400 transition-all">Update_Registry</button>
                 </div>
             </form>

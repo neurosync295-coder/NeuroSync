@@ -5,7 +5,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>The Collective // NeuroSync</title>
 
   <!-- Fonts -->
@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
 
   <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link rel="stylesheet" href="/css/tailwind.css" />
 
   <!-- Custom CSS -->
   <link rel="stylesheet" href="/css/global.css">
@@ -176,7 +176,7 @@
                 <div class="text-right">
                   <div class="text-[9px] font-mono text-muted tracking-widest mb-1">NODE_ID // 00_AS</div>
                   <div class="flex justify-end gap-3">
-                    <a href="https://www.instagram.com/aksh.at68_/" target="_blank"
+                    <a href="https://www.instagram.com/aksh.at68_/" target="_blank" rel="noopener noreferrer"
                       class="text-muted hover:text-accent transition-colors">
                       <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                         <path
@@ -217,7 +217,7 @@
                 <div class="text-right">
                   <div class="text-[9px] font-mono text-muted tracking-widest mb-1">NODE_ID // 01_AP</div>
                   <div class="flex justify-end gap-3">
-                    <a href="https://www.instagram.com/anu_priya.2010/" target="_blank"
+                    <a href="https://www.instagram.com/anu_priya.2010/" target="_blank" rel="noopener noreferrer"
                       class="text-muted hover:text-accent transition-colors">
                       <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                         <path
@@ -259,7 +259,7 @@
                 <div class="text-right">
                   <div class="text-[9px] font-mono text-muted tracking-widest mb-1">NODE_ID // 02_AM</div>
                   <div class="flex justify-end gap-3">
-                    <a href="https://www.instagram.com/_aaru.57_/" target="_blank"
+                    <a href="https://www.instagram.com/_aaru.57_/" target="_blank" rel="noopener noreferrer"
                       class="text-muted hover:text-accent transition-colors">
                       <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                         <path
@@ -301,7 +301,7 @@
                 <div class="text-right">
                   <div class="text-[9px] font-mono text-muted tracking-widest mb-1">NODE_ID // 03_AC</div>
                   <div class="flex justify-end gap-3">
-                    <a href="https://www.instagram.com/_ank.sh__/" target="_blank"
+                    <a href="https://www.instagram.com/_ank.sh__/" target="_blank" rel="noopener noreferrer"
                       class="text-muted hover:text-accent transition-colors">
                       <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                         <path
@@ -360,23 +360,7 @@
     </main>
   </div>
 
-  <script>
-    // Update Sys Time & Pulse
-    setInterval(() => {
-      const now = new Date();
-      const format = now.getFullYear() + '.' +
-        String(now.getMonth() + 1).padStart(2, '0') + '.' +
-        String(now.getDate()).padStart(2, '0') + ' // ' +
-        String(now.getHours()).padStart(2, '0') + ':' +
-        String(now.getMinutes()).padStart(2, '0') + ':' +
-        String(now.getSeconds()).padStart(2, '0');
-      const el = document.getElementById('sys-time');
-      if (el) el.innerText = format;
-
-      const pulse = document.getElementById('sys-pulse');
-      if (pulse) pulse.classList.toggle('opacity-50');
-    }, 1000);
-  </script>
+  <script type="module" src="/js/about-page.js"></script>
 </body>
 
 </html>

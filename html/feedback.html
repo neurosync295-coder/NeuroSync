@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
     <link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect" />
     <link
         href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap"
@@ -13,67 +13,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
     <title>Neural Feedback - NeuroSync</title>
     <link href="data:image/x-icon;base64," rel="icon" type="image/x-icon" />
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="stylesheet" href="/css/tailwind.css" />
     <link rel="stylesheet" href="/css/global.css" />
     <link rel="stylesheet" href="/css/mobile-optimizations.css" />
     <script src="/js/sidemenu.js"></script>
     <script src="/js/theme.js"></script>
     <script src="/js/navbar-component.js"></script>
     <script type="module" src="/js/auth-guard.js"></script>
-    <script type="module">
-        import { initFeedback, loadUserFeedback } from '/js/feedback.js';
-        import { supabase } from '/js/supabase.js';
-
-        // Initialize feedback system
-        initFeedback();
-
-        // Check authentication and load profile
-        supabase.auth.onAuthStateChange(async (event, session) => {
-            if (!session && event !== 'INITIAL_SESSION') {
-                if (!session) { window.location.href = '/html/auth.html'; return; }
-            } else if (session) {
-                await loadUserProfile(session.user);
-                loadUserFeedback();
-            }
-        });
-
-        // Initial check
-        (async () => {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session) { window.location.href = 'auth.html'; return; }
-            await loadUserProfile(session.user);
-            loadUserFeedback();
-        })();
-
-        async function loadUserProfile(user) {
-            if (!user) return;
-
-            try {
-                const { data: profile } = await supabase
-                    .from('profiles')
-                    .select('first_name, last_name, class_grade, role')
-                    .eq('id', user.id)
-                    .single();
-
-                const data = profile || {};
-                const displayName = `${data.first_name || ''} ${data.last_name || ''}`.trim() || user.email.split('@')[0] || 'USER_UNK';
-
-                const elements = {
-                    'display-name': displayName,
-                    'display-email': user.email,
-                    'display-class': data.class_grade || 'UNKNOWN',
-                    'display-role': data.role || 'STUDENT'
-                };
-
-                for (const [id, value] of Object.entries(elements)) {
-                    const el = document.getElementById(id);
-                    if (el) el.textContent = value.toUpperCase();
-                }
-            } catch (error) {
-                console.error('Error loading profile:', error);
-            }
-        }
-    </script>
+    <script type="module" src="/js/feedback-page.js"></script>
     <style>
         .star-node {
             clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
@@ -260,7 +207,7 @@
                                                 class="peer shrink-0 appearance-none w-5 h-5 border border-raw bg-obsidian checked:bg-accent-signal checked:border-accent-signal cursor-pointer">
                                             <svg class="absolute w-5 h-5 pointer-events-none hidden peer-checked:block text-black p-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                         </div>
-                                        <label for="anonymous" class="font-mono text-xs text-secondary cursor-pointer hover:text-primary transition-colors">OBSCURE_ORIGIN_IP</label>
+                                        <label for="anonymous" class="font-mono text-xs text-secondary cursor-pointer hover:text-primary transition-colors">MASK_IDENTITY (SUBMIT ANONYMOUSLY)</label>
                                     </div>
 
                                     <button type="submit" class="btn-neural py-3 px-8 text-sm flex items-center gap-2 z-10 hover:cursor-pointer">
@@ -321,66 +268,6 @@
             </div>
         </main>
     </div>
-
-    <!-- UI Scripts -->
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            // Star interaction for Neural Nodes
-            const nodes = document.querySelectorAll('.star-node');
-            const ratingInput = document.getElementById('feedback-rating');
-            const ratingDisplay = document.getElementById('rating-display');
-
-            nodes.forEach((node, idx) => {
-                node.addEventListener('click', () => {
-                    const rating = idx + 1;
-                    ratingInput.value = rating;
-                    
-                    // Update display text
-                    ratingDisplay.textContent = (rating * 1.0).toFixed(2);
-                    ratingDisplay.classList.add('animate-pulse');
-                    setTimeout(() => ratingDisplay.classList.remove('animate-pulse'), 500);
-
-                    nodes.forEach((n, i) => {
-                        if (i < rating) {
-                            n.classList.add('active');
-                            // Create a chain reaction effect
-                            setTimeout(() => {
-                                n.style.transform = 'scale(1.1)';
-                            }, i * 50);
-                        } else {
-                            n.classList.remove('active');
-                            n.style.transform = 'scale(1)';
-                        }
-                    });
-                });
-                
-                // Hover effect for unselected nodes
-                node.addEventListener('mouseenter', () => {
-                   if(ratingInput.value) return; // don't disrupt if already selected
-                   nodes.forEach((n, i) => {
-                       if (i <= idx) n.style.backgroundColor = 'rgba(249, 115, 22, 0.4)';
-                   });
-                });
-                
-                node.addEventListener('mouseleave', () => {
-                   if(ratingInput.value) return; 
-                   nodes.forEach((n) => {
-                       n.style.backgroundColor = '';
-                   });
-                });
-            });
-            
-            // Add custom scrollbar style for history dynamically
-            const style = document.createElement('style');
-            style.textContent = `
-                .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-                .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-                .custom-scrollbar::-webkit-scrollbar-thumb { background: #27272A; }
-                .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--accent-signal); }
-            `;
-            document.head.appendChild(style);
-        });
-    </script>
 </body>
 
 </html>

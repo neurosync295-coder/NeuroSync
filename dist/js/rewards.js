@@ -15,7 +15,7 @@ function setupShareButtonListener() {
       const { data: { session } } = await supabase.auth.getSession();
       const user = session?.user;
       if (!user) return;
-      
+
       const pts = document.getElementById('total-points')?.textContent || '0';
       const lvl = document.getElementById('current-level')?.textContent || 'Lvl 1';
       const text = `Check out my NeuroSync stats! Reached ${lvl} with ${pts} Focus XP. Respiration and focus fully aligned.`;
@@ -61,20 +61,22 @@ export async function loadRewardsData() {
     if (error && error.code !== 'PGRST116') throw error;
 
     if (rewards) {
+      const stats = getLevelProgress(rewards.total_points || 0);
+
       // Update points display
       const pointsElement = document.getElementById('total-points');
-      if (pointsElement) pointsElement.textContent = rewards.total_points || 0;
+      if (pointsElement) pointsElement.textContent = stats.points;
 
-      // Update level display
-      const levelNum = rewards.avatar_level || 1;
+      // Update level display from authoritative point thresholds
+      const levelNum = stats.level;
       const levelElement = document.getElementById('current-level');
       const bgLevelElement = document.getElementById('bg-level-display');
 
-      if (levelElement) levelElement.textContent = `Lvl ${levelNum} - ${getLevelName(levelNum)}`;
+      if (levelElement) levelElement.textContent = `Lvl ${levelNum} - ${stats.levelName}`;
       if (bgLevelElement) bgLevelElement.textContent = levelNum < 10 ? `0${levelNum}` : levelNum;
 
       // Update progress bar
-      updateLevelProgress(rewards.total_points || 0, rewards.avatar_level || 1);
+      updateLevelProgress(stats.points);
 
       // Update badges
       await displayBadges(user.id);
@@ -107,31 +109,54 @@ function setDefaultRewardsDisplay() {
 }
 
 // Update level progress bar
-function updateLevelProgress(points, currentLevel) {
+function updateLevelProgress(points) {
   const progressBar = document.getElementById('level-progress-bar');
   const progressText = document.getElementById('level-progress-text');
 
   if (!progressBar) return;
 
-  const currentThreshold = getThresholdForLevel(currentLevel);
-  const nextThreshold = getThresholdForLevel(currentLevel + 1);
+  const stats = getLevelProgress(points);
 
-  if (!Number.isFinite(nextThreshold)) {
+  if (stats.isMaxLevel) {
     progressBar.style.width = '100%';
     if (progressText) {
-      progressText.textContent = `MAX LEVEL REACHED (${points} XP)`;
+      progressText.textContent = `MAX LEVEL REACHED (${stats.points} XP)`;
     }
     return;
   }
 
-  const progress = ((points - currentThreshold) / (nextThreshold - currentThreshold)) * 100;
-  const clampedProgress = Math.min(Math.max(progress, 0), 100);
-
-  progressBar.style.width = `${clampedProgress}%`;
+  progressBar.style.width = `${stats.percentage}%`;
 
   if (progressText) {
-    progressText.textContent = `${Math.round(clampedProgress)}% to Level ${currentLevel + 1} (${points}/${nextThreshold} XP)`;
+    progressText.textContent = `${stats.roundedPercentage}% to Level ${stats.level + 1} (${stats.points}/${stats.nextThreshold} XP)`;
   }
+}
+
+// Compute canonical level and progress percentage directly from total XP points
+export function getLevelProgress(points) {
+  const safePoints = Math.max(Number(points) || 0, 0);
+  const level = calculateLevel(safePoints);
+  const currentThreshold = getThresholdForLevel(level);
+  const nextThreshold = getThresholdForLevel(level + 1);
+  const isMaxLevel = !Number.isFinite(nextThreshold);
+  const totalNeeded = isMaxLevel ? 0 : Math.max(nextThreshold - currentThreshold, 1);
+  const percentage = isMaxLevel
+    ? 100
+    : Math.min(Math.max(((safePoints - currentThreshold) / totalNeeded) * 100, 0), 100);
+  const pointsRemaining = isMaxLevel ? 0 : Math.max(nextThreshold - safePoints, 0);
+
+  return {
+    points: safePoints,
+    level,
+    levelName: getLevelName(level),
+    nextLevelName: isMaxLevel ? 'MAX LEVEL' : getLevelName(level + 1),
+    currentThreshold,
+    nextThreshold,
+    isMaxLevel,
+    percentage,
+    roundedPercentage: Math.round(percentage),
+    pointsRemaining
+  };
 }
 
 // Helper to get total XP required for a specific level (#28)
@@ -322,13 +347,12 @@ async function displayBadges(userId) {
       const isEarned = earnedTypes.has(badge.type);
       const isFeatured = featuredTypes.has(badge.type);
       const badgeElement = document.createElement('div');
-      
+
       if (isEarned) {
-        badgeElement.className = `border aspect-square flex flex-col items-center justify-center text-center p-4 bg-accent/5 group relative overflow-hidden transition-all hover:bg-accent/10 cursor-pointer ${
-          isFeatured 
-            ? 'border-accent shadow-[0_0_20px_rgba(249,115,22,0.3)] ring-1 ring-accent ring-opacity-50' 
-            : 'border-accent/40 hover:border-accent shadow-[0_0_15px_rgba(249,115,22,0.1)]'
-        }`;
+        badgeElement.className = `border aspect-square flex flex-col items-center justify-center text-center p-4 bg-accent/5 group relative overflow-hidden transition-all hover:bg-accent/10 cursor-pointer ${isFeatured
+          ? 'border-accent shadow-[0_0_20px_rgba(249,115,22,0.3)] ring-1 ring-accent ring-opacity-50'
+          : 'border-accent/40 hover:border-accent shadow-[0_0_15px_rgba(249,115,22,0.1)]'
+          }`;
         badgeElement.innerHTML = `
           ${isFeatured ? '<div class="absolute top-2 right-2 text-[10px] text-accent font-black animate-pulse select-none">★</div>' : ''}
           <div class="absolute inset-x-0 bottom-0 h-1 bg-accent transform origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300"></div>
@@ -344,11 +368,11 @@ async function displayBadges(userId) {
           <p class="text-[9px] text-secondary/50 hidden sm:block uppercase tracking-tighter">Locked achievement</p>
         `;
       }
-      
+
       badgeElement.addEventListener('click', () => {
         openBadgeModal(badge, isEarned, isFeatured, userId, earnedBadges);
       });
-      
+
       badgesContainer.appendChild(badgeElement);
     });
   } catch (error) {
@@ -371,12 +395,12 @@ function openBadgeModal(badge, isEarned, isFeatured, userId, earnedBadges) {
   iconEl.textContent = isEarned ? badge.icon : '🔒';
   nameEl.textContent = badge.name;
   descEl.textContent = badge.description;
-  
+
   if (isEarned) {
     statusEl.textContent = 'Unlocked';
     statusEl.className = 'inline-block text-[10px] uppercase font-black tracking-[0.2em] px-2 py-0.5 border border-accent bg-accent/10 text-accent';
     featureBtn.classList.remove('hidden');
-    
+
     // Check if currently featured
     if (isFeatured) {
       featureBtn.innerHTML = `
@@ -552,23 +576,18 @@ async function loadRewardsStats(userId) {
   }
 }
 
-// Helper to persist badges via Edge Function with graceful client fallback (#17, #83)
+// Persist badges strictly through the server-verified award-badge Edge Function (R3)
 async function persistBadges(badgeObjects) {
   if (!badgeObjects || badgeObjects.length === 0) return;
   const badgeTypes = badgeObjects.map(b => b.type);
 
-  try {
-    const { data, error } = await supabase.functions.invoke('award-badge', {
-      body: { badgeTypes }
-    });
-    if (!error && data?.success) return;
-  } catch (err) {
-    console.warn('[Rewards] award-badge Edge Function unreachable, trying fallback:', err?.message);
+  const { data, error } = await supabase.functions.invoke('award-badge', {
+    body: { badgeTypes }
+  });
+  if (error) throw error;
+  if (!data?.success) {
+    throw new Error(data?.error || 'Server rejected badge award request.');
   }
-
-  // Graceful fallback if Edge Function is not yet deployed
-  const { error: insertErr } = await supabase.from('badges').insert(badgeObjects);
-  if (insertErr) throw insertErr;
 }
 
 // Check and award new badges in Supabase (#82 parallel fetch, #30 subject sessions, #54 DST-safe)
@@ -588,8 +607,8 @@ export async function checkAndAwardBadges(userId) {
       supabase.from('moods').select('*', { count: 'exact', head: true }).eq('user_id', userId),
       supabase.from('focus_sessions').select('start_time, duration_minutes, completed, subject').eq('user_id', userId).eq('completed', true),
       supabase.from('rewards').select('total_points, avatar_level').eq('user_id', userId).maybeSingle(),
-      supabase.from('study_materials').select('*', { count: 'exact', head: true }).eq('uploader_id', userId),
-      supabase.from('study_materials').select('subject').eq('uploader_id', userId),
+      supabase.from('study_materials').select('*', { count: 'exact', head: true }).eq('uploader_id', userId).eq('status', 'approved'),
+      supabase.from('study_materials').select('subject').eq('uploader_id', userId).eq('status', 'approved'),
       supabase.from('profiles').select('photo_url').eq('id', userId).maybeSingle(),
       supabase.from('feedback').select('*', { count: 'exact', head: true }).eq('user_id', userId)
     ]);
@@ -792,7 +811,7 @@ export async function checkAndAwardBadges(userId) {
   }
 }
 
-// Award a badge directly from client operations (removed window.awardBadgeDirect global exposure #17/#83)
+// Award a badge directly from authenticated module calls (R3: no global custom event or window exposure)
 export async function awardBadgeDirect(userId, type) {
   try {
     const { data: currentBadges, error: checkError } = await supabase
@@ -823,12 +842,6 @@ export async function awardBadgeDirect(userId, type) {
     console.error('Error awarding badge direct:', e);
   }
 }
-
-// Support custom event dispatching without exposing awardBadgeDirect on window (#17)
-document.addEventListener('award-badge', (e) => {
-  const { userId, type } = e.detail || {};
-  if (userId && type) awardBadgeDirect(userId, type);
-});
 
 // Calculate unbroken consecutive focus streak starting from today or yesterday (#10)
 export function calculateStreak(sessions) {
@@ -956,7 +969,7 @@ function processNextBadgeNotification() {
  * @param {number} xpAmount - Numeric XP amount to add (positive integer)
  * @returns {Promise<{ success: boolean, pointsAdded?: number, totalPoints?: number, level?: number, message?: string, error?: string }>}
  */
-export async function updateRewards(userId, xpAmount) {
+export async function updateRewards(userId, xpAmount, activityType = null) {
   try {
     const numericXp = Math.round(Number(xpAmount));
     if (!Number.isFinite(numericXp) || numericXp <= 0) {
@@ -964,8 +977,15 @@ export async function updateRewards(userId, xpAmount) {
       return { success: false, message: 'Invalid XP amount' };
     }
 
+    const ALLOWED_ACTIVITY_TYPES = new Set([
+      'mood', 'feedback', 'focus', 'focus_15', 'focus_25', 'focus_30', 'focus_45', 'focus_60', 'approval'
+    ]);
+    const resolvedActivity = (typeof activityType === 'string' && ALLOWED_ACTIVITY_TYPES.has(activityType))
+      ? activityType
+      : String(numericXp);
+
     const { data, error } = await supabase.rpc('add_points', {
-      activity_type: String(numericXp)
+      activity_type: resolvedActivity
     });
 
     if (error) throw error;

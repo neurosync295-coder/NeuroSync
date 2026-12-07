@@ -14,7 +14,7 @@
  * --------------------------------------------------------------------------
  */
 
-import { RATE_LIMIT_CONFIG } from '/js/rate-limit-config.js';
+import { RATE_LIMIT_CONFIG } from './rate-limit-config.js';
 
 const STORAGE_PREFIX = 'ns_rl_';
 
@@ -52,8 +52,8 @@ function getClientFingerprint() {
 
   if (fp) {
     // Synchronize both storages if one was cleared
-    try { localStorage.setItem('ns_rl_fp', fp); } catch {}
-    try { sessionStorage.setItem('ns_rl_fp', fp); } catch {}
+    try { localStorage.setItem('ns_rl_fp', fp); } catch { }
+    try { sessionStorage.setItem('ns_rl_fp', fp); } catch { }
     memoryStore.set('ns_rl_fp', fp);
     return fp;
   }
@@ -77,8 +77,8 @@ function getClientFingerprint() {
     fp = 'fp_fallback_' + Date.now().toString(36);
   }
 
-  try { localStorage.setItem('ns_rl_fp', fp); } catch {}
-  try { sessionStorage.setItem('ns_rl_fp', fp); } catch {}
+  try { localStorage.setItem('ns_rl_fp', fp); } catch { }
+  try { sessionStorage.setItem('ns_rl_fp', fp); } catch { }
   memoryStore.set('ns_rl_fp', fp);
 
   return fp;
@@ -353,15 +353,32 @@ export function resetOnSuccess(tier, identifier) {
  */
 export async function checkServerRateLimit(action, identifier) {
   try {
-    const { supabase } = await import('/js/supabase.js');
-    const { data, error } = await supabase.functions.invoke('rate-limit-check', {
-      body: {
-        action: String(action).toLowerCase(),
-        identifier: identifier || null,
-      },
-    });
+    const { supabase } = await import('./supabase.js');
+    // Fail open quickly if Edge Function is not deployed or slow, so auth/UI never stalls
+    const timeoutFallback = new Promise((resolve) =>
+      setTimeout(() => resolve({ data: null, error: { message: 'timeout' } }), 1500)
+    );
+    const { data, error } = await Promise.race([
+      supabase.functions.invoke('rate-limit-check', {
+        body: {
+          action: String(action).toLowerCase(),
+          identifier: identifier || null,
+        },
+      }),
+      timeoutFallback,
+    ]);
 
     if (error) {
+      // Inspect HTTP 429 returned by Supabase FunctionsHttpError instead of failing open (R1)
+      if (error.context && error.context.status === 429) {
+        const body = await error.context.json().catch(() => ({}));
+        const retryMs = (body.retry_after_sec || 60) * 1000;
+        return {
+          allowed: false,
+          retryAfterMs: retryMs,
+          message: body.message || `Too many requests. Please wait ${formatWaitTime(retryMs)}.`,
+        };
+      }
       // If function is not yet deployed or temporarily unreachable, log warning and let client guard protect
       console.warn('[RateLimiter] Server check fallback:', error.message);
       return { allowed: true, retryAfterMs: 0, message: '' };

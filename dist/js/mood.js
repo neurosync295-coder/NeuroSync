@@ -19,23 +19,23 @@ export let conversationState = {
 
 // ---- Constants & Tactical Mappings ----
 export const moodTips = {
-  Happy: ["NEURAL_OPTIMIZATION: Share positive frequency with the collective.", "LOG_GRATITUDE: Identify three synaptic highlights.", "HIGH_ENERGY_PROTOCOL: Tactical execution of complex objectives."],
-  Sad: ["SYSTEM_RECOVERY: Validate emotional telemetry without interception.", "EXTERNAL_UPLINK: Seek trusted peer connection.", "JOURNAL_DUMP: Export raw emotional data to secure archive."],
-  Anxious: ["BREATH_SYNC: Sequence 4-4-4 neural grounding.", "SENSOR_GROUNDING: Scan 5 sights, 4 textures, 3 frequencies.", "DEFRAGMENTATION: Break monolithic obstacles into actionable nodes."],
-  Ambitious: ["MOMENTUM_LOCK: Establish micro-milestones for synaptic reward.", "VISUAL_HUD: Synthesize victory scenario in mental space.", "POWER_RESERVE: Allocate peak energy to primary mission parameters."],
-  Excited: ["PRODUCTIVITY_UPLINK: Channel surge into core development.", "MOTIVATION_SYNC: Initiate new mission sequence with high confidence.", "TELEMETRY_LOG: Record achievement trajectory for future reference."],
-  Angry: ["SYSTEM_PAUSE: Interrupt reactive sequence. Cooling required.", "THERMAL_DISSIPATION: Initiate physical discharge (movement/exertion).", "LOG_ANALYSIS: Constructive export of grievance via text buffer."],
-  Stressed: ["LOAD_BALANCING: Prioritize critical process. Drop non-essential tasks.", "ENVIRONMENTAL_SYNC: 5-minute external sensor recalibration.", "MUSCLE_RELAX: Sequential nodal tension release (PMR)."],
-  Tired: ["REBOOT_MANDATORY: Rest is a maintenance protocol, not a failure.", "POWER_NAP: Initiate 20-minute rapid cell recovery.", "BIOMETRIC_FUEL: Hydrate and ingest high-grade nutrients."],
-  Lonely: ["UPLINK_REQUIRED: Signal trusted node in the social network.", "COMMUNITY_SYNC: Integrate with interest-aligned collective.", "DATA_EXPORT: Catalog internal thoughts via journaling buffer."],
-  Bored: ["STIMULUS_SCAN: Initiate creative exploration sequence.", "LEGACY_PING: Re-engage dormant passion subroutines.", "MICRO_GOAL: Execute short-duration fun-protocol."],
+    Happy: ["NEURAL_OPTIMIZATION: Share positive frequency with the collective.", "LOG_GRATITUDE: Identify three synaptic highlights.", "HIGH_ENERGY_PROTOCOL: Tactical execution of complex objectives."],
+    Sad: ["SYSTEM_RECOVERY: Validate emotional telemetry without interception.", "EXTERNAL_UPLINK: Seek trusted peer connection.", "JOURNAL_DUMP: Export raw emotional data to secure archive."],
+    Anxious: ["BREATH_SYNC: Sequence 4-4-4 neural grounding.", "SENSOR_GROUNDING: Scan 5 sights, 4 textures, 3 frequencies.", "DEFRAGMENTATION: Break monolithic obstacles into actionable nodes."],
+    Ambitious: ["MOMENTUM_LOCK: Establish micro-milestones for synaptic reward.", "VISUAL_HUD: Synthesize victory scenario in mental space.", "POWER_RESERVE: Allocate peak energy to primary mission parameters."],
+    Excited: ["PRODUCTIVITY_UPLINK: Channel surge into core development.", "MOTIVATION_SYNC: Initiate new mission sequence with high confidence.", "TELEMETRY_LOG: Record achievement trajectory for future reference."],
+    Angry: ["SYSTEM_PAUSE: Interrupt reactive sequence. Cooling required.", "THERMAL_DISSIPATION: Initiate physical discharge (movement/exertion).", "LOG_ANALYSIS: Constructive export of grievance via text buffer."],
+    Stressed: ["LOAD_BALANCING: Prioritize critical process. Drop non-essential tasks.", "ENVIRONMENTAL_SYNC: 5-minute external sensor recalibration.", "MUSCLE_RELAX: Sequential nodal tension release (PMR)."],
+    Tired: ["REBOOT_MANDATORY: Rest is a maintenance protocol, not a failure.", "POWER_NAP: Initiate 20-minute rapid cell recovery.", "BIOMETRIC_FUEL: Hydrate and ingest high-grade nutrients."],
+    Lonely: ["UPLINK_REQUIRED: Signal trusted node in the social network.", "COMMUNITY_SYNC: Integrate with interest-aligned collective.", "DATA_EXPORT: Catalog internal thoughts via journaling buffer."],
+    Bored: ["STIMULUS_SCAN: Initiate creative exploration sequence.", "LEGACY_PING: Re-engage dormant passion subroutines.", "MICRO_GOAL: Execute short-duration fun-protocol."],
 };
 
 export const moodEmojiMap = {
-    Happy: '😄', Sad: '😔', Angry: '😠', Anxious: '😟', Excited: '🤩', Ambitious: '💪', 
-    Stressed: '😰', Tired: '😴', Lonely: '🥺', Bored: '😑', Calm: '😌', Focused: '🎯', 
-    Curious: '🤔', Confident: '😎', Annoyed: '😤', Ashamed: '😳', Concerned: '😦', 
-    Confused: '🤷', Disappointed: '😞', Hopeless: '😭', Hurt: '💔', Jealous: '💚', 
+    Happy: '😄', Sad: '😔', Angry: '😠', Anxious: '😟', Excited: '🤩', Ambitious: '💪',
+    Stressed: '😰', Tired: '😴', Lonely: '🥺', Bored: '😑', Calm: '😌', Focused: '🎯',
+    Curious: '🤔', Confident: '😎', Annoyed: '😤', Ashamed: '😳', Concerned: '😦',
+    Confused: '🤷', Disappointed: '😞', Hopeless: '😭', Hurt: '💔', Jealous: '💚',
     Included: '🤝', Proud: '🏆', Determined: '🔥', Grateful: '🙏'
 };
 
@@ -124,7 +124,7 @@ export async function saveMoodEntry(mood) {
         if (error) throw error;
 
         // Reward system uplink
-        await updateRewards(conversationState.currentUserId, 2);
+        await updateRewards(conversationState.currentUserId, 2, 'mood');
 
         await loadChatHistory();
         await computeStreak();
@@ -147,7 +147,7 @@ export async function loadChatHistory() {
 
         const list = document.getElementById('history-list');
         if (!list) return;
-        
+
         list.innerHTML = '';
         if (!moods?.length) {
             list.innerHTML = '<p class="text-xs text-center py-4" style="color:var(--text-muted);">BUFFER_EMPTY: No logs detected.</p>';
@@ -265,7 +265,7 @@ export async function handleUserMessage(message, chatWindow, chatInput) {
             reply = `ERROR_UPLINK_FAILED: Primary neural relay offline. Please try again later.`;
         }
     }
-    
+
     appendMessageToUI(reply, 'bot', chatWindow);
     conversationState.conversationHistory.push({ role: 'bot', content: reply, ts: new Date() });
 
@@ -294,7 +294,7 @@ function appendMessageToUI(text, role, chatWindow) {
     if (role === 'bot') {
         let cleanText = text;
         let widgetType = null;
-        
+
         if (text.includes('[WIDGET:BREATHING]')) {
             cleanText = text.replace('[WIDGET:BREATHING]', '');
             widgetType = 'BREATHING';
@@ -317,7 +317,7 @@ function appendMessageToUI(text, role, chatWindow) {
                 <div class="message-text-content">${formatTacticalText(cleanText)}</div>
                 <div class="widget-container mt-4"></div>
             </div>`;
-            
+
         if (widgetType) {
             const widgetContainer = wrap.querySelector('.widget-container');
             renderCopingWidget(widgetType, widgetContainer);
@@ -420,15 +420,15 @@ function renderCopingWidget(type, container) {
         const circle = container.querySelector('#breath-circle');
         const instructions = container.querySelector('#breath-instructions');
         const progress = container.querySelector('#breath-progress');
-        
+
         let cycle = 0;
         let breathInterval = null;
-        
+
         startBtn.addEventListener('click', () => {
             startBtn.style.display = 'none';
             instructions.textContent = 'Breathe In...';
             circle.style.transform = 'scale(2)';
-            
+
             let phase = 0; // 0: inhale, 1: hold, 2: exhale
             breathInterval = setInterval(() => {
                 if (!document.contains(circle)) {
@@ -485,7 +485,7 @@ function renderCopingWidget(type, container) {
         const inputEl = container.querySelector('#grounding-input');
         const stepEl = container.querySelector('#grounding-step-display');
         const nextBtn = container.querySelector('#next-grounding-btn');
-        
+
         let step = 0;
         nextBtn.addEventListener('click', () => {
             if (!inputEl.value.trim()) {
@@ -496,7 +496,7 @@ function renderCopingWidget(type, container) {
             if (step < 5) {
                 promptEl.textContent = prompts[step];
                 inputEl.value = '';
-                stepEl.textContent = `Step ${step+1}/5`;
+                stepEl.textContent = `Step ${step + 1}/5`;
             } else {
                 container.innerHTML = `
                     <div class="border border-accent p-6 bg-accent/5 font-mono text-xs w-full max-w-sm text-center space-y-2">
@@ -522,11 +522,11 @@ function renderCopingWidget(type, container) {
         const instructionEl = container.querySelector('#stress-instruction');
         const timerEl = container.querySelector('#stress-timer');
         const nextBtn = container.querySelector('#stress-next-btn');
-        
+
         let phase = 0;
         let timer = 5;
         let interval = null;
-        
+
         const steps = [
             { text: "Tense your shoulders and neck tightly...", t: 5 },
             { text: "Release and breathe out slowly. Feel the tension melt.", t: 5 },
@@ -535,12 +535,12 @@ function renderCopingWidget(type, container) {
             { text: "Tense your jaw and facial muscles...", t: 5 },
             { text: "Release. Take a deep breath and let everything drop.", t: 5 }
         ];
-        
+
         nextBtn.addEventListener('click', () => {
             nextBtn.style.display = 'none';
             runStressPhase();
         });
-        
+
         function runStressPhase() {
             if (!document.contains(instructionEl) || !document.contains(timerEl)) return;
 
@@ -555,11 +555,11 @@ function renderCopingWidget(type, container) {
                 awardCopingBadge('coping_stress');
                 return;
             }
-            
+
             instructionEl.textContent = steps[phase].text;
             timer = steps[phase].t;
             timerEl.textContent = timer;
-            
+
             interval = setInterval(() => {
                 if (!document.contains(instructionEl) || !document.contains(timerEl)) {
                     clearInterval(interval);
@@ -591,14 +591,14 @@ function renderCopingWidget(type, container) {
         const instructionEl = container.querySelector('#anger-instruction');
         const timerEl = container.querySelector('#anger-timer');
         const startBtn = container.querySelector('#anger-start-btn');
-        
+
         let timer = 10;
         let interval = null;
-        
+
         startBtn.addEventListener('click', () => {
             startBtn.style.display = 'none';
             instructionEl.textContent = 'SYSTEM_PAUSE: Inhaling and cooling. Do not react.';
-            
+
             interval = setInterval(() => {
                 if (!document.contains(timerEl)) {
                     clearInterval(interval);
@@ -607,13 +607,13 @@ function renderCopingWidget(type, container) {
                 }
                 timer--;
                 timerEl.textContent = timer;
-                
+
                 // Color cooling visual effect
                 const progressPct = timer / 10;
                 if (container.firstElementChild) {
                     container.firstElementChild.style.borderColor = `rgba(249, 115, 22, ${progressPct})`;
                 }
-                
+
                 if (timer <= 0) {
                     clearInterval(interval);
                     activeCopingIntervals.delete(interval);
@@ -649,7 +649,7 @@ async function awardCopingBadge(badgeType) {
         } catch {
             // Graceful fallback if RPC isn't migrated yet
             count = parseInt(localStorage.getItem('ns-breathing-count') || '0', 10) + 1;
-            try { localStorage.setItem('ns-breathing-count', String(count)); } catch {}
+            try { localStorage.setItem('ns-breathing-count', String(count)); } catch { }
         }
 
         awardBadgeDirect(userId, 'breath_1');

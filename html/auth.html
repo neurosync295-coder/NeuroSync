@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.soundjay.com; media-src 'self' https://www.soundjay.com;">
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>NeuroSync — Connect</title>
   <meta name="description"
     content="Sign in or create your free NeuroSync account to unlock AI-powered focus and mental wellbeing tools.">
@@ -21,15 +21,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
 
   <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link rel="stylesheet" href="/css/tailwind.css" />
 
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="/css/global.css">
-  <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/index.css">
-  <link rel="stylesheet" href="/css/mobile-optimizations.css">
+  <link rel="stylesheet" href="../css/global.css">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/index.css">
+  <link rel="stylesheet" href="../css/mobile-optimizations.css">
 
-  <script src="/js/theme.js"></script>
+  <script src="../js/theme.js"></script>
 
   <style>
     /* ── AUTH PAGE OVERRIDES ── */
@@ -628,7 +628,7 @@
             aria-label="Toggle theme">
             <span class="material-symbols-outlined text-xl">dark_mode</span>
           </button>
-          <button onclick="window.location.href='../index.html'"
+          <button type="button" id="back-to-home-btn"
             class="translucent-button flex items-center justify-center size-10" aria-label="Back to home">
             <span class="material-symbols-outlined text-xl">arrow_back</span>
           </button>
@@ -641,7 +641,7 @@
         <span style="font-size:0.65rem;letter-spacing:0.5em;text-transform:uppercase;color:#F97316;font-weight:700;">
           Personal AI Companion
         </span>
-        <h2 id="form-title" class="mt-3 mb-4"
+        <h2 id="brand-title" class="mt-3 mb-4"
           style="font-size:clamp(2rem,4vw,3rem);font-weight:700;line-height:1.1;letter-spacing:-0.02em;">
           Sync Your Mind.<br>Unlock Pure Focus.
         </h2>
@@ -726,8 +726,8 @@
             <div style="display:flex;align-items:center;justify-content:space-between;">
               <label class="auth-label" for="password">Password</label>
               <a id="forgot-link" href="#"
-                style="font-size:0.65rem;color:#52525B;letter-spacing:0.08em;text-decoration:none;display:none;transition:color 0.2s;"
-                onmouseover="this.style.color='#F97316'" onmouseout="this.style.color='#52525B'">
+                class="text-[#52525B] hover:text-[#F97316] transition-colors duration-200"
+                style="font-size:0.65rem;letter-spacing:0.08em;text-decoration:none;display:none;">
                 Forgot Password?
               </a>
             </div>
@@ -815,154 +815,8 @@
 
   </div>
 
-  <script>
-    // ── THEME TOGGLE ──
-    (function () {
-      const btn = document.getElementById('theme-toggle');
-      if (!btn) return;
-      const icon = btn.querySelector('span');
-      function applyTheme(t) {
-        document.body.classList.toggle('dark', t === 'dark');
-        document.body.classList.toggle('light', t === 'light');
-        icon.textContent = t === 'light' ? 'light_mode' : 'dark_mode';
-        localStorage.setItem('theme', t);
-      }
-      applyTheme(localStorage.getItem('theme') || 'dark');
-      btn.addEventListener('click', () =>
-        applyTheme(document.body.classList.contains('light') ? 'dark' : 'light')
-      );
-    })();
-
-    // ── SIGN UP / SIGN IN TOGGLE ──
-    const isSignUp = { val: true };
-
-    const tabSignup = document.getElementById('tab-signup');
-    const tabSignin = document.getElementById('tab-signin');
-    const nameField = document.getElementById('name-field');
-    const forgotLink = document.getElementById('forgot-link');
-    const strengthCtr = document.getElementById('strength-container');
-    const formTitle = document.getElementById('form-title');
-    const formSub = document.getElementById('form-subtitle');
-    const btnText = document.getElementById('btn-text');
-    const toggleText = document.getElementById('toggle-mode');
-    const togglePara = document.getElementById('auth-toggle');
-    const headerSec = document.getElementById('header-section');
-    const authForm = document.getElementById('auth-form');
-
-    function switchTo(signup) {
-      isSignUp.val = signup;
-
-      // Tab UI
-      tabSignup.style.background = signup ? '#F97316' : '#1E1E20';
-      tabSignup.style.color = signup ? '#000' : '#71717A';
-      tabSignin.style.background = signup ? '#1E1E20' : '#F97316';
-      tabSignin.style.color = signup ? '#71717A' : '#000';
-
-      // Cross-fade
-      [headerSec, authForm].forEach(el => el.classList.add('exiting'));
-      setTimeout(() => {
-        formTitle.textContent = signup ? 'Create Your Free Account' : 'Welcome Back';
-        formSub.textContent = signup
-          ? 'Unlock your potential with NeuroSync. It\'s free forever.'
-          : 'Sign in to continue your focus journey.';
-        btnText.textContent = signup ? 'Create Account' : 'Sign In';
-        togglePara.innerHTML = signup
-          ? 'Already have an account? <span class="auth-toggle-link" id="toggle-mode">Sign In</span>'
-          : 'New to NeuroSync? <span class="auth-toggle-link" id="toggle-mode">Create Account</span>';
-        document.getElementById('toggle-mode').addEventListener('click', () => switchTo(!isSignUp.val));
-
-        nameField.style.display = signup ? 'block' : 'none';
-        strengthCtr.style.display = signup ? 'block' : 'none';
-        forgotLink.style.display = signup ? 'none' : 'inline';
-
-        const pwInput = document.getElementById('password');
-        pwInput.setAttribute('autocomplete', signup ? 'new-password' : 'current-password');
-
-        [headerSec, authForm].forEach(el => el.classList.remove('exiting'));
-        clearError();
-      }, 250);
-    }
-
-    tabSignup.addEventListener('click', () => switchTo(true));
-    tabSignin.addEventListener('click', () => switchTo(false));
-    document.getElementById('toggle-mode').addEventListener('click', () => switchTo(!isSignUp.val));
-
-    // ── PASSWORD VISIBILITY ──
-    const pwInput = document.getElementById('password');
-    const togglePw = document.getElementById('toggle-password');
-    const pwIcon = togglePw.querySelector('span');
-
-    togglePw.addEventListener('click', () => {
-      const show = pwInput.type === 'password';
-      pwInput.type = show ? 'text' : 'password';
-      pwIcon.textContent = show ? 'visibility_off' : 'visibility';
-    });
-
-    // ── PASSWORD STRENGTH ──
-    const segments = [
-      document.getElementById('seg1'),
-      document.getElementById('seg2'),
-      document.getElementById('seg3'),
-      document.getElementById('seg4'),
-    ];
-    const strengthLabel = document.getElementById('strength-label');
-    const levels = [
-      { label: '', color: '' },
-      { label: 'Weak', color: 'active-1' },
-      { label: 'Fair', color: 'active-2' },
-      { label: 'Good', color: 'active-3' },
-      { label: 'Strong', color: 'active-4' },
-    ];
-    const labelColors = ['', '#EF4444', '#F97316', '#EAB308', '#22C55E'];
-
-    function getStrength(pw) {
-      if (!pw) return 0;
-      let s = 0;
-      if (pw.length >= 8) s++;
-      if (pw.length >= 12) s++;
-      if (/[^a-zA-Z0-9]/.test(pw)) s++;
-      if (/[A-Z]/.test(pw) && /[0-9]/.test(pw)) s++;
-      return Math.min(s, 4);
-    }
-
-    pwInput.addEventListener('input', () => {
-      if (!isSignUp.val) return;
-      const lvl = getStrength(pwInput.value);
-      segments.forEach((seg, i) => {
-        seg.className = 'strength-segment';
-        if (i < lvl) seg.classList.add(levels[lvl].color);
-      });
-      strengthLabel.textContent = pwInput.value ? levels[lvl].label : '';
-      strengthLabel.style.color = labelColors[lvl];
-    });
-
-    // ── ERROR HANDLING ──
-    function showError(msg) {
-      const el = document.getElementById('error-message');
-      el.textContent = msg;
-      el.classList.add('visible');
-    }
-
-    function clearError() {
-      const el = document.getElementById('error-message');
-      el.textContent = '';
-      el.classList.remove('visible');
-    }
-
-    // ── SUBMIT STATE ──
-    function setLoading(on) {
-      const btn = document.getElementById('submit-button');
-      const spinner = document.getElementById('btn-spinner');
-      btn.classList.toggle('loading', on);
-      btn.disabled = on;
-      btnText.style.display = on ? 'none' : 'block';
-      spinner.style.display = on ? 'block' : 'none';
-    }
-
-    // Expose helpers for auth.js
-    window.authPage = { showError, clearError, setLoading, isSignUp };
-  </script>
-  <script type="module" src="/js/auth.js"></script>
+  <script src="/js/auth-page.js"></script>
+  <script type="module" src="../js/auth.js"></script>
 </body>
 
 </html>
