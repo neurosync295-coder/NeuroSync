@@ -1,7 +1,7 @@
 import { supabase } from './supabase.js';
 import { checkRateLimit, checkServerRateLimit } from '/js/rate-limiter.js';
 import { validate, validateFile, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
-import { escapeHtml, isSafeSupabaseUrl, showBrutalistToast } from '/js/utils.js';
+import { escapeHtml, isSafeProfilePhotoUrl, isSafeSupabaseUrl, showBrutalistToast } from '/js/utils.js';
 import { ALL_BADGES, getBadgeIconByType } from '/js/rewards.js';
 
 // Social Sync state variables
@@ -15,7 +15,7 @@ let chatHistoryPage = 0;
 const CHAT_PAGE_SIZE = 50;
 const CHAT_MAX_FILE_BYTES = 5 * 1024 * 1024;
 const VALID_BADGE_TYPES = new Set(ALL_BADGES.map(b => b.type));
-const isSafeImageUrl = isSafeSupabaseUrl;
+const isSafeImageUrl = isSafeProfilePhotoUrl;
 
 let leaderboardCache = { data: null, timestamp: 0 };
 const LEADERBOARD_TTL_MS = 60000;
@@ -97,69 +97,128 @@ function createAvatarDiv(photoUrl, sizeClass) {
   return div;
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function withTimeout(promise, ms, label = 'Request') {
+  let timerId;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timerId));
+}
+
+async function getSessionResilient() {
+  const cachedUser = window.__neurosync_auth?.session?.user;
+  if (cachedUser) return window.__neurosync_auth.session;
+
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const { data, error } = await withTimeout(supabase.auth.getSession(), 4000, 'Session check');
+      if (error) throw error;
+      return data?.session || null;
+    } catch (err) {
+      lastErr = err;
+      const msg = err?.message || '';
+      const isTransient = msg.includes('Lock') || msg.includes('timed out') || msg.includes('NetworkError') || msg.includes('fetch');
+      if (!isTransient || attempt === 2) break;
+      await new Promise(r => setTimeout(r, 250 * (attempt + 1)));
+    }
+  }
+
+  if (window.__neurosync_auth?.session) return window.__neurosync_auth.session;
+  if (lastErr) throw lastErr;
+  return null;
+}
+
+function hideSocialLoading(loadingOverlay) {
+  if (!loadingOverlay || loadingOverlay.dataset.hiddenDone === 'true') return;
+  loadingOverlay.dataset.hiddenDone = 'true';
+  loadingOverlay.classList.add('opacity-0');
+  setTimeout(() => loadingOverlay.classList.add('hidden'), 300);
+}
+
+function resolveEndedChallengesInBackground() {
+  withTimeout(supabase.rpc('check_and_resolve_challenges'), 6000, 'Challenge resolution')
+    .then(({ data, error }) => {
+      if (error) {
+        console.warn('Challenge resolution error:', error.message || error);
+        return;
+      }
+      if (data?.resolved_count > 0 && currentActiveTab === 'challenges') {
+        loadChallengesTab();
+      }
+    })
+    .catch(e => console.warn('Challenge resolution background warning:', e?.message || e));
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => initSocialPage(), { once: true });
+} else {
   initSocialPage();
-});
+}
 
 async function initSocialPage() {
   const loadingOverlay = document.getElementById('social-loading');
   try {
-    // 1. Check user authentication
-    const { data: { session } } = await supabase.auth.getSession();
+    // 1. Check user authentication (resilient to multi-script Lock contention)
+    const session = await getSessionResilient();
     const user = session?.user;
     if (!user) {
       window.location.href = '/html/auth.html';
       return;
     }
 
-    // 2. Fetch my profile
-    const { data: profile, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single();
+    // 2. Fetch my profile (bounded timeout; handle missing profile gracefully)
+    const { data: profile, error } = await withTimeout(
+      supabase
+        .from('profiles')
+        .select('id, uid, username, first_name, last_name, photo_url, role, class_grade')
+        .eq('id', user.id)
+        .maybeSingle(),
+      6000,
+      'Profile load'
+    );
 
     if (error) throw error;
-    myProfile = profile;
+    if (!profile) {
+      myProfile = {
+        id: user.id,
+        uid: '------',
+        username: null,
+        first_name: user.user_metadata?.first_name || '',
+        last_name: user.user_metadata?.last_name || '',
+        photo_url: user.user_metadata?.avatar_url || user.user_metadata?.picture || null,
+        role: 'Student',
+      };
+    } else {
+      myProfile = profile;
+    }
 
     // Display my UID
     const myUidDisplay = document.getElementById('my-uid-display');
     if (myUidDisplay) myUidDisplay.textContent = myProfile.uid || '------';
 
-    // 3. Resolve ended challenges first (clean up state)
-    try {
-      const { error: rpcError } = await supabase.rpc('check_and_resolve_challenges');
-      if (rpcError) throw rpcError;
-    } catch (e) {
-      console.error('Challenge resolution error:', e);
-    }
-
-    // 4. Setup tabs toggle listeners
+    // 3. Setup UI listeners, realtime subscription, and default tab immediately
     setupTabListeners();
-
-    // 5. Initialize search and forms event listeners
     setupActionListeners();
-
-    // 6. Setup realtime subscription for updates (incoming requests, messages)
     setupRealtimeNotifications(user.id);
-
-    // 7. Load default search tab
     switchTab('search');
 
-    // Hide loading overlay
-    if (loadingOverlay) {
-      loadingOverlay.classList.add('opacity-0');
-      setTimeout(() => loadingOverlay.classList.add('hidden'), 300);
-    }
+    // 4. Reveal Hive UI right away; resolve expired challenges in the background
+    hideSocialLoading(loadingOverlay);
+    resolveEndedChallengesInBackground();
   } catch (err) {
     console.error('Error initializing Social Sync:', err);
-    if (loadingOverlay) {
-      loadingOverlay.classList.add('opacity-0');
-      setTimeout(() => loadingOverlay.classList.add('hidden'), 300);
-    }
+    hideSocialLoading(loadingOverlay);
     const errBanner = document.createElement('div');
-    errBanner.className = 'm-6 p-6 border border-red-500/60 bg-black text-red-400 font-mono text-xs uppercase tracking-widest';
-    errBanner.textContent = getFriendlyErrorMessage(err, 'Failed to initialize Social Sync.');
+    errBanner.className = 'm-6 p-6 border border-red-500/60 bg-black text-red-400 font-mono text-xs uppercase tracking-widest flex flex-wrap items-center justify-between gap-4';
+    const msgSpan = document.createElement('span');
+    msgSpan.textContent = getFriendlyErrorMessage(err, 'Failed to initialize Social Sync.');
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'border border-red-400 px-3 py-1 text-[10px] font-bold uppercase tracking-widest hover:bg-red-500/20';
+    retryBtn.textContent = 'Retry';
+    retryBtn.addEventListener('click', () => window.location.reload());
+    errBanner.append(msgSpan, retryBtn);
     const mainEl = document.querySelector('main') || document.body;
     mainEl.prepend(errBanner);
   }

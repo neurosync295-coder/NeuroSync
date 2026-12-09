@@ -291,6 +291,7 @@ ALTER TABLE public.profiles
     photo_url IS NULL
     OR photo_url = ''
     OR photo_url ~ '^https://wpluzesjitwmklpwvqlv\.supabase\.co/storage/v1/object/public/profile-photos/'
+    OR photo_url ~* '^https://[a-z0-9-]+\.googleusercontent\.com/'
   ) NOT VALID;
 
 -- Lock down study-materials storage bucket MIME & file size (H4)

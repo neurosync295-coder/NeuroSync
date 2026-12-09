@@ -9,10 +9,14 @@ CREATE OR REPLACE FUNCTION public.protect_profile_role()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 BEGIN
-  -- Allow privileged migrations / Edge Functions using service_role
-  IF current_setting('role', true) IN ('postgres', 'service_role') THEN
+  -- Allow privileged migrations / Edge Functions / GoTrue auth admin
+  IF current_setting('role', true) IN ('postgres', 'service_role', 'supabase_auth_admin') THEN
+    IF TG_OP = 'INSERT' THEN
+      NEW.role := COALESCE(NULLIF(NEW.role, ''), 'Student');
+    END IF;
     RETURN NEW;
   END IF;
 

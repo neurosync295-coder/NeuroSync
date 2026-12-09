@@ -2,8 +2,11 @@
 -- Run this script in your Supabase SQL Editor.
 
 -- 1. UID GENERATOR ENGINE
-CREATE OR REPLACE FUNCTION generate_unique_uid()
-RETURNS TEXT AS $$
+CREATE OR REPLACE FUNCTION public.generate_unique_uid()
+RETURNS TEXT
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 DECLARE
     new_uid TEXT;
     done BOOLEAN := FALSE;
@@ -22,25 +25,28 @@ BEGIN
     END LOOP;
     RETURN new_uid;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 -- 2. UPDATE PROFILES TABLE
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS uid VARCHAR(6) UNIQUE;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS username TEXT UNIQUE;
 
 -- Populate existing users with random UIDs
-UPDATE public.profiles SET uid = generate_unique_uid() WHERE uid IS NULL;
+UPDATE public.profiles SET uid = public.generate_unique_uid() WHERE uid IS NULL;
 
 -- Automatically generate UIDs for new users
 CREATE OR REPLACE FUNCTION public.handle_new_profile_uid()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
 BEGIN
     IF NEW.uid IS NULL THEN
-        NEW.uid := generate_unique_uid();
+        NEW.uid := public.generate_unique_uid();
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 DROP TRIGGER IF EXISTS tr_generate_profile_uid ON public.profiles;
 CREATE TRIGGER tr_generate_profile_uid

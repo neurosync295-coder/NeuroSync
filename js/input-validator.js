@@ -114,10 +114,12 @@ const SCHEMAS = {
         }
         try {
           const url = new URL(value);
-          const isPinnedSupabase = url.protocol === 'https:' && !url.username && !url.password && url.hostname === 'wpluzesjitwmklpwvqlv.supabase.co';
-          return isPinnedSupabase || 'Photo URL must be a valid HTTPS URL on this project’s Supabase storage.';
+          const isValidProtoAndAuth = url.protocol === 'https:' && !url.username && !url.password;
+          const isPinnedSupabase = isValidProtoAndAuth && url.hostname === 'wpluzesjitwmklpwvqlv.supabase.co';
+          const isGoogleAvatar = isValidProtoAndAuth && /^[a-z0-9-]+\.googleusercontent\.com$/i.test(url.hostname);
+          return (isPinnedSupabase || isGoogleAvatar) || 'Photo URL must be a valid HTTPS Supabase storage or Google profile photo URL.';
         } catch {
-          return 'Photo URL must be a Supabase storage URL.';
+          return 'Photo URL must be a valid Supabase storage or Google profile photo URL.';
         }
       },
       message: 'Photo URL must be a Supabase storage URL.',

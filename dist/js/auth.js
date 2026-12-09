@@ -10,9 +10,23 @@ const googleSignInButton = document.getElementById('google-signin');
 (function showOAuthRedirectError() {
   const searchParams = new URLSearchParams(window.location.search);
   const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  const oauthErr = searchParams.get('error_description') || hashParams.get('error_description') || searchParams.get('error') || hashParams.get('error');
-  if (oauthErr && window.authPage) {
-    window.authPage.showError(decodeURIComponent(oauthErr.replace(/\+/g, ' ')));
+  const rawErr =
+    searchParams.get('error_description') ||
+    hashParams.get('error_description') ||
+    searchParams.get('error') ||
+    hashParams.get('error');
+  if (rawErr && window.authPage) {
+    let displayErr = rawErr;
+    try {
+      displayErr = decodeURIComponent(rawErr.replace(/\+/g, ' '));
+    } catch {
+      displayErr = rawErr;
+    }
+    window.authPage.showError(displayErr);
+    if (window.history?.replaceState) {
+      const cleanUrl = window.location.pathname;
+      window.history.replaceState(window.history.state, '', cleanUrl);
+    }
   }
 })();
 
@@ -44,8 +58,9 @@ if (googleSignInButton) {
         return;
       }
 
-      // Resolve dashboard redirect relative to current location so subpaths & root both work
-      const redirectTo = new URL('dashboard.html', window.location.href).href;
+      // Resolve dashboard redirect relative to /html/auth(.html) so clean URLs & subpaths both work
+      const authBaseUrl = window.location.href.replace(/\/auth(\.html)?\/?([?#].*)?$/i, '/auth.html');
+      const redirectTo = new URL('dashboard.html', authBaseUrl).href;
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo }
@@ -82,6 +97,12 @@ function mapAuthError(error) {
   if (message.includes('invalid format')) return 'Invalid email address format.';
   if (message.includes('invalid login credentials')) return 'Invalid email or password.';
   if (message.includes('already registered')) return 'This email is already registered.';
+  if (message.includes('database error saving new user')) {
+    return 'Account setup failed while creating your profile. Please try again or contact support.';
+  }
+  if (message.includes('signups not allowed')) {
+    return 'New account signups are currently disabled.';
+  }
   if (message.includes('at least 6 characters') || message.includes('at least 8 characters')) {
     return 'Password must be between 8 and 72 characters.';
   }

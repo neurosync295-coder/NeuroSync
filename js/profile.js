@@ -2,12 +2,12 @@ import { supabase } from '/js/supabase.js';
 import { checkRateLimit, checkServerRateLimit } from '/js/rate-limiter.js';
 import { validate, validateFile, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
 import { getBadgeIconByType } from '/js/rewards.js';
-import { escapeHtml, isSafeSupabaseUrl, normalizeClassGrade } from '/js/utils.js';
+import { escapeHtml, isSafeProfilePhotoUrl, normalizeClassGrade } from '/js/utils.js';
 
 let profileFormDirty = false; // Track unsaved edits (#100)
 
 function isSafeImageUrl(url) {
-  return isSafeSupabaseUrl(url);
+  return isSafeProfilePhotoUrl(url);
 }
 
 // Track form dirty state so background token refreshes don't wipe unsaved edits (#100)
@@ -184,7 +184,7 @@ async function saveProfile() {
   if (photoUrl && !isSafeImageUrl(photoUrl)) {
     const messageBox = document.getElementById('message');
     if (messageBox) {
-      messageBox.textContent = 'Photo URL must be a valid HTTPS Supabase storage URL.';
+      messageBox.textContent = 'Photo URL must be a valid HTTPS Supabase storage or Google profile photo URL.';
       messageBox.classList.remove('hidden');
       setTimeout(() => messageBox.classList.add('hidden'), 5000);
     }

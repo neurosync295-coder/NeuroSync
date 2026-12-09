@@ -26,6 +26,20 @@ export function isSafeSupabaseUrl(url) {
   }
 }
 
+// Validate profile photo URLs: pinned Supabase storage OR Google OAuth avatar CDN
+export function isSafeProfilePhotoUrl(url) {
+  if (isSafeSupabaseUrl(url)) return true;
+  if (!url || typeof url !== 'string') return false;
+  if (/[\s'"()\\<>\x00-\x1F\x7F]/.test(url)) return false;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;
+    return /^[a-z0-9-]+\.googleusercontent\.com$/i.test(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 // Canonicalize class/grade values (e.g., "10th", "10", "Class 10") -> "Class 10"
 export function normalizeClassGrade(raw) {
   if (!raw) return '';
