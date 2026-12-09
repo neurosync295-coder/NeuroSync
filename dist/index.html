@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
-  <title>NeuroSync - AI-Powered Focus & Mental Wellbeing Companion</title>
+  <title>NeuroSync | AI-Powered Focus &amp; Mental Wellbeing Companion</title>
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.gstatic.com">
@@ -37,36 +37,24 @@
 
   <div class="fixed top-4 right-8 z-[60] hidden md:flex gap-6 pointer-events-none">
     <div class="telemetry-label !text-[8px] opacity-50">
-      Neural_Link // <span class="text-accent animate-pulse">ACTIVE</span> // SEC_01
+      Neural_Link // <span class="text-accent">ACTIVE</span> // SEC_01
     </div>
     <div class="telemetry-label !text-[8px] opacity-50" id="system-time">
       18:49:00 // SYS_UTC
     </div>
   </div>
 
-  <!-- Advanced Neural Particle Grid & Background Web -->
+  <!-- Background Web -->
   <div class="fixed inset-0 pointer-events-none z-[-2] overflow-hidden bg-[var(--bg-primary)]">
     <canvas id="neural-web-canvas" class="absolute inset-0 opacity-40"></canvas>
   </div>
 
-  <div class="fixed inset-0 pointer-events-none z-[-1] overflow-hidden" id="particle-canvas">
-    <!-- Particles injected via JS or CSS -->
-    <div class="particle"
-      style="--x-start:10vw;--y-start:20vh;--x-end:85vw;--y-end:75vh;width:2px;height:2px;animation-delay:0s;"></div>
-    <div class="particle"
-      style="--x-start:80vw;--y-start:10vh;--x-end:15vw;--y-end:85vh;width:1px;height:1px;animation-delay:-4s;"></div>
-    <div class="particle"
-      style="--x-start:5vw;--y-start:90vh;--x-end:92vw;--y-end:8vh;width:3px;height:3px;animation-delay:-8s;"></div>
-    <div class="particle"
-      style="--x-start:90vw;--y-start:85vh;--x-end:10vw;--y-end:15vh;width:2px;height:2px;animation-delay:-12s;"></div>
-  </div>
-
   <!-- HUD Viewport Brackets -->
   <div class="fixed inset-6 pointer-events-none z-[70] hidden xl:block">
-    <div class="absolute top-0 left-0 w-12 h-12 border-t border-l border-accent/40 hud-bracket"></div>
-    <div class="absolute top-0 right-0 w-12 h-12 border-t border-r border-accent/40 hud-bracket"></div>
-    <div class="absolute bottom-0 left-0 w-12 h-12 border-b border-l border-accent/40 hud-bracket"></div>
-    <div class="absolute bottom-0 right-0 w-12 h-12 border-b border-r border-accent/40 hud-bracket"></div>
+    <div class="absolute top-0 left-0 w-12 h-12 border-t border-l border-accent/40"></div>
+    <div class="absolute top-0 right-0 w-12 h-12 border-t border-r border-accent/40"></div>
+    <div class="absolute bottom-0 left-0 w-12 h-12 border-b border-l border-accent/40"></div>
+    <div class="absolute bottom-0 right-0 w-12 h-12 border-b border-r border-accent/40"></div>
 
     <!-- Sector Indicator -->
     <div class="absolute top-1/2 -left-4 -translate-y-1/2 -rotate-90 flex items-center gap-4">
@@ -75,19 +63,21 @@
     </div>
   </div>
 
-  <main>
-    <div id="active-challenge-banner-container" class="max-w-7xl mx-auto px-6 pt-4 hidden animate-pulse"></div>
+  <main id="main-stream" class="flex flex-col">
+    <div id="active-challenge-banner-container" class="max-w-7xl mx-auto px-6 pt-4 hidden order-1 w-full"></div>
     <!-- Asymmetric Hero -->
-    <section class="asymmetric-hero">
+    <section id="hero-section" class="asymmetric-hero order-2">
       <div class="text-mega">FOCUS</div>
       <div class="max-w-2xl reveal-on-scroll">
-        <span class="text-[var(--accent-signal)] font-bold tracking-[0.5em] uppercase text-xs mb-4 block">Personal AI
-          Companion</span>
-        <h1 class="heading-xl mb-6">Sync Your Mind.<br>Unlock Pure Focus.</h1>
-        <p class="text-secondary text-lg mb-10 max-w-lg leading-relaxed">
-          NeuroSync utilizes advanced neural patterns to harmonize your study environment. Not just a timer—a biological
-          synchronizer.
-        </p>
+        <div id="logged-out-hero-copy">
+          <span class="text-[var(--accent-signal)] font-bold tracking-[0.5em] uppercase text-xs mb-4 block">Personal AI
+            Companion</span>
+          <h1 class="heading-xl mb-6">Sync Your Mind.<br>Unlock Pure Focus.</h1>
+          <p class="text-secondary text-lg mb-10 max-w-lg leading-relaxed">
+            NeuroSync utilizes advanced neural patterns to harmonize your study environment. Not just a timer—a biological
+            synchronizer.
+          </p>
+        </div>
         <div class="flex flex-col gap-6 mb-10">
           <div id="logged-out-actions" class="flex gap-4">
             <button type="button" data-action="open-auth" class="obsidian-button obsidian-button-primary">
@@ -99,14 +89,43 @@
           </div>
 
           <!-- Logged-In Greeting (Hidden by default) -->
-          <div id="logged-in-greeting" class="hidden flex-col gap-2 items-start reveal-on-scroll">
-            <div class="telemetry-label !text-accent animate-pulse">Sync_Established // AUTH_LEVEL_01</div>
+          <div id="logged-in-greeting" class="hidden flex-col gap-3 items-start w-full">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="text-[10px] font-mono font-bold uppercase tracking-[0.25em] text-accent">Sync_Established // AUTH_LEVEL_01</div>
+              <span id="hero-role-badge" class="hidden text-[9px] font-mono uppercase tracking-widest px-2 py-0.5 border border-accent/40 bg-accent/10 text-accent">STUDENT</span>
+            </div>
             <h2 class="text-4xl md:text-5xl font-black tracking-tighter" id="user-greeting-name">Welcome, Traveler</h2>
-            <div class="flex gap-4 mt-6">
-              <a href="/html/dashboard.html" class="obsidian-button obsidian-button-primary !py-2 !px-6">
+            <p id="hero-personal-subtitle" class="text-secondary text-sm leading-relaxed max-w-lg">
+              Neural link active. Your focus telemetry and study vault are synchronized.
+            </p>
+
+            <!-- Compact Personal Snapshot -->
+            <div id="hero-user-telemetry" class="grid grid-cols-3 gap-3 w-full max-w-lg mt-2">
+              <div class="p-3 bg-[#161618] border border-[var(--bg-graphite)]">
+                <div class="text-[9px] font-mono uppercase tracking-widest text-secondary">Today</div>
+                <div id="hero-today-focus" class="text-lg font-black font-mono text-primary mt-0.5">0m</div>
+              </div>
+              <div class="p-3 bg-[#161618] border border-[var(--bg-graphite)]">
+                <div class="text-[9px] font-mono uppercase tracking-widest text-secondary">Streak</div>
+                <div id="hero-streak-days" class="text-lg font-black font-mono text-accent mt-0.5">0d</div>
+              </div>
+              <div class="p-3 bg-[#161618] border border-[var(--bg-graphite)]">
+                <div class="text-[9px] font-mono uppercase tracking-widest text-secondary">Alerts</div>
+                <div id="hero-unread-alerts" class="text-lg font-black font-mono text-primary mt-0.5">0</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-3 mt-4">
+              <button type="button" id="hero-resume-btn" class="hidden obsidian-button obsidian-button-primary !py-2.5 !px-5 text-xs uppercase tracking-wider">
+                Resume Focus
+              </button>
+              <a href="/html/dashboard.html" class="obsidian-button obsidian-button-primary !py-2.5 !px-5 text-xs uppercase tracking-wider" id="hero-dashboard-link">
                 Go to Dashboard
               </a>
-              <button type="button" data-action="scroll-target" data-target="activity-relay" class="obsidian-button !py-2 !px-6">
+              <a href="/html/mood-selection.html" id="hero-role-cta" class="obsidian-button !py-2.5 !px-5 text-xs uppercase tracking-wider">
+                Log Mood
+              </a>
+              <button type="button" data-action="scroll-target" data-target="activity-relay" class="obsidian-button !py-2.5 !px-5 text-xs uppercase tracking-wider">
                 View Activity
               </button>
             </div>
@@ -116,7 +135,7 @@
           <div class="flex flex-wrap gap-8 items-center pt-8 border-t border-[var(--bg-graphite)]">
             <div class="telemetry-label">
               <span class="signal-bar"></span>
-              Sector: <span class="telemetry-value">Primary_Node</span>
+              Sector: <span class="telemetry-value" id="hero-sector-value">Primary_Node</span>
             </div>
             <div class="telemetry-label">
               Latency: <span class="telemetry-value">12ms</span>
@@ -132,7 +151,7 @@
           <!-- Engine Telemetry Orbitals -->
           <div
             class="absolute -top-12 -left-12 telemetry-label !text-[9px] opacity-0 group-hover:opacity-100 transition-opacity duration-500">
-            SYNC_LVL: <span class="telemetry-value">0.982</span>
+            SYNC_LVL: <span class="telemetry-value" id="hero-sync-level">0.982</span>
           </div>
           <div
             class="absolute -bottom-12 -right-12 telemetry-label !text-[9px] opacity-0 group-hover:opacity-100 transition-opacity duration-500">
@@ -148,15 +167,13 @@
           <div
             class="absolute -inset-20 bg-[var(--accent-signal)] opacity-5 blur-[100px] group-hover:opacity-10 transition-opacity">
           </div>
-          <div
-            class="w-80 h-80 border-2 border-[var(--bg-graphite)] items-center justify-center flex relative overflow-hidden group-hover:border-accent/40 transition-colors duration-500">
-            <span
-              class="text-8xl grayscale contrast-125 group-hover:grayscale-0 group-hover:scale-110 transition-all duration-700">🧠</span>
-            <div class="absolute bottom-4 left-4 text-[10px] tracking-widest text-[var(--text-secondary)] uppercase">
-              Focus Sprite // Localized</div>
-            <!-- Diagonal Scan Effect -->
-            <div
-              class="absolute inset-0 bg-gradient-to-br from-transparent via-accent/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000">
+          <div id="hero-sprite-frame"
+            class="w-80 h-80 border-2 border-[var(--bg-graphite)] items-center justify-center flex relative overflow-hidden bg-[#0D0D0E]">
+            <div id="hero-sprite-content" class="w-full h-full flex items-center justify-center">
+              <span class="text-8xl">🧠</span>
+            </div>
+            <div id="hero-sprite-label" class="absolute bottom-4 left-4 right-4 flex items-center justify-between text-[10px] tracking-widest text-[var(--text-secondary)] uppercase bg-black/70 px-2 py-1 backdrop-blur-sm">
+              <span>Focus Sprite // Localized</span>
             </div>
           </div>
         </div>
@@ -164,7 +181,7 @@
     </section>
 
     <!-- Continuous Stream Features -->
-    <section class="stream-section bg-[#0D0D0E]">
+    <section id="features-stream" class="stream-section bg-[#0D0D0E] order-3">
       <div class="max-w-7xl mx-auto">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-px bg-[#27272A] border-[var(--border-raw)] mobile-carousel">
           <div class="fragment-card reveal-on-scroll">
@@ -197,7 +214,7 @@
 
     <!-- Redesigned Focus Timer: Telemetry Sync Node -->
     <section id="focus-timer"
-      class="py-32 px-6 relative overflow-hidden bg-telemetry-hud border-y border-[var(--border-raw)]">
+      class="py-32 px-6 relative overflow-hidden bg-telemetry-hud border-y border-[var(--border-raw)] order-4">
       <!-- Ambient Looping Video Background -->
       <video id="timer-bg-video"
         class="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-0 transition-opacity duration-1000 z-0"
@@ -206,10 +223,9 @@
       </video>
       <!-- Fullscreen Toggle -->
       <button id="fullscreen-toggle"
-        class="absolute top-8 right-8 obsidian-button !p-2 grayscale hover:grayscale-0 hover:border-[var(--accent-signal)] hover:text-[var(--accent-signal)] transition-all duration-500 z-50 group"
+        class="absolute top-8 right-8 obsidian-button !p-2 hover:border-[var(--accent-signal)] hover:text-[var(--accent-signal)] transition-colors z-50 group"
         title="Enter Fullscreen">
-        <span
-          class="material-symbols-outlined transition-transform duration-500 group-hover:scale-110">open_in_full</span>
+        <span class="material-symbols-outlined">open_in_full</span>
       </button>
       <div class="max-w-4xl mx-auto text-center reveal-on-scroll relative z-10 timer-content-wrapper">
         <!-- Header Group -->
@@ -219,6 +235,17 @@
             // SEC_03</span>
           <h2 class="timer-hide-on-active heading-xl text-primary tracking-tight font-black uppercase"
             style="font-family: 'Space Grotesk', sans-serif;">Neural Sync Node</h2>
+          <div id="mood-timer-suggestion"
+            class="hidden mt-6 max-w-xl mx-auto p-4 bg-[#161618] border border-accent/40 flex-col sm:flex-row items-center justify-between gap-4 text-left">
+            <div>
+              <div id="mood-suggestion-tag" class="text-[9px] font-mono font-bold uppercase tracking-widest text-accent">MOOD_SYNC // DETECTED</div>
+              <p id="mood-suggestion-text" class="text-xs text-primary mt-1"></p>
+            </div>
+            <button type="button" id="apply-mood-suggestion-btn"
+              class="shrink-0 px-4 py-2 border border-accent text-accent hover:bg-accent hover:text-black text-[10px] font-bold uppercase tracking-widest transition-colors">
+              Apply Preset
+            </button>
+          </div>
         </div>
 
         <!-- Flip Clock — Single Minimal Timer -->
@@ -245,7 +272,7 @@
             <span class="flip-unit-label">Minutes</span>
           </div>
           <div
-            class="flip-colon text-white text-6xl font-bold font-mono self-start mt-[2.1rem] select-none animate-pulse">
+            class="flip-colon text-white text-6xl font-bold font-mono self-start mt-[2.1rem] select-none">
             :</div>
           <div class="flip-unit" id="sec-unit">
             <div class="flip-unit-digits">
@@ -317,6 +344,7 @@
               <option value="Sociology">Sociology</option>
               <option value="Psychology">Psychology</option>
             </select>
+            <div id="subject-weekly-stat" class="hidden mt-2 text-[10px] font-mono text-secondary uppercase tracking-wider text-center"></div>
           </div>
 
           <!-- Custom Timer Input -->
@@ -358,7 +386,7 @@
           class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-1000">
           <div class="bg-black/80 absolute inset-0 backdrop-blur-sm"></div>
           <div
-            class="relative bg-[#0D0D0E] border border-[var(--accent-signal)] p-12 text-center transform scale-90 transition-transform duration-700 ease-[cubic-bezier(0.175,0.885,0.32,1.275)]"
+            class="relative bg-[#0D0D0E] border border-[var(--accent-signal)] p-12 text-center"
             id="victory-banner-content">
             <div class="text-[10px] tracking-[0.3em] text-[var(--accent-signal)] mb-4 font-mono font-bold">SYNC_COMPLETE
               // NODE_ACTIVE</div>
@@ -366,8 +394,7 @@
               style="font-family: 'Space Grotesk', sans-serif;">SESSION SYNCHRONIZED</h2>
             <p class="text-xl text-secondary font-mono tracking-widest">+<span id="earned-xp">250</span> XP ADDED</p>
             <div class="mt-8 flex justify-center">
-              <span
-                class="material-symbols-outlined text-4xl text-[var(--accent-signal)] animate-pulse">check_circle</span>
+              <span class="material-symbols-outlined text-4xl text-[var(--accent-signal)]">check_circle</span>
             </div>
           </div>
         </div>
@@ -381,15 +408,9 @@
       </div>
     </section>
 
-    <!-- Neural Progression Relay (Showcase for guest users) -->
+    <!-- Neural Progression Relay -->
     <section id="evolution-section"
-      class="hidden py-32 px-6 relative overflow-hidden bg-[#0A0A0B] border-y border-[var(--border-raw)]">
-      <!-- Background Scanning Lines -->
-      <div class="absolute inset-0 pointer-events-none opacity-5">
-        <div class="h-px w-full bg-accent absolute top-1/4 animate-[scan_8s_linear_infinite]"></div>
-        <div class="h-px w-full bg-accent absolute top-3/4 animate-[scan_8s_linear_infinite_reverse]"></div>
-      </div>
-
+      class="hidden py-32 px-6 relative overflow-hidden bg-[#0A0A0B] border-y border-[var(--border-raw)] order-5">
       <div class="max-w-7xl mx-auto">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
           <div class="reveal-on-scroll">
@@ -409,9 +430,7 @@
                 </div>
                 <div class="h-2 w-full bg-[#0D0D0E] relative overflow-hidden">
                   <div id="index-evolution-progress"
-                    class="absolute inset-y-0 left-0 bg-accent w-0 transition-all duration-1000"></div>
-                  <div class="absolute inset-y-0 left-0 bg-accent/10 w-full animate-[progress_20s_linear_infinite]">
-                  </div>
+                    class="absolute inset-y-0 left-0 bg-accent w-0 transition-all duration-500"></div>
                 </div>
                 <div class="flex justify-between mt-4">
                   <div class="flex flex-col">
@@ -491,7 +510,7 @@
     </section>
 
     <!-- Neural Achievements Showcase -->
-    <section id="achievements-section" class="py-32 px-6 bg-[#0D0D0E]">
+    <section id="achievements-section" class="py-32 px-6 bg-[#0D0D0E] order-6">
       <div class="max-w-7xl mx-auto">
         <div class="flex flex-col items-center text-center mb-16 reveal-on-scroll">
           <div class="telemetry-label mb-4">Achievement_System // SEC_06</div>
@@ -500,6 +519,9 @@
             Unlock exclusive medals as you master the protocol. Each badge represents a milestone in your cognitive
             synchronization journey.
           </p>
+          <div id="badges-progress-pill" class="hidden mt-6 px-4 py-1.5 border border-accent/40 bg-accent/10 text-accent text-[10px] font-mono font-bold uppercase tracking-widest">
+            0 / 0 Unlocked
+          </div>
         </div>
 
         <div id="index-badges-container"
@@ -521,20 +543,24 @@
       </div>
     </section>
 
-    <section class="py-32 px-6 bg-[#0D0D0E] border-y var(--border-raw)">
+    <section id="study-vault-section" class="py-32 px-6 bg-[#0D0D0E] border-y var(--border-raw) order-7">
       <div class="max-w-7xl mx-auto">
-        <div class="flex items-end justify-between mb-16 reveal-on-scroll">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16 reveal-on-scroll">
           <div>
             <span
-              class="text-[var(--accent-signal)] font-bold tracking-[0.5em] uppercase text-xs mb-4 block">Curation</span>
-            <h2 class="heading-xl">Study Vault</h2>
+              class="text-[var(--accent-signal)] font-bold tracking-[0.5em] uppercase text-xs mb-4 block" id="study-vault-eyebrow">Curation</span>
+            <h2 class="heading-xl" id="study-vault-heading">Study Vault</h2>
+            <p id="study-vault-subtitle" class="hidden text-secondary text-sm mt-3 max-w-xl"></p>
           </div>
-          <a href="/html/study-library.html" class="obsidian-button hidden md:flex">
-            Browse All Assets
-          </a>
+          <div class="flex flex-wrap items-center gap-3">
+            <span id="vault-upload-status" class="hidden px-3 py-2 border border-[var(--bg-graphite)] bg-[#161618] text-[10px] font-mono uppercase tracking-wider text-secondary"></span>
+            <a href="/html/study-library.html" class="obsidian-button flex">
+              Browse All Assets
+            </a>
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mobile-carousel">
+        <div id="guest-vault-grid" class="grid grid-cols-1 md:grid-cols-3 gap-8 mobile-carousel">
           <div class="fragment-card reveal-on-scroll">
             <div class="telemetry-label mb-4">Vault_Entry // QUANT</div>
             <div
@@ -565,11 +591,15 @@
             </p>
           </div>
         </div>
+
+        <div id="personal-vault-grid" class="hidden grid-cols-1 md:grid-cols-3 gap-8 mobile-carousel">
+          <!-- Personalized approved study materials injected via JS -->
+        </div>
       </div>
     </section>
 
     <!-- Activity Relay Section (Visible only when logged in) -->
-    <section id="activity-relay" class="hidden py-32 px-6 border-b var(--border-raw)">
+    <section id="activity-relay" class="hidden py-32 px-6 border-b var(--border-raw) order-8">
       <div class="max-w-7xl mx-auto">
         <div class="flex items-end justify-between mb-16 reveal-on-scroll">
           <div>
@@ -586,8 +616,47 @@
       </div>
     </section>
 
+    <!-- Social & Accountability Strip (Visible only when logged in) -->
+    <section id="social-strip-section" class="hidden py-20 px-6 bg-[#0A0A0B] border-b border-[var(--border-raw)] order-9">
+      <div class="max-w-7xl mx-auto">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+          <div>
+            <span class="text-[var(--accent-signal)] font-bold tracking-[0.5em] uppercase text-xs mb-3 block">Network_Pulse</span>
+            <h2 class="text-3xl md:text-4xl font-black tracking-tight">Social Sync</h2>
+          </div>
+          <a href="/html/social.html" class="obsidian-button !py-2.5 !px-6 text-xs uppercase tracking-wider">
+            Open Social Sync
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-px bg-[#27272A] border border-[var(--border-raw)]">
+          <div class="p-6 bg-[#161618] flex items-center justify-between gap-4">
+            <div>
+              <div class="text-[10px] font-mono uppercase tracking-widest text-secondary">Peer Network</div>
+              <div id="social-friends-count" class="text-2xl font-black font-mono text-primary mt-1">0 Friends</div>
+            </div>
+            <span id="social-requests-pill" class="hidden px-2.5 py-1 border border-accent text-accent text-[9px] font-mono font-bold uppercase tracking-widest">0 Pending</span>
+          </div>
+          <div class="p-6 bg-[#161618] flex items-center justify-between gap-4">
+            <div>
+              <div class="text-[10px] font-mono uppercase tracking-widest text-secondary">Encrypted Comms</div>
+              <div id="social-unread-chats" class="text-2xl font-black font-mono text-primary mt-1">0 Unread</div>
+            </div>
+            <span class="material-symbols-outlined text-secondary">forum</span>
+          </div>
+          <div class="p-6 bg-[#161618] flex items-center justify-between gap-4">
+            <div>
+              <div class="text-[10px] font-mono uppercase tracking-widest text-secondary">Sync Challenges</div>
+              <div id="social-active-challenges" class="text-2xl font-black font-mono text-accent mt-1">0 Active</div>
+            </div>
+            <span class="material-symbols-outlined text-accent">swords</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Comments Section -->
-    <section class="py-32 px-6">
+    <section id="peer-logs-section" class="py-32 px-6 order-10">
       <div class="max-w-3xl mx-auto reveal-on-scroll">
         <div class="text-center mb-16">
           <div class="telemetry-label justify-center mb-4">Transmission_Relay // SEC_04</div>
@@ -630,7 +699,7 @@
     class="fixed bottom-8 left-8 z-40 flex flex-col gap-2 p-3 bg-black border border-primary text-primary scale-90 origin-bottom-left shadow-accent-lg select-none">
     <div class="text-[9px] uppercase font-bold text-secondary tracking-widest border-b border-primary pb-1 mb-1 flex justify-between items-center">
       <span>AMBIENT_AUDIO</span>
-      <span class="w-1.5 h-1.5 rounded-full bg-accent animate-pulse hidden" id="audio-active-indicator"></span>
+      <span class="w-1.5 h-1.5 rounded-full bg-accent hidden" id="audio-active-indicator"></span>
     </div>
     <div class="flex gap-2">
       <button id="btn-rain" class="w-8 h-8 flex items-center justify-center border border-primary text-secondary hover:border-accent hover:text-accent transition-colors bg-transparent cursor-pointer" title="Toggle Rain Sounds">🌧️</button>
@@ -665,7 +734,7 @@
           <ul class="space-y-3 text-[10px] uppercase tracking-widest font-bold">
             <li><a href="/html/dashboard.html" class="hover:text-accent transition-colors">Dashboard</a></li>
             <li><a href="/html/study-library.html" class="hover:text-accent transition-colors">Vault</a></li>
-            <li><a href="/html/auth.html" class="hover:text-accent transition-colors">Connect</a></li>
+            <li><a id="footer-auth-link" href="/html/auth.html" class="hover:text-accent transition-colors">Connect</a></li>
           </ul>
         </div>
         <div>
@@ -679,7 +748,7 @@
         <div class="md:col-span-1 col-span-2">
           <div class="telemetry-label mb-6">System_Status</div>
           <div class="flex items-center gap-2 mb-4">
-            <div class="w-2 h-2 rounded-full bg-accent animate-pulse"></div>
+            <div class="w-2 h-2 rounded-full bg-accent"></div>
             <span class="text-[10px] font-mono text-accent">ALL_SYSTEMS_NOMINAL</span>
           </div>
           <p class="text-secondary text-[9px] font-mono">PROTO: 1.0.4-LNR</p>

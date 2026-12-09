@@ -128,7 +128,6 @@ body {
 
 .fragment-card:hover {
   border-color: var(--accent-signal);
-  transform: scale(1.02) translateY(-10px);
 }
 
 /* Focus Ring (Arcane Core) */

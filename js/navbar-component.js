@@ -188,6 +188,7 @@ function setupAuthSync(pfx) {
             handleAuthState(event, session, supabase);
             if (session?.user) {
                 initNotifications(supabase, session.user);
+                logSiteAccess(supabase, session.user);
             } else if (event === 'SIGNED_OUT') {
                 notificationsInitialized = false;
                 const list = document.getElementById('nav-notif-list');
@@ -509,4 +510,36 @@ function initModalLogic() {
     };
     window.closeAuthModal = () => { };
     window.toggleAuthMode = () => { };
+}
+
+const ACCESS_LOG_COOLDOWN_MS = 30 * 60 * 1000;
+let accessLogInFlight = false;
+
+async function logSiteAccess(supabase, user) {
+    const pathname = window.location.pathname || '/index.html';
+    if (pathname.endsWith('dashboard-lab.html')) return;
+    if (!user?.id || accessLogInFlight) return;
+
+    const storageKey = `ns_access_logged_${user.id}`;
+    const lastLogged = Number(sessionStorage.getItem(storageKey) || 0);
+    const now = Date.now();
+    if (lastLogged && now - lastLogged < ACCESS_LOG_COOLDOWN_MS) return;
+
+    accessLogInFlight = true;
+    try {
+        const { error } = await supabase
+            .from('site_access_logs')
+            .insert({ user_id: user.id, page: pathname });
+
+        if (!error) {
+            sessionStorage.setItem(storageKey, String(now));
+            document.dispatchEvent(new CustomEvent('neurosync:access-logged'));
+        } else {
+            console.warn('[Navbar] site_access_logs insert skipped:', error.message);
+        }
+    } catch (err) {
+        console.warn('[Navbar] site_access_logs tracking unavailable:', err.message);
+    } finally {
+        accessLogInFlight = false;
+    }
 }

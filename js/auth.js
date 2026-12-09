@@ -231,3 +231,86 @@ if (forgotLink) {
     }
   });
 }
+
+// Realtime Auth Page Highlights (Active Users & User Rating via RLS-safe RPC)
+const STATS_REFRESH_INTERVAL_MS = 30000;
+
+function formatUserCount(count) {
+  if (!Number.isFinite(count) || count < 0) return '—';
+  if (count >= 10000) {
+    return `${(count / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  }
+  return new Intl.NumberFormat('en-US').format(count);
+}
+
+function renderPlatformStats(stats) {
+  const usersEl = document.getElementById('stat-active-users');
+  const ratingEl = document.getElementById('stat-user-rating');
+  const ratingLabelEl = document.getElementById('stat-rating-label');
+  if (!usersEl && !ratingEl) return;
+
+  const activeUsers = Number(stats?.active_users);
+  if (usersEl) {
+    if (Number.isFinite(activeUsers) && activeUsers >= 0) {
+      usersEl.textContent = formatUserCount(activeUsers);
+      usersEl.title = `${new Intl.NumberFormat('en-US').format(activeUsers)} registered ${activeUsers === 1 ? 'user' : 'users'}`;
+    } else {
+      usersEl.textContent = '—';
+      usersEl.removeAttribute('title');
+    }
+  }
+
+  const ratingCount = Number(stats?.rating_count || 0);
+  const avgRating = stats?.avg_rating !== null && stats?.avg_rating !== undefined
+    ? Number(stats.avg_rating)
+    : NaN;
+
+  if (ratingEl) {
+    if (ratingCount > 0 && Number.isFinite(avgRating)) {
+      ratingEl.textContent = `${avgRating.toFixed(1)}★`;
+      const reviewWord = ratingCount === 1 ? 'review' : 'reviews';
+      ratingEl.title = `Average from ${new Intl.NumberFormat('en-US').format(ratingCount)} user ${reviewWord}`;
+      if (ratingLabelEl) ratingLabelEl.textContent = `User Rating (${formatUserCount(ratingCount)})`;
+    } else {
+      ratingEl.textContent = '—';
+      ratingEl.title = 'No ratings submitted yet';
+      if (ratingLabelEl) ratingLabelEl.textContent = 'User Rating';
+    }
+  }
+}
+
+async function fetchPlatformStats() {
+  try {
+    const { data, error } = await supabase.rpc('get_public_platform_stats');
+    if (error) throw error;
+    if (data) renderPlatformStats(data);
+  } catch (error) {
+    console.warn('[Auth] Live platform stats unavailable:', error?.message || error);
+  }
+}
+
+function initRealtimePlatformStats() {
+  if (!document.getElementById('stat-active-users') && !document.getElementById('stat-user-rating')) {
+    return;
+  }
+
+  let lastFetchedAt = Date.now();
+  fetchPlatformStats();
+
+  const timerId = window.setInterval(() => {
+    if (document.hidden) return;
+    lastFetchedAt = Date.now();
+    fetchPlatformStats();
+  }, STATS_REFRESH_INTERVAL_MS);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - lastFetchedAt >= STATS_REFRESH_INTERVAL_MS) {
+      lastFetchedAt = Date.now();
+      fetchPlatformStats();
+    }
+  });
+
+  window.addEventListener('pagehide', () => window.clearInterval(timerId), { once: true });
+}
+
+initRealtimePlatformStats();

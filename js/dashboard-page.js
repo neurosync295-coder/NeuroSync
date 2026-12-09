@@ -1,7 +1,8 @@
 import { supabase } from '/js/supabase.js';
-import { initFocusTimer } from '/js/focus.js';
+import { initFocusTimer, setSessionDuration } from '/js/focus.js';
 import { getLevelProgress, ALL_BADGES } from '/js/rewards.js';
 import { escapeHtml } from '/js/utils.js';
+import { createMathCarouselController } from '/js/math-carousel.js';
 
 let userProfile = null;
 const statsState = {
@@ -9,14 +10,39 @@ const statsState = {
     rewards: null,
     focusSessions: [],
     moods: [],
+    userMaterials: [],
+    vaultMaterials: [],
+    accessLogs: [],
+    accessTrackingMissing: false,
     activeTab: 'focus-points'
 };
+
+const mathCarousel = createMathCarouselController({
+    isProduction: true,
+    onApplyDuration: (mins) => {
+        setSessionDuration(mins);
+        document.querySelectorAll('#time-15, #time-25, #time-30, #time-45').forEach(b => {
+            b.classList.remove('active-scroll', 'active-preset');
+        });
+        document.getElementById('focus-timer')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+    getData: () => ({
+        points: statsState.rewards?.total_points || 0,
+        focusSessions: statsState.focusSessions,
+        moods: statsState.moods,
+        userMaterials: statsState.userMaterials,
+        vaultMaterials: statsState.vaultMaterials,
+        accessLogs: statsState.accessLogs,
+        accessTrackingMissing: statsState.accessTrackingMissing
+    })
+});
 
 function isProfileComplete(profile) {
     return profile && profile.first_name && profile.last_name && profile.age && profile.class_grade;
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    mathCarousel.init();
     document.querySelectorAll('[data-nav]').forEach(btn => {
         btn.addEventListener('click', () => {
             const dest = btn.getAttribute('data-nav');
@@ -69,6 +95,13 @@ document.addEventListener('neurosync:focus-complete', () => {
     }
 });
 
+document.addEventListener('neurosync:access-logged', async () => {
+    if (statsState.userId) {
+        await fetchAccessLogs(statsState.userId);
+        mathCarousel.render();
+    }
+});
+
 async function loadDashboardData(userId) {
     statsState.userId = userId;
     try {
@@ -76,12 +109,16 @@ async function loadDashboardData(userId) {
             fetchRewardsData(userId),
             fetchFocusSessions(userId),
             fetchMoods(userId),
-            loadStudyMaterials(userId)
+            loadStudyMaterials(userId),
+            fetchUserStudyMaterials(userId),
+            fetchVaultStudyMaterials(),
+            fetchAccessLogs(userId)
         ]);
 
         initTabListeners();
         renderStatsOverview();
         renderActiveTabDetail();
+        mathCarousel.render();
     } catch (error) {
         console.error('Error loading dashboard data:', error);
     }
@@ -128,6 +165,59 @@ async function fetchMoods(userId) {
         statsState.moods = moods || [];
     } catch (error) {
         console.error('Error loading moods:', error);
+    }
+}
+
+async function fetchUserStudyMaterials(userId) {
+    try {
+        const { data, error } = await supabase
+            .from('study_materials')
+            .select('id, title, subject, status, created_at')
+            .eq('uploader_id', userId);
+
+        if (error) throw error;
+        statsState.userMaterials = data || [];
+    } catch (error) {
+        console.error('Error loading user study materials:', error);
+        statsState.userMaterials = [];
+    }
+}
+
+async function fetchVaultStudyMaterials() {
+    try {
+        const { data, error } = await supabase
+            .from('study_materials')
+            .select('id, subject, status, created_at')
+            .eq('status', 'approved')
+            .limit(500);
+
+        if (error) throw error;
+        statsState.vaultMaterials = data || [];
+    } catch (error) {
+        console.error('Error loading vault study materials:', error);
+        statsState.vaultMaterials = [];
+    }
+}
+
+async function fetchAccessLogs(userId) {
+    try {
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+        const { data, error } = await supabase
+            .from('site_access_logs')
+            .select('accessed_at')
+            .eq('user_id', userId)
+            .gte('accessed_at', thirtyDaysAgo.toISOString())
+            .order('accessed_at', { ascending: false });
+
+        if (error) throw error;
+        statsState.accessTrackingMissing = false;
+        statsState.accessLogs = (data || []).map(row => row.accessed_at);
+    } catch (error) {
+        console.warn('Site access logs unavailable (run supabase/site_access_logs.sql):', error?.message || error);
+        statsState.accessTrackingMissing = true;
+        statsState.accessLogs = [];
     }
 }
 

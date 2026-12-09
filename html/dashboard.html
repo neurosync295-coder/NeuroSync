@@ -11,7 +11,7 @@
         href="https://fonts.googleapis.com/css2?display=swap&amp;family=Noto+Sans%3Awght%40400%3B500%3B700%3B900&amp;family=Space+Grotesk%3Awght%40400%3B500%3B700&amp;family=Story+Script%3Awght%40400"
         rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
-    <title>NeuroSync Dashboard</title>
+    <title>Focus Dashboard | NeuroSync</title>
     <link href="data:image/x-icon;base64," rel="icon" type="image/x-icon" />
     <link rel="stylesheet" href="/css/tailwind.css" />
     <script type="module" src="/js/auth-guard.js"></script>
@@ -25,6 +25,7 @@
     <script src="/js/navbar-component.js"></script>
     <script type="module" src="/js/dashboard-page.js"></script>
     <!-- Inheriting classes from global.css -->
+</head>
 
 <body class="bg-primary dark overflow-x-hidden">
     <!-- Containers for universal components -->
@@ -110,6 +111,80 @@
                     <!-- Loaded dynamically via JavaScript -->
                 </div>
 
+                <!-- Mathematical Modelling 4-Slide Analytics Carousel -->
+                <section id="math-carousel-section" class="bg-secondary/40 backdrop-blur-md border border-primary rounded-xl p-6 mb-8 dashboard-hide-focus">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-primary/50">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-[10px] font-bold text-accent tracking-[0.2em] uppercase">MATH_MODELLING // ANALYTICS_CAROUSEL</span>
+                                <span id="math-mode-badge" class="text-[9px] font-mono text-secondary uppercase border border-primary/60 px-2 py-0.5 rounded">LIVE_ACCOUNT_DATA</span>
+                            </div>
+                            <h2 id="lab-slide-title" class="text-xl font-bold text-primary mt-1">Focus Sessions Trend &amp; Forecast</h2>
+                            <p id="lab-slide-subtitle" class="text-xs text-secondary mt-0.5">30-day calendar distribution with 7-day moving average and linear regression trend.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="math-demo-preview-btn"
+                                class="border border-emerald-500/60 text-emerald-400 hover:bg-emerald-500 hover:text-black py-1.5 px-3 rounded text-[11px] font-mono font-bold transition-all cursor-pointer">
+                                Preview 30-Day Demo
+                            </button>
+                            <button type="button" id="lab-calc-help-btn"
+                                class="border border-accent/60 bg-accent/10 text-accent hover:bg-accent hover:text-black py-1.5 px-3 rounded text-[11px] font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-sm">functions</span>
+                                <span>How do we calculate??</span>
+                            </button>
+                            <button type="button" id="lab-slide-prev" class="border border-primary text-secondary hover:border-accent hover:text-accent px-2.5 py-1.5 rounded text-xs font-mono transition-all cursor-pointer" title="Previous Slide">
+                                &#8592; Prev
+                            </button>
+                            <button type="button" id="lab-slide-next" class="border border-primary text-secondary hover:border-accent hover:text-accent px-2.5 py-1.5 rounded text-xs font-mono transition-all cursor-pointer" title="Next Slide">
+                                Next &#8594;
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Slide Selector Pills -->
+                    <div class="flex flex-wrap gap-2 my-4">
+                        <button type="button" data-lab-slide="0" class="lab-slide-tab px-3 py-1.5 rounded border border-accent bg-accent/15 text-accent text-[11px] font-mono font-bold transition-all cursor-pointer">
+                            01 // Trend + Error
+                        </button>
+                        <button type="button" data-lab-slide="1" class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            02 // 3-Way Ratio
+                        </button>
+                        <button type="button" data-lab-slide="2" class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            03 // Vault Entropy
+                        </button>
+                        <button type="button" data-lab-slide="3" class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            04 // Access Model
+                        </button>
+                        <button type="button" data-lab-slide="4" class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            05 // Attention Sim
+                        </button>
+                        <button type="button" data-lab-slide="5" class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            06 // Mood 2D
+                        </button>
+                        <button type="button" data-lab-slide="6" class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            07 // Memory Decay
+                        </button>
+                        <button type="button" data-lab-slide="7" class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            08 // Burnout Risk
+                        </button>
+                    </div>
+
+                    <!-- Chart + Live Math Outputs -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+                        <div id="lab-chart-stage" class="lg:col-span-2 bg-[#0A0A0B] border border-primary/60 rounded-lg p-4 min-h-[250px] flex items-center justify-center">
+                            <!-- Custom Zero-Dependency SVG injected here -->
+                        </div>
+                        <div id="lab-math-metrics" class="space-y-3">
+                            <!-- Live calculated variables injected here -->
+                        </div>
+                    </div>
+
+                    <!-- Slide Dots -->
+                    <div id="lab-slide-dots" class="flex justify-center gap-2 mt-4"></div>
+                </section>
+
+                <!-- Focus Timer + Quick Actions Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
                  <!-- Gamified Focus Timer -->
                     <div id="focus-timer" class="lg:col-span-2 bg-[#0D0D0E]/40 backdrop-blur-md border border-white/10 rounded-xl p-6 relative overflow-hidden fragment-card" data-focus-section>
                         <!-- Ambient Looping Video Background -->
@@ -350,6 +425,24 @@
                 </div>
             </div>
         </main>
+    </div>
+
+    <!-- "How do we calculate??" Formula & Data Pipeline Pop-Tab Modal -->
+    <div id="lab-calc-modal" class="hidden fixed inset-0 z-[85] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="bg-[#0D0D0E] border border-accent/60 rounded-xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-primary/60 bg-[#111112]">
+                <div>
+                    <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-accent">MATHEMATICAL SPECIFICATION // FORMULA_POPUP</span>
+                    <h3 class="text-lg font-bold text-primary">How Do We Gather Data &amp; Calculate Everything?</h3>
+                </div>
+                <button type="button" id="lab-calc-modal-close" class="text-secondary hover:text-primary p-1 cursor-pointer">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div id="lab-calc-modal-body" class="p-6 overflow-y-auto space-y-5 text-xs text-secondary custom-scrollbar">
+                <!-- Populated dynamically with live session numbers & exact formulas -->
+            </div>
+        </div>
     </div>
 
     <!-- Victory Banner Overlay -->

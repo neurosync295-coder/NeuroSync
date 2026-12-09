@@ -158,7 +158,16 @@ Primary Guidelines:
    Only trigger one widget per message when highly relevant to the emotional state.`;
 
     // Sanitize & clamp conversation history to last 20 valid turns
-    const contents: Array<{ role: string; parts: Array<{ text: string }> }> = [];
+    const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+    const pushTurn = (role: 'user' | 'model', text: string) => {
+      const prev = contents[contents.length - 1];
+      if (prev && prev.role === role) {
+        prev.parts.push({ text });
+      } else {
+        contents.push({ role, parts: [{ text }] });
+      }
+    };
+
     if (Array.isArray(body.history)) {
       for (const msg of body.history.slice(-20)) {
         if (!msg || typeof msg !== 'object') continue;
@@ -166,23 +175,23 @@ Primary Guidelines:
         if (roleRaw !== 'user' && roleRaw !== 'bot') continue;
         const text = typeof msg.content === 'string' ? msg.content.trim().slice(0, 2000) : '';
         if (!text) continue;
-        contents.push({
-          role: roleRaw === 'bot' ? 'model' : 'user',
-          parts: [{ text }],
-        });
+        pushTurn(roleRaw === 'bot' ? 'model' : 'user', text);
       }
     }
 
-    const lastEntry = contents[contents.length - 1];
-    if (!lastEntry || lastEntry.role !== 'user' || lastEntry.parts[0].text !== rawMessage) {
-      contents.push({
-        role: 'user',
-        parts: [{ text: rawMessage }],
-      });
+    while (contents.length > 0 && contents[0].role !== 'user') {
+      contents.shift();
     }
 
+    const lastEntry = contents[contents.length - 1];
+    const lastText = lastEntry?.parts[lastEntry.parts.length - 1]?.text;
+    if (!lastEntry || lastEntry.role !== 'user' || lastText !== rawMessage) {
+      pushTurn('user', rawMessage);
+    }
+
+    const geminiModel = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
     const response = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent',
+      `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`,
       {
         method: 'POST',
         headers: {
@@ -207,7 +216,14 @@ Primary Guidelines:
     }
 
     const resData = await response.json();
-    const botReply = resData.candidates?.[0]?.content?.parts?.[0]?.text;
+    const parts = resData.candidates?.[0]?.content?.parts;
+    const botReply = Array.isArray(parts)
+      ? parts
+          .filter((p: { thought?: boolean; text?: unknown }) => !p?.thought && typeof p?.text === 'string')
+          .map((p: { text: string }) => p.text)
+          .join('\n')
+          .trim()
+      : '';
 
     if (!botReply) {
       return new Response(

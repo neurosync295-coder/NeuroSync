@@ -29,6 +29,25 @@ export const moodTips = {
     Tired: ["REBOOT_MANDATORY: Rest is a maintenance protocol, not a failure.", "POWER_NAP: Initiate 20-minute rapid cell recovery.", "BIOMETRIC_FUEL: Hydrate and ingest high-grade nutrients."],
     Lonely: ["UPLINK_REQUIRED: Signal trusted node in the social network.", "COMMUNITY_SYNC: Integrate with interest-aligned collective.", "DATA_EXPORT: Catalog internal thoughts via journaling buffer."],
     Bored: ["STIMULUS_SCAN: Initiate creative exploration sequence.", "LEGACY_PING: Re-engage dormant passion subroutines.", "MICRO_GOAL: Execute short-duration fun-protocol."],
+    Calm: ["BASELINE_LOCKED: Maintain steady parasympathetic rhythm.", "DEEP_FOCUS_READY: Optimal state for complex cognitive synthesis.", "MINDFUL_ANCHOR: Note what environmental inputs support this stability."],
+    Focused: ["FLOW_CHANNEL_OPEN: Protect current attention buffer from interrupts.", "SINGLE_THREAD_EXEC: Stay locked on one priority objective.", "HYDRATION_PING: Keep metabolic support steady during deep work."],
+    Curious: ["DISCOVERY_MODE: Follow high-signal questions into structured notes.", "HYPOTHESIS_LOG: Capture open loops before switching contexts.", "EXPLORE_SPRINT: Allocate 20 minutes to targeted investigation."],
+    Confident: ["EXECUTION_READY: Tackle your highest-leverage task first.", "SIGNAL_CLARITY: Document what preparation drove this readiness.", "PEER_AMPLIFY: Share momentum with a teammate or study group."],
+    Determined: ["THRUST_VECTOR_SET: Break the target into immediate 15-minute blocks.", "FRICTION_SHIELD: Pre-commit to ignoring low-priority distractions.", "PROGRESS_AUDIT: Log checkpoints as you clear each milestone."],
+    Proud: ["MILESTONE_VERIFIED: Anchor the effort behind this outcome.", "REWARD_INTEGRATION: Take a deliberate pause to register progress.", "NEXT_HORIZON: Queue the next realistic challenge when ready."],
+    Grateful: ["SIGNAL_AMPLIFY: Record one specific person or event behind this state.", "POSITIVE_RECALL: Store this entry as a high-trust baseline reference.", "PAY_IT_FORWARD: Send a brief appreciative ping to someone who helped."],
+    Hurt: ["DAMAGE_TRIAGE: Step back from the trigger and protect your bandwidth.", "SELF_COMPASSION: Treat internal pain as telemetry, not a verdict.", "SAFE_CHANNEL: Process feelings in writing or with a trusted confidant."],
+    Hopeless: ["EMERGENCY_STABILIZE: Shrink the horizon to just the next 10 minutes.", "LOW_LOAD_MODE: Drop non-essential demands and focus on basic care.", "HUMAN_RELAY: Reach out to a trusted person, mentor, or support line."],
+};
+
+const MOOD_WIDGET_MAP = {
+    Anxious: '[WIDGET:ANXIETY_COPING]',
+    Stressed: '[WIDGET:STRESS_COPING]',
+    Angry: '[WIDGET:ANGER_COPING]',
+    Sad: '[WIDGET:BREATHING]',
+    Hurt: '[WIDGET:BREATHING]',
+    Hopeless: '[WIDGET:BREATHING]',
+    Tired: '[WIDGET:BREATHING]',
 };
 
 export const moodEmojiMap = {
@@ -217,6 +236,66 @@ export async function computeStreak() {
     }
 }
 
+function buildLocalNeuralReply(message, activeMood) {
+    const clean = message.trim().toUpperCase();
+    const mood = activeMood || 'Balanced';
+    const tips = moodTips[mood] || [
+        "TELEMETRY_CHECK: Observe your current energy and tension without judgment.",
+        "LOAD_BALANCING: Choose one small, concrete action for the next 10 minutes.",
+        "BREATH_SYNC: Slow down your exhale to downshift sympathetic load.",
+    ];
+    const pickTip = (idx = 0) => tips[idx % tips.length];
+
+    if (clean.startsWith('LOG_STATE:')) {
+        const logged = message.split(':').slice(1).join(':').trim() || mood;
+        const normalized = Object.keys(moodTips).find(k => k.toUpperCase() === logged.toUpperCase()) || mood;
+        const moodSpecificTips = moodTips[normalized] || tips;
+        const tip = moodSpecificTips[Math.floor(Math.random() * moodSpecificTips.length)];
+        const widget = MOOD_WIDGET_MAP[normalized] ? `\n\n${MOOD_WIDGET_MAP[normalized]}` : '';
+        return `TELEMETRY_LOGGED: State **${normalized.toUpperCase()}** synchronized to local buffer.\n\n**PROTOCOL:** ${tip}${widget}`;
+    }
+
+    if (clean === 'EXEC_JOURNAL') {
+        return `JOURNAL_BUFFER_OPEN (${mood.toUpperCase()}):\n1. **Trigger:** What happened right before this state?\n2. **Body Signal:** Where do you feel it physically?\n3. **Micro-Step:** What is one helpful action in the next 15 minutes?\n\nTransmit your response whenever ready.`;
+    }
+
+    if (clean === 'PROPOSE_TIPS' || clean === 'WHAT_CAN_I_DO' || clean === 'TELL_ME_MORE') {
+        return `TACTICAL_DIRECTIVES (${mood.toUpperCase()}):\n- ${pickTip(0)}\n- ${pickTip(1)}\n- ${pickTip(2)}`;
+    }
+
+    if (clean === 'I_AM_SYNCED') {
+        return `SYNC_CONFIRMED: Neural baseline stabilized. Keep protecting your focus bandwidth and log another check-in anytime.`;
+    }
+
+    if (clean === 'NEW_SCAN' || clean === 'LOG_ANOTHER') {
+        return `SENSOR_ARRAY_READY: Select your updated emotional state from the grid below to recalibrate telemetry.`;
+    }
+
+    if (clean === 'VIEW_TELEMETRY') {
+        const streakText = document.getElementById('streak-display')?.textContent || '0 CYCLES';
+        return `ACTIVE_TELEMETRY: Current state **${mood.toUpperCase()}** | Sequence stability **${streakText}**. Review full logs in the Sync History panel.`;
+    }
+
+    if (clean === 'TERMINATE') {
+        return `LINK_STANDBY: Assistant entering low-power observation mode. Transmit anytime to resume synchronization.`;
+    }
+
+    const lower = message.toLowerCase();
+    let widgetToken = '';
+    if (/(anxious|anxiety|panic|worry|nervous|overthink)/.test(lower)) {
+        widgetToken = '\n\n[WIDGET:ANXIETY_COPING]';
+    } else if (/(stress|stressed|overwhelm|pressure|burnout|tense)/.test(lower)) {
+        widgetToken = '\n\n[WIDGET:STRESS_COPING]';
+    } else if (/(angry|anger|mad|furious|frustrat|rage)/.test(lower)) {
+        widgetToken = '\n\n[WIDGET:ANGER_COPING]';
+    } else if (/(breath|sad|hurt|hopeless|cry|down|tired|exhausted)/.test(lower)) {
+        widgetToken = '\n\n[WIDGET:BREATHING]';
+    }
+
+    const tip = tips[Math.floor(Math.random() * tips.length)];
+    return `LOCAL_RELAY_SYNC (${mood.toUpperCase()}): Input received and processed.\n\n**GUIDANCE:** ${tip}${widgetToken}`;
+}
+
 export async function handleUserMessage(message, chatWindow, chatInput) {
     if (!message || !message.trim()) return;
     if (message.length > MAX_MESSAGE_LENGTH) {
@@ -232,42 +311,50 @@ export async function handleUserMessage(message, chatWindow, chatInput) {
         chatInput.dispatchEvent(new Event('input'));
     }
 
-    // Typing Logic
+    // Typing indicator remains active until reply resolves
     const typing = showTypingIndicator(chatWindow);
-    await new Promise(r => setTimeout(r, 600 + Math.random() * 400));
-    typing.remove();
-
-    // AI Response (check for coping widget commands)
     let reply = '';
     const cleanMsg = message.trim().toUpperCase();
-    if (cleanMsg === 'BREATH_SYNC') {
-        reply = `INITIATING_BREATH_SYNC: Respiration synchronization sequence active. Follow the breathing node guidelines.\n\n[WIDGET:BREATHING]`;
-    } else if (cleanMsg === 'SENSORY_GROUNDING') {
-        reply = `INITIATING_SENSORY_GROUNDING: Activating 5-4-3-2-1 spatial grounding sensors.\n\n[WIDGET:ANXIETY_COPING]`;
-    } else if (cleanMsg === 'MUSCLE_RELAX') {
-        reply = `INITIATING_MUSCLE_RELAXATION: Commencing nodal physical decompression.\n\n[WIDGET:STRESS_COPING]`;
-    } else if (cleanMsg === 'COOL_DOWN') {
-        reply = `INITIATING_COOL_DOWN: Thermal cooling sequence active. Please initiate countdown.\n\n[WIDGET:ANGER_COPING]`;
-    } else {
-        try {
-            const { data, error } = await supabase.functions.invoke('chat', {
-                body: {
-                    message,
-                    currentMood: conversationState.currentMood,
-                    history: conversationState.conversationHistory.slice(-MAX_CHAT_HISTORY)
-                }
-            });
 
-            if (error) throw error;
-            reply = data.reply || 'ERROR: Telemetry response stream corrupted.';
-        } catch (e) {
-            console.error('CHAT_UPLINK_ERROR:', e);
-            reply = `ERROR_UPLINK_FAILED: Primary neural relay offline. Please try again later.`;
+    try {
+        if (cleanMsg === 'BREATH_SYNC') {
+            await new Promise(r => setTimeout(r, 350));
+            reply = `INITIATING_BREATH_SYNC: Respiration synchronization sequence active. Follow the breathing node guidelines.\n\n[WIDGET:BREATHING]`;
+        } else if (cleanMsg === 'SENSORY_GROUNDING') {
+            await new Promise(r => setTimeout(r, 350));
+            reply = `INITIATING_SENSORY_GROUNDING: Activating 5-4-3-2-1 spatial grounding sensors.\n\n[WIDGET:ANXIETY_COPING]`;
+        } else if (cleanMsg === 'MUSCLE_RELAX') {
+            await new Promise(r => setTimeout(r, 350));
+            reply = `INITIATING_MUSCLE_RELAXATION: Commencing nodal physical decompression.\n\n[WIDGET:STRESS_COPING]`;
+        } else if (cleanMsg === 'COOL_DOWN') {
+            await new Promise(r => setTimeout(r, 350));
+            reply = `INITIATING_COOL_DOWN: Thermal cooling sequence active. Please initiate countdown.\n\n[WIDGET:ANGER_COPING]`;
+        } else {
+            try {
+                const { data, error } = await supabase.functions.invoke('chat', {
+                    body: {
+                        message,
+                        currentMood: conversationState.currentMood,
+                        history: conversationState.conversationHistory.slice(-MAX_CHAT_HISTORY)
+                    }
+                });
+
+                if (error || !data?.reply) {
+                    throw error || new Error('Empty telemetry response');
+                }
+                reply = data.reply;
+            } catch (e) {
+                console.warn('CHAT_UPLINK_FALLBACK:', e);
+                reply = buildLocalNeuralReply(message, conversationState.currentMood);
+            }
         }
+    } finally {
+        typing.remove();
     }
 
     appendMessageToUI(reply, 'bot', chatWindow);
     conversationState.conversationHistory.push({ role: 'bot', content: reply, ts: new Date() });
+    conversationState.convStep = Math.min((conversationState.convStep || 0) + 1, 3);
 
     updateQuickReplies();
 }
