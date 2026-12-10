@@ -1,6 +1,6 @@
 import { supabase } from './supabase.js';
 import { validate, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
-import { escapeHtml, isSafeSupabaseUrl, normalizeClassGrade, debounce, showBrutalistToast, CLASS_PATH_MAP, reorganizeMaterialStorage } from '/js/utils.js';
+import { escapeHtml, isSafeSupabaseUrl, normalizeClassGrade, debounce, showBrutalistToast, CLASS_PATH_MAP, reorganizeMaterialStorage, resolveVaultFolder, FOLDER_TO_MATERIAL_TYPE } from '/js/utils.js';
 
 // Safe error formatter with fallback so error paths can never crash (#68)
 function safeErrorMessage(err, fallback = 'Action Failed.') {
@@ -33,6 +33,7 @@ let pendingMaterials = [];
 let allFeedbacks = [];
 let activeTab = 'materials';
 let currentProcessingId = null;
+let currentAdminId = null;
 let materialsPage = 0;
 let materialsTotalCount = 0;
 let adminRealtimeChannel = null;
@@ -59,6 +60,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
 
+    currentAdminId = session.user.id;
     // 3. Only then proceed
     loadMaterials(0);
     loadFeedbacks();
@@ -84,9 +86,13 @@ function setupUiActionListeners() {
     document.querySelectorAll('[data-close-modal="edit"]').forEach(el => {
         el.addEventListener('click', () => window.closeEditModal());
     });
+    document.querySelectorAll('[data-close-modal="review"]').forEach(el => {
+        el.addEventListener('click', () => closeReviewWorkspace());
+    });
     document.querySelectorAll('[data-prompt-new]').forEach(el => {
         el.addEventListener('click', () => window.promptNew(el.dataset.promptNew));
     });
+    setupReviewWorkspaceListeners();
 }
 
 // Logout handler (#1)
@@ -131,6 +137,7 @@ function setupTableListeners() {
         }
 
         switch (action) {
+            case 'review':   openReviewWorkspace(id); break;
             case 'preview':  previewMaterial(url); break;
             case 'download': downloadMaterial(url, title); break;
             case 'edit':     showEditModal(id); break;
@@ -177,7 +184,7 @@ window.switchTab = (tab) => {
 async function loadMaterials(page = materialsPage) {
     materialsPage = Math.max(0, page);
     const tbody = document.getElementById('materials-tbody');
-    tbody.innerHTML = '<tr><td colspan="6" class="text-center font-mono opacity-50 py-10">RETRIEVING_DATA...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center font-mono opacity-50 py-10">RETRIEVING_DATA...</td></tr>';
 
     const from = materialsPage * MATERIALS_PAGE_SIZE;
     const { data, error, count } = await supabase
@@ -188,7 +195,7 @@ async function loadMaterials(page = materialsPage) {
 
     if (error) {
         console.error('Supabase Error:', error);
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-red-500 py-10">ERROR: DATA_FETCH_FAILED</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-red-500 py-10">ERROR: DATA_FETCH_FAILED</td></tr>';
         return;
     }
 
@@ -246,11 +253,23 @@ function renderMaterials() {
     });
 
     if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center font-mono opacity-30 py-10">NO_MATCHING_RECORDS</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center font-mono opacity-30 py-10">NO_MATCHING_RECORDS</td></tr>';
         return;
     }
 
-    tbody.innerHTML = filtered.map(m => `
+    tbody.innerHTML = filtered.map(m => {
+        const aiVerdict = (m.ai_verdict || '').toLowerCase();
+        const aiConf = Number.isFinite(m.ai_confidence) ? ` ${m.ai_confidence}%` : '';
+        const aiBadgeCls = aiVerdict === 'pass'
+            ? 'bg-green-500/10 text-green-400 border-green-500/30'
+            : aiVerdict === 'decline'
+                ? 'bg-red-500/10 text-red-400 border-red-500/30'
+                : aiVerdict === 'needs_review'
+                    ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                    : 'bg-zinc-800/80 text-zinc-400 border-zinc-700';
+        const aiLabel = aiVerdict ? `${aiVerdict.replace('_', ' ').toUpperCase()}${aiConf}` : 'UNSCANNED';
+
+        return `
         <tr class="hover:bg-white/[0.02]">
             <td class="px-4 py-4 text-sm border-b border-zinc-800/50">
                 <div class="font-bold text-white">${escapeHtml(m.subject) || 'UNTITLED_SUB'}</div>
@@ -264,8 +283,11 @@ function renderMaterials() {
             <td class="px-4 py-4 border-b border-zinc-800/50">
                 <div class="flex flex-wrap gap-1">
                     <span class="px-2 py-0.5 rounded-none text-[9px] font-black uppercase tracking-tighter bg-zinc-800 text-zinc-400">${escapeHtml(m.class_level) || 'N/A'}</span>
-                    <span class="px-2 py-0.5 rounded-none text-[9px] font-black uppercase tracking-tighter bg-zinc-800 text-zinc-400">${escapeHtml(m.file_type?.split('/')[1]?.toUpperCase()) || 'RAW'}</span>
+                    <span class="px-2 py-0.5 rounded-none text-[9px] font-black uppercase tracking-tighter bg-zinc-800 text-zinc-400">${escapeHtml(m.target_folder || m.material_type || 'Notes')}</span>
                 </div>
+            </td>
+            <td class="px-4 py-4 border-b border-zinc-800/50">
+                <span class="px-2 py-0.5 border text-[9px] font-mono uppercase tracking-tighter ${aiBadgeCls}">${escapeHtml(aiLabel)}</span>
             </td>
             <td class="px-4 py-4 border-b border-zinc-800/50">
                 <span class="px-2 py-0.5 rounded-none text-[9px] font-black uppercase tracking-tighter ${
@@ -276,37 +298,23 @@ function renderMaterials() {
             </td>
             <td class="px-4 py-4 border-b border-zinc-800/50 text-right">
                 <div class="flex justify-end gap-2">
+                    <button data-action="review" data-id="${escapeHtml(m.id)}"
+                        class="px-3 py-1.5 border border-orange-500/60 bg-orange-500/10 hover:bg-orange-500 text-orange-400 hover:text-black text-[10px] font-mono font-bold uppercase tracking-wider transition-colors" title="Open Split-Screen Review Workspace">
+                        Review
+                    </button>
                     <button data-action="preview" data-url="${escapeHtml(m.file_url)}"
-                        class="p-2 border border-zinc-800 hover:border-blue-500 text-zinc-500 hover:text-blue-500 transition-colors" title="Preview PDF">
+                        class="p-2 border border-zinc-800 hover:border-blue-500 text-zinc-500 hover:text-blue-500 transition-colors" title="Open PDF in New Tab">
                         <span class="material-symbols-outlined text-sm">visibility</span>
                     </button>
-                    <button data-action="download" data-url="${escapeHtml(m.file_url)}" data-title="${escapeHtml(m.title)}"
-                        class="p-2 border border-zinc-800 hover:border-zinc-400 text-zinc-500 hover:text-white transition-colors" title="Download PDF">
-                        <span class="material-symbols-outlined text-sm">download</span>
-                    </button>
                     <button data-action="edit" data-id="${escapeHtml(m.id)}"
-                        class="p-2 border border-zinc-800 hover:border-zinc-400 text-zinc-500 hover:text-white transition-colors" title="Edit Metadata">
+                        class="p-2 border border-zinc-800 hover:border-zinc-400 text-zinc-500 hover:text-white transition-colors" title="Quick Edit Metadata">
                         <span class="material-symbols-outlined text-sm">edit_note</span>
                     </button>
-                    ${(!m.status || m.status === 'pending') ? `
-                        <button data-action="approve" data-id="${escapeHtml(m.id)}"
-                            class="p-2 border border-zinc-800 hover:border-green-500 text-zinc-500 hover:text-green-500 transition-colors" title="Approve & Categorize">
-                            <span class="material-symbols-outlined text-sm">check</span>
-                        </button>
-                        <button data-action="reject" data-id="${escapeHtml(m.id)}"
-                            class="p-2 border border-zinc-800 hover:border-red-500 text-zinc-500 hover:text-red-500 transition-colors" title="Reject">
-                            <span class="material-symbols-outlined text-sm">close</span>
-                        </button>
-                    ` : `
-                        <button data-action="approve" data-id="${escapeHtml(m.id)}"
-                            class="p-2 border border-zinc-800 hover:border-orange-500 text-zinc-500 hover:text-orange-500 transition-colors" title="Edit Category">
-                            <span class="material-symbols-outlined text-sm">edit</span>
-                        </button>
-                    `}
                 </div>
             </td>
         </tr>
-    `).join('');
+    `;
+    }).join('');
 }
 
 function renderFeedbacks() {
@@ -506,15 +514,22 @@ document.getElementById('approval-form').addEventListener('submit', async (e) =>
     if (!material) return;
 
     try {
-        const { newPath, publicUrl } = await reorganizeStorage(material, classLevel, subject, type);
+        const { newPath, publicUrl, vaultFolder, materialType } = await reorganizeStorage(material, classLevel, subject, type);
+        const nowIso = new Date().toISOString();
 
         const { error: updateError } = await supabase
             .from('study_materials')
             .update({
                 status: 'approved',
+                approval_status: 'approved',
+                approved_at: nowIso,
+                reviewed_by: currentAdminId,
+                reviewed_at: nowIso,
+                rejection_reason: null,
                 class_level: classLevel,
                 subject: subject,
-                material_type: type,
+                material_type: materialType,
+                target_folder: vaultFolder,
                 file_path: newPath,
                 file_url: publicUrl
             })
@@ -674,4 +689,301 @@ function setupFilters() {
     const debouncedRender = debounce(renderMaterials, 300); // Debounced search (#72)
     document.getElementById('search-materials').addEventListener('input', debouncedRender);
     document.getElementById('filter-status').addEventListener('change', renderMaterials);
+}
+
+// --- Split-Screen PDF & Gemini AI Review Workspace ---
+function closeReviewWorkspace() {
+    const modal = document.getElementById('review-workspace-modal');
+    const frame = document.getElementById('review-pdf-frame');
+    if (modal) modal.classList.remove('active');
+    if (frame) frame.src = 'about:blank';
+    document.getElementById('review-decline-panel')?.classList.add('hidden');
+}
+
+function renderReviewAiReport(m) {
+    const badgeEl = document.getElementById('review-ai-badge');
+    const summaryEl = document.getElementById('review-ai-summary');
+    const checksEl = document.getElementById('review-ai-checks');
+    const issuesEl = document.getElementById('review-ai-issues');
+    if (!badgeEl || !summaryEl || !checksEl || !issuesEl) return;
+
+    const verdict = (m?.ai_verdict || '').toLowerCase();
+    const conf = Number.isFinite(m?.ai_confidence) ? ` · ${m.ai_confidence}%` : '';
+
+    if (verdict === 'pass') {
+        badgeEl.textContent = `AI PASS${conf}`;
+        badgeEl.className = 'px-2 py-0.5 border border-green-500/40 bg-green-500/10 text-green-300 text-[9px] font-mono uppercase font-bold';
+    } else if (verdict === 'decline') {
+        badgeEl.textContent = `AI DECLINE${conf}`;
+        badgeEl.className = 'px-2 py-0.5 border border-red-500/40 bg-red-500/10 text-red-300 text-[9px] font-mono uppercase font-bold';
+    } else if (verdict === 'needs_review') {
+        badgeEl.textContent = `NEEDS REVIEW${conf}`;
+        badgeEl.className = 'px-2 py-0.5 border border-amber-500/40 bg-amber-500/10 text-amber-300 text-[9px] font-mono uppercase font-bold';
+    } else {
+        badgeEl.textContent = verdict ? verdict.toUpperCase() : 'UNSCANNED';
+        badgeEl.className = 'px-2 py-0.5 border border-zinc-700 bg-zinc-800 text-zinc-400 text-[9px] font-mono uppercase font-bold';
+    }
+
+    summaryEl.textContent = m?.ai_summary || 'No Gemini audit recorded yet. Click "Run AI Audit" to verify PDF accuracy and metadata.';
+
+    const report = m?.ai_report || {};
+    const checkPairs = [
+        ['Metadata Match', report.metadata_match],
+        ['Factual Accuracy', report.factual_accuracy],
+        ['Safe Content', report.safety_ok],
+        ['Readable PDF', report.is_readable],
+    ];
+    checksEl.innerHTML = '';
+    if (m?.ai_report) {
+        checkPairs.forEach(([label, ok]) => {
+            const span = document.createElement('span');
+            span.className = ok === true
+                ? 'px-2 py-0.5 border border-green-500/30 bg-green-500/10 text-green-300 text-[9px] font-mono'
+                : 'px-2 py-0.5 border border-red-500/30 bg-red-500/10 text-red-300 text-[9px] font-mono';
+            span.textContent = `${ok === true ? '✓' : '✕'} ${label}`;
+            checksEl.appendChild(span);
+        });
+    }
+
+    const issues = Array.isArray(report.flagged_issues) ? report.flagged_issues : [];
+    issuesEl.innerHTML = '';
+    if (issues.length > 0) {
+        issues.forEach(issue => {
+            const li = document.createElement('li');
+            li.textContent = `• ${issue}`;
+            issuesEl.appendChild(li);
+        });
+        issuesEl.classList.remove('hidden');
+    } else {
+        issuesEl.classList.add('hidden');
+    }
+}
+
+function openReviewWorkspace(id) {
+    const m = pendingMaterials.find(item => item.id === id);
+    if (!m) return;
+
+    currentProcessingId = id;
+    document.getElementById('review-header-title').textContent = m.title || 'Material Review';
+    const sizeKB = m.file_size_bytes ? `${(m.file_size_bytes / 1024).toFixed(1)} KB` : 'Unknown size';
+    document.getElementById('review-header-meta').textContent =
+        `${m.uploader_name || 'Student'} (${m.uploader_email || 'N/A'}) // ${sizeKB} // ${m.file_path || 'No file'}`;
+
+    const frame = document.getElementById('review-pdf-frame');
+    const unavailable = document.getElementById('review-pdf-unavailable');
+    const externalLink = document.getElementById('review-open-external');
+
+    if (m.file_url && isSafeSupabaseUrl(m.file_url) && m.status !== 'rejected') {
+        if (frame) frame.src = m.file_url;
+        unavailable?.classList.add('hidden');
+        if (externalLink) {
+            externalLink.href = m.file_url;
+            externalLink.classList.remove('hidden');
+        }
+    } else {
+        if (frame) frame.src = 'about:blank';
+        unavailable?.classList.remove('hidden');
+        externalLink?.classList.add('hidden');
+    }
+
+    document.getElementById('review-title').value = m.title || '';
+    document.getElementById('review-chapter').value = m.chapter_name || '';
+    document.getElementById('review-description').value = m.description || '';
+    document.getElementById('review-class').value = normalizeClassGrade(m.class_level || 'Class 10') || 'Class 10';
+    document.getElementById('review-subject').value = m.subject || 'Mathematics';
+    document.getElementById('review-folder').value = resolveVaultFolder(m.target_folder || m.ai_report?.recommended_folder || m.material_type);
+
+    document.getElementById('review-verify-match').checked = false;
+    document.getElementById('review-verify-accuracy').checked = false;
+    document.getElementById('review-decline-panel')?.classList.add('hidden');
+    document.getElementById('review-decline-note').value = '';
+
+    renderReviewAiReport(m);
+    document.getElementById('review-workspace-modal')?.classList.add('active');
+}
+
+function setupReviewWorkspaceListeners() {
+    const runAiBtn = document.getElementById('review-run-ai-btn');
+    const decisionForm = document.getElementById('review-decision-form');
+    const declineToggle = document.getElementById('review-decline-toggle-btn');
+    const declineCancel = document.getElementById('review-decline-cancel-btn');
+    const declineConfirm = document.getElementById('review-confirm-decline-btn');
+    const declinePanel = document.getElementById('review-decline-panel');
+
+    runAiBtn?.addEventListener('click', async () => {
+        if (!currentProcessingId) return;
+        runAiBtn.disabled = true;
+        runAiBtn.textContent = 'Scanning PDF...';
+        try {
+            const { data, error } = await supabase.functions.invoke('review-material', {
+                body: { materialId: currentProcessingId, mode: 'audit' }
+            });
+            if (error || !data?.success) {
+                throw new Error(error?.message || data?.error || 'AI audit failed.');
+            }
+            const item = pendingMaterials.find(m => m.id === currentProcessingId);
+            if (item) {
+                item.ai_verdict = data.ai_verdict;
+                item.ai_confidence = data.ai_confidence;
+                item.ai_summary = data.ai_summary;
+                item.ai_report = data.ai_report;
+                if (data.ai_report?.recommended_folder) {
+                    item.target_folder = data.ai_report.recommended_folder;
+                    document.getElementById('review-folder').value = resolveVaultFolder(data.ai_report.recommended_folder);
+                }
+                renderReviewAiReport(item);
+            }
+            renderMaterials();
+            showAdminToast('Gemini AI audit updated.', 'success');
+        } catch (err) {
+            showAdminToast(safeErrorMessage(err, 'Gemini AI audit failed.'), 'error');
+        } finally {
+            runAiBtn.disabled = false;
+            runAiBtn.textContent = 'Run AI Audit';
+        }
+    });
+
+    declineToggle?.addEventListener('click', () => {
+        declinePanel?.classList.toggle('hidden');
+    });
+    declineCancel?.addEventListener('click', () => {
+        declinePanel?.classList.add('hidden');
+    });
+
+    decisionForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentProcessingId) return;
+
+        const matchChecked = document.getElementById('review-verify-match')?.checked;
+        const accChecked = document.getElementById('review-verify-accuracy')?.checked;
+        if (!matchChecked || !accChecked) {
+            showAdminToast('Check both verification boxes before publishing to the Vault.', 'error');
+            return;
+        }
+
+        const material = pendingMaterials.find(m => m.id === currentProcessingId);
+        if (!material) return;
+
+        const editedTitle = document.getElementById('review-title').value.trim();
+        const editedChapter = document.getElementById('review-chapter').value.trim();
+        const editedDesc = document.getElementById('review-description').value.trim();
+        const classLevel = normalizeClassGrade(document.getElementById('review-class').value);
+        const subject = document.getElementById('review-subject').value.trim();
+        const targetFolder = resolveVaultFolder(document.getElementById('review-folder').value);
+
+        if (!CATEGORY_NAME_RE.test(subject)) {
+            showAdminToast('Subject must be 2-50 characters (letters, numbers, spaces, hyphens, brackets).', 'error');
+            return;
+        }
+
+        const passBtn = document.getElementById('review-pass-btn');
+        if (passBtn) passBtn.disabled = true;
+
+        try {
+            const materialForMove = { ...material, title: editedTitle || material.title };
+            const { newPath, publicUrl, vaultFolder, materialType } = await reorganizeStorage(
+                materialForMove,
+                classLevel,
+                subject,
+                targetFolder
+            );
+            const nowIso = new Date().toISOString();
+
+            const { error: updateErr } = await supabase
+                .from('study_materials')
+                .update({
+                    title: editedTitle || material.title,
+                    chapter_name: editedChapter || null,
+                    description: editedDesc || null,
+                    class_level: classLevel,
+                    subject,
+                    material_type: materialType,
+                    target_folder: vaultFolder,
+                    status: 'approved',
+                    approval_status: 'approved',
+                    approved_at: nowIso,
+                    reviewed_by: currentAdminId,
+                    reviewed_at: nowIso,
+                    rejection_reason: null,
+                    file_path: newPath,
+                    file_url: publicUrl
+                })
+                .eq('id', currentProcessingId);
+
+            if (updateErr) throw updateErr;
+
+            await supabase.from('notifications').insert([{
+                user_id: material.uploader_id,
+                message: `Your submitted PDF "${editedTitle || material.title}" passed Admin verification and is now live in ${vaultFolder}.`,
+                type: 'approval',
+                data: { material_id: material.id }
+            }]);
+
+            if (material.status !== 'approved') {
+                try {
+                    await supabase.rpc('admin_award_points', {
+                        target_user_id: material.uploader_id,
+                        xp_amount: 10
+                    });
+                } catch (xpErr) {
+                    console.warn('[Rewards] XP sync skipped:', xpErr);
+                }
+            }
+
+            closeReviewWorkspace();
+            loadMaterials();
+            showAdminToast(`Published to ${classLevel} / ${vaultFolder}. Student notified.`, 'success');
+        } catch (err) {
+            showAdminToast(safeErrorMessage(err, 'Failed to publish material.'), 'error');
+        } finally {
+            if (passBtn) passBtn.disabled = false;
+        }
+    });
+
+    declineConfirm?.addEventListener('click', async () => {
+        if (!currentProcessingId) return;
+        const material = pendingMaterials.find(m => m.id === currentProcessingId);
+        if (!material) return;
+
+        const preset = document.getElementById('review-decline-preset')?.value || '';
+        const customNote = document.getElementById('review-decline-note')?.value.trim() || '';
+        const reason = preset === 'Custom'
+            ? (customNote || 'Declined by Admin moderation.')
+            : (customNote ? `${preset} — ${customNote}` : preset);
+
+        declineConfirm.disabled = true;
+        try {
+            const { error: updateErr } = await supabase
+                .from('study_materials')
+                .update({
+                    status: 'rejected',
+                    approval_status: 'rejected',
+                    rejection_reason: reason.slice(0, 500),
+                    reviewed_by: currentAdminId,
+                    reviewed_at: new Date().toISOString()
+                })
+                .eq('id', currentProcessingId);
+
+            if (updateErr) throw updateErr;
+
+            if (material.file_path) {
+                await supabase.storage.from('study-materials').remove([material.file_path]).catch(() => {});
+            }
+
+            await supabase.from('notifications').insert([{
+                user_id: material.uploader_id,
+                message: `Your PDF "${material.title}" was declined: ${reason.slice(0, 180)}`,
+                type: 'rejection',
+                data: { material_id: material.id }
+            }]);
+
+            closeReviewWorkspace();
+            loadMaterials();
+            showAdminToast('Material declined and temporary PDF removed.', 'info');
+        } catch (err) {
+            showAdminToast(safeErrorMessage(err, 'Failed to decline submission.'), 'error');
+        } finally {
+            declineConfirm.disabled = false;
+        }
+    });
 }

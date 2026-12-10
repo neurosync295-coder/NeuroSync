@@ -8,9 +8,11 @@
 
 import { supabase } from './supabase.js';
 import { updateRewards, awardBadgeDirect } from './rewards.js';
+import { syncServerClock, getServerNow, getServerNowMs } from './utils.js';
 
 // Focus session variables
 let currentSessionId = null;
+let currentSessionGoal = null;
 let sessionDurationSeconds = 25 * 60;
 let remainingSeconds = sessionDurationSeconds;
 let isSessionRunning = false;
@@ -18,6 +20,7 @@ let isCompleting = false; // Guard against duplicate completion (#16, #37)
 let sessionInterval = null;
 let sessionStartTime = null;
 let presentTimeInterval = null;
+let goalPreviewInterval = null;
 
 // Initialize focus functionality
 export function initFocusTimer() {
@@ -33,9 +36,10 @@ export function initFocusTimer() {
   }
 
   // Bind controls
-  startBtn.addEventListener('click', startFocusSession);
+  startBtn.addEventListener('click', handleStartClick);
   pauseBtn.addEventListener('click', pauseFocusSession);
   resetBtn.addEventListener('click', resetFocusSession);
+  initFocusGoalModal();
   
   if (focusModeBtn) focusModeBtn.addEventListener('click', toggleFocusMode);
   if (exitFocusBtn) exitFocusBtn.addEventListener('click', toggleFocusMode);
@@ -190,8 +194,178 @@ function playFocusChime(kind) {
   }
 }
 
-// Start a focus session
-async function startFocusSession() {
+function formatClockHHMM(date) {
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+function updateActiveGoalPill(goal, endDate, isPaused = false) {
+  const pill = document.getElementById('active-focus-goal-pill');
+  const goalTextEl = document.getElementById('active-focus-goal-text');
+  const endTimeEl = document.getElementById('active-focus-end-time');
+  if (!pill || !goalTextEl || !endTimeEl) return;
+
+  if (!goal) {
+    pill.classList.add('hidden');
+    return;
+  }
+
+  goalTextEl.textContent = goal;
+  endTimeEl.textContent = isPaused
+    ? '(Paused — Shield Locked)'
+    : `· Until ${formatClockHHMM(endDate)}`;
+  pill.classList.remove('hidden');
+}
+
+async function upsertFocusShieldStatus(userId, { sessionId, goal, isPaused, remainingSec }) {
+  if (!userId || !goal) return;
+  const plannedEndAt = new Date(getServerNowMs() + Math.max(remainingSec, 1) * 1000).toISOString();
+  const payload = {
+    user_id: userId,
+    session_id: sessionId || null,
+    goal,
+    is_active: true,
+    is_paused: Boolean(isPaused),
+    planned_end_at: plannedEndAt,
+    remaining_seconds: Math.max(0, Math.round(remainingSec)),
+    updated_at: getServerNow().toISOString()
+  };
+
+  try {
+    const { error } = await supabase
+      .from('user_focus_status')
+      .upsert(payload, { onConflict: 'user_id' });
+    if (error) throw error;
+  } catch (err) {
+    console.warn('Focus Shield status sync skipped:', err?.message || err);
+  }
+}
+
+async function clearFocusShieldStatus(userId) {
+  if (!userId) return;
+  try {
+    await supabase.from('user_focus_status').delete().eq('user_id', userId);
+  } catch (err) {
+    console.warn('Focus Shield status clear failed:', err?.message || err);
+  }
+}
+
+function closeFocusGoalModal() {
+  const modal = document.getElementById('focus-goal-modal');
+  if (modal) modal.classList.add('hidden');
+  if (goalPreviewInterval) {
+    clearInterval(goalPreviewInterval);
+    goalPreviewInterval = null;
+  }
+}
+
+function openFocusGoalModal() {
+  const modal = document.getElementById('focus-goal-modal');
+  const input = document.getElementById('focus-goal-input');
+  const errorEl = document.getElementById('focus-goal-error');
+  const charCountEl = document.getElementById('focus-goal-char-count');
+  const previewEndEl = document.getElementById('focus-goal-preview-end');
+
+  if (!modal || !input) {
+    startFocusSession('Deep Focus');
+    return;
+  }
+
+  const refreshPreviewEnd = () => {
+    if (previewEndEl) {
+      previewEndEl.textContent = formatClockHHMM(new Date(getServerNowMs() + remainingSeconds * 1000));
+    }
+  };
+
+  input.value = '';
+  if (errorEl) errorEl.classList.add('hidden');
+  if (charCountEl) charCountEl.textContent = '0 / 120';
+  refreshPreviewEnd();
+  syncServerClock(true).then(refreshPreviewEnd);
+
+  if (goalPreviewInterval) clearInterval(goalPreviewInterval);
+  goalPreviewInterval = setInterval(refreshPreviewEnd, 10000);
+
+  modal.classList.remove('hidden');
+  setTimeout(() => input.focus(), 30);
+}
+
+function initFocusGoalModal() {
+  const modal = document.getElementById('focus-goal-modal');
+  const form = document.getElementById('focus-goal-form');
+  const input = document.getElementById('focus-goal-input');
+  const errorEl = document.getElementById('focus-goal-error');
+  const charCountEl = document.getElementById('focus-goal-char-count');
+  const closeBtn = document.getElementById('focus-goal-close-btn');
+  const cancelBtn = document.getElementById('focus-goal-cancel-btn');
+
+  if (!modal || !form || !input) return;
+
+  input.addEventListener('input', () => {
+    if (charCountEl) charCountEl.textContent = `${input.value.length} / 120`;
+    if (errorEl && input.value.trim().length > 0) errorEl.classList.add('hidden');
+  });
+
+  modal.querySelectorAll('.focus-goal-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const preset = chip.dataset.goal || '';
+      input.value = preset;
+      if (charCountEl) charCountEl.textContent = `${input.value.length} / 120`;
+      if (errorEl) errorEl.classList.add('hidden');
+      input.focus();
+    });
+  });
+
+  closeBtn?.addEventListener('click', closeFocusGoalModal);
+  cancelBtn?.addEventListener('click', closeFocusGoalModal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeFocusGoalModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      closeFocusGoalModal();
+    }
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const goal = input.value.trim().slice(0, 120);
+    if (!goal) {
+      if (errorEl) errorEl.classList.remove('hidden');
+      input.focus();
+      return;
+    }
+    closeFocusGoalModal();
+    await startFocusSession(goal);
+  });
+}
+
+async function handleStartClick() {
+  if (isSessionRunning) return;
+
+  const { data: { session } } = await supabase.auth.getSession();
+  const user = session?.user;
+
+  if (!user) {
+    if (window.openAuthModal) {
+      window.openAuthModal();
+    } else {
+      window.location.href = '/html/auth.html';
+    }
+    return;
+  }
+
+  // Require goal popup for fresh sessions; resume directly when paused
+  if (!currentSessionId) {
+    openFocusGoalModal();
+    return;
+  }
+
+  await startFocusSession(currentSessionGoal || 'Deep Focus');
+}
+
+// Start or resume a focus session
+async function startFocusSession(goalText) {
   const { data: { session } } = await supabase.auth.getSession();
   const user = session?.user;
 
@@ -206,16 +380,22 @@ async function startFocusSession() {
 
   if (isSessionRunning) return;
 
+  const cleanGoal = (typeof goalText === 'string' && goalText.trim())
+    ? goalText.trim().slice(0, 120)
+    : (currentSessionGoal || 'Deep Focus');
+  currentSessionGoal = cleanGoal;
+
   playFocusChime('start');
 
   isSessionRunning = true;
   setTimerActiveState(true);
 
   const selectedSubject = document.getElementById('focus-subject-select')?.value?.trim() || null;
+  const wasResuming = Boolean(currentSessionId);
 
   // If starting a fresh session (not resuming)
   if (!currentSessionId) {
-    sessionStartTime = new Date();
+    sessionStartTime = getServerNow();
     try {
       const payload = {
         user_id: user.id,
@@ -225,6 +405,7 @@ async function startFocusSession() {
         completed: false,
         session_type: 'Focus',
         subject: selectedSubject, // Saved for subject specialization badges (R2)
+        goal: cleanGoal,
       };
 
       let { data, error } = await supabase
@@ -233,9 +414,10 @@ async function startFocusSession() {
         .select()
         .single();
 
-      // Graceful fallback if focus_sessions.subject column has not been migrated yet
-      if (error && /subject/i.test(error.message || '')) {
-        delete payload.subject;
+      // Graceful fallback if focus_sessions.subject or goal columns have not been migrated yet
+      if (error && /(subject|goal)/i.test(error.message || '')) {
+        if (/goal/i.test(error.message || '')) delete payload.goal;
+        if (/subject/i.test(error.message || '')) delete payload.subject;
         ({ data, error } = await supabase
           .from('focus_sessions')
           .insert(payload)
@@ -251,18 +433,38 @@ async function startFocusSession() {
     }
   }
 
+  const plannedEndDate = new Date(getServerNowMs() + remainingSeconds * 1000);
+  updateActiveGoalPill(cleanGoal, plannedEndDate, false);
+  await upsertFocusShieldStatus(user.id, {
+    sessionId: currentSessionId,
+    goal: cleanGoal,
+    isPaused: false,
+    remainingSec: remainingSeconds
+  });
+
   sessionInterval = setInterval(updateSessionProgress, 1000);
-  showNotification(currentSessionId ? 'Resuming focus...' : 'Focus session started!', 'success');
+  showNotification(wasResuming ? 'Resuming focus...' : 'Focus session started! Shield active.', 'success');
 }
 
-// Pause session
-function pauseFocusSession() {
+// Pause session (keeps Focus Shield locked per 2A)
+async function pauseFocusSession() {
   if (!isSessionRunning) return;
   clearInterval(sessionInterval);
   isSessionRunning = false;
   setTimerActiveState(false);
-  showNotification('Session paused.', 'info');
+  updateActiveGoalPill(currentSessionGoal || 'Deep Focus', new Date(getServerNowMs() + remainingSeconds * 1000), true);
+  showNotification('Session paused. Chat shield remains active.', 'info');
   window.sessionWasPaused = true;
+
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.user) {
+    await upsertFocusShieldStatus(session.user.id, {
+      sessionId: currentSessionId,
+      goal: currentSessionGoal || 'Deep Focus',
+      isPaused: true,
+      remainingSec: remainingSeconds
+    });
+  }
 }
 
 // Reset session (#37)
@@ -270,6 +472,11 @@ async function resetFocusSession() {
   if (isCompleting) {
     showNotification('Session is completing — please wait.', 'info');
     return;
+  }
+
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.user) {
+    await clearFocusShieldStatus(session.user.id);
   }
 
   if (currentSessionId) {
@@ -284,12 +491,14 @@ async function resetFocusSession() {
   sessionInterval = null;
   isSessionRunning = false;
   currentSessionId = null;
+  currentSessionGoal = null;
   sessionStartTime = null;
   remainingSeconds = sessionDurationSeconds;
   setTimerActiveState(false);
+  updateActiveGoalPill(null);
   updateTimerDisplay();
   updateProgress();
-  showNotification('Session reset.', 'info');
+  showNotification('Session reset. Chat shield lifted.', 'info');
 }
 
 // Complete session (Secure RPC version) (#15, #16, #99)
@@ -317,8 +526,11 @@ async function completeFocusSession() {
     sessionInterval = null;
     isSessionRunning = false;
     currentSessionId = null;
+    currentSessionGoal = null;
     sessionStartTime = null;
     setTimerActiveState(false);
+    updateActiveGoalPill(null);
+    await clearFocusShieldStatus(user.id);
 
     showNotification('Session completed! Points earned.', 'success');
 
@@ -530,7 +742,7 @@ function updatePresentTime() {
     const clockEl = document.getElementById('current-clock');
     if (!clockEl) return;
 
-    const now = new Date();
+    const now = getServerNow();
     let hours = now.getHours();
     const minutes = now.getMinutes().toString().padStart(2, '0');
     const seconds = now.getSeconds().toString().padStart(2, '0');
@@ -546,5 +758,14 @@ function updatePresentTime() {
 function startPresentTimeClock() {
     if (presentTimeInterval) return;
     updatePresentTime();
+    syncServerClock().then(() => updatePresentTime());
     presentTimeInterval = setInterval(updatePresentTime, 1000);
+    setInterval(() => {
+      syncServerClock(true).then(() => updatePresentTime());
+    }, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        syncServerClock(true).then(() => updatePresentTime());
+      }
+    });
 }

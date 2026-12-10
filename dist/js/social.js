@@ -1,17 +1,22 @@
 import { supabase } from './supabase.js';
 import { checkRateLimit, checkServerRateLimit } from '/js/rate-limiter.js';
 import { validate, validateFile, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
-import { escapeHtml, isSafeProfilePhotoUrl, isSafeSupabaseUrl, showBrutalistToast } from '/js/utils.js';
+import { escapeHtml, isSafeProfilePhotoUrl, isSafeSupabaseUrl, showBrutalistToast, syncServerClock, getServerNowMs } from '/js/utils.js';
 import { ALL_BADGES, getBadgeIconByType } from '/js/rewards.js';
 
 // Social Sync state variables
 let myProfile = null;
 let activeChatFriendId = null;
+let activeChatFriendProfile = null;
+let activeFriendFocusStatus = null;
 let currentActiveTab = null;
 let chatSubscription = null;
+let focusStatusSubscription = null;
+let focusUnlockTimer = null;
 let notificationsSubscription = null;
 let selectedFile = null;
 let chatHistoryPage = 0;
+let friendFocusStatusMap = new Map();
 const CHAT_PAGE_SIZE = 50;
 const CHAT_MAX_FILE_BYTES = 5 * 1024 * 1024;
 const VALID_BADGE_TYPES = new Set(ALL_BADGES.map(b => b.type));
@@ -38,8 +43,129 @@ function isSafeChatFileRef(ref) {
 function setChatControlsEnabled(enabled) {
   ['chat-text-input', 'chat-send-btn', 'chat-attachment-btn', 'chat-emoji-btn'].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.disabled = !enabled;
+    if (el) {
+      el.disabled = !enabled;
+      el.classList.toggle('opacity-50', !enabled);
+      el.classList.toggle('cursor-not-allowed', !enabled);
+    }
   });
+}
+
+function isFocusShieldActive(statusRow) {
+  if (!statusRow || !statusRow.is_active) return false;
+  const nowMs = getServerNowMs();
+  if (statusRow.is_paused) {
+    const updatedMs = new Date(statusRow.updated_at || 0).getTime();
+    return Number.isFinite(updatedMs) && (nowMs - updatedMs) < 24 * 60 * 60 * 1000;
+  }
+  const endMs = new Date(statusRow.planned_end_at || 0).getTime();
+  return Number.isFinite(endMs) && endMs > nowMs;
+}
+
+function formatFocusEndTimeHHMM(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '--:--';
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+function updateSidebarFocusPill(friendId, statusRow) {
+  const btn = document.querySelector(`#chat-friends-list button[data-friend-id="${friendId}"]`);
+  if (!btn) return;
+  const existingPill = btn.querySelector('.focus-shield-pill');
+  if (existingPill) existingPill.remove();
+
+  if (!isFocusShieldActive(statusRow)) return;
+
+  const pill = document.createElement('span');
+  pill.className = 'focus-shield-pill text-[8px] font-mono uppercase px-1.5 py-0.5 border border-amber-500/40 bg-amber-500/10 text-amber-300 shrink-0';
+  pill.textContent = statusRow.is_paused
+    ? 'Focus · Paused'
+    : `Focus · ${formatFocusEndTimeHHMM(statusRow.planned_end_at)}`;
+  btn.appendChild(pill);
+}
+
+function applyActiveFriendFocusShield(friendProfile, statusRow) {
+  if (focusUnlockTimer) {
+    clearTimeout(focusUnlockTimer);
+    focusUnlockTimer = null;
+  }
+
+  const banner = document.getElementById('chat-focus-shield-banner');
+  const titleEl = document.getElementById('chat-focus-shield-title');
+  const untilEl = document.getElementById('chat-focus-shield-until');
+  const goalEl = document.getElementById('chat-focus-shield-goal');
+  const chatInput = document.getElementById('chat-text-input');
+  const emojiPicker = document.getElementById('chat-emoji-picker');
+
+  const active = isFocusShieldActive(statusRow);
+  activeFriendFocusStatus = active ? statusRow : null;
+
+  if (activeChatFriendId) {
+    if (active) {
+      friendFocusStatusMap.set(activeChatFriendId, statusRow);
+    } else {
+      friendFocusStatusMap.delete(activeChatFriendId);
+    }
+    updateSidebarFocusPill(activeChatFriendId, active ? statusRow : null);
+  }
+
+  if (!active) {
+    if (banner) banner.classList.add('hidden');
+    setChatControlsEnabled(Boolean(activeChatFriendId));
+    if (chatInput) chatInput.placeholder = 'Type a message...';
+    return;
+  }
+
+  const friendName = (friendProfile?.first_name || friendProfile?.username || 'Your friend').trim();
+  const isPaused = Boolean(statusRow.is_paused);
+  const endHHMM = formatFocusEndTimeHHMM(statusRow.planned_end_at);
+
+  if (titleEl) {
+    titleEl.textContent = isPaused
+      ? `${friendName} is in a Focus Session (Paused)`
+      : `${friendName} is on Focus Timer`;
+  }
+  if (untilEl) {
+    untilEl.textContent = isPaused ? 'Paused · Locked' : `Until ${endHHMM}`;
+  }
+  if (goalEl) {
+    goalEl.textContent = statusRow.goal || 'Deep Focus';
+  }
+  if (banner) banner.classList.remove('hidden');
+  if (emojiPicker) emojiPicker.classList.add('hidden');
+
+  setChatControlsEnabled(false);
+  if (chatInput) {
+    chatInput.value = '';
+    chatInput.placeholder = isPaused
+      ? `${friendName}'s focus timer is paused — messaging locked`
+      : `${friendName} is focusing until ${endHHMM}`;
+  }
+
+  if (!isPaused && statusRow.planned_end_at) {
+    const msRemaining = new Date(statusRow.planned_end_at).getTime() - getServerNowMs();
+    if (msRemaining > 0 && msRemaining <= 24 * 60 * 60 * 1000) {
+      focusUnlockTimer = setTimeout(() => {
+        applyActiveFriendFocusShield(friendProfile, null);
+      }, msRemaining + 500);
+    }
+  }
+}
+
+async function fetchFriendFocusStatus(friendId) {
+  if (!friendId) return null;
+  try {
+    const { data, error } = await supabase
+      .from('user_focus_status')
+      .select('user_id, goal, is_active, is_paused, planned_end_at, remaining_seconds, updated_at')
+      .eq('user_id', friendId)
+      .maybeSingle();
+    if (error) throw error;
+    return data || null;
+  } catch (err) {
+    console.warn('Focus status lookup skipped:', err?.message || err);
+    return null;
+  }
 }
 
 async function verifyChatAttachmentSignature(file) {
@@ -157,6 +283,10 @@ if (document.readyState === 'loading') {
 }
 
 async function initSocialPage() {
+  syncServerClock();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncServerClock(true);
+  });
   const loadingOverlay = document.getElementById('social-loading');
   try {
     // 1. Check user authentication (resilient to multi-script Lock contention)
@@ -1141,17 +1271,33 @@ async function loadChatFriends(skipAutoOpen = false) {
       .eq('receiver_id', myProfile.id)
       .eq('is_read', false);
 
+    friendFocusStatusMap.clear();
+    try {
+      const { data: focusRows } = await supabase
+        .from('user_focus_status')
+        .select('user_id, goal, is_active, is_paused, planned_end_at, remaining_seconds, updated_at')
+        .in('user_id', opponentIds);
+      (focusRows || []).forEach(row => {
+        if (isFocusShieldActive(row)) {
+          friendFocusStatusMap.set(row.user_id, row);
+        }
+      });
+    } catch (focusErr) {
+      console.warn('Friends focus status fetch skipped:', focusErr?.message || focusErr);
+    }
+
     container.innerHTML = '';
     opponentIds.forEach(oppId => {
       const p = profiles?.find(prof => prof.id === oppId);
       if (!p) return;
 
       const unreadCount = unreadCounts?.filter(m => m.sender_id === oppId).length || 0;
+      const focusRow = friendFocusStatusMap.get(oppId);
       const isSelected = activeChatFriendId === oppId;
 
       const btn = document.createElement('button');
       btn.dataset.friendId = oppId;
-      btn.className = `w-full flex items-center justify-between p-3 rounded-none text-left border border-transparent transition-all ${isSelected ? 'bg-accent/10 border-accent/30 text-primary' : 'hover:bg-white/5 text-secondary'
+      btn.className = `w-full flex items-center justify-between gap-2 p-3 rounded-none text-left border border-transparent transition-all ${isSelected ? 'bg-accent/10 border-accent/30 text-primary' : 'hover:bg-white/5 text-secondary'
         }`;
 
       const avatarEl = createAvatarDiv(p.photo_url, 'size-8');
@@ -1159,7 +1305,7 @@ async function loadChatFriends(skipAutoOpen = false) {
       if (iconSpan) iconSpan.className = 'material-symbols-outlined text-sm';
 
       const infoWrapper = document.createElement('div');
-      infoWrapper.className = 'flex items-center gap-3';
+      infoWrapper.className = 'flex items-center gap-3 min-w-0';
       infoWrapper.appendChild(avatarEl);
 
       const textDiv = document.createElement('div');
@@ -1181,6 +1327,13 @@ async function loadChatFriends(skipAutoOpen = false) {
         badge.className = 'unread-pill bg-red-600 text-white font-black text-[9px] px-1.5 py-0.5 animate-pulse';
         badge.textContent = unreadCount;
         btn.appendChild(badge);
+      } else if (focusRow) {
+        const pill = document.createElement('span');
+        pill.className = 'focus-shield-pill text-[8px] font-mono uppercase px-1.5 py-0.5 border border-amber-500/40 bg-amber-500/10 text-amber-300 shrink-0';
+        pill.textContent = focusRow.is_paused
+          ? 'Focus · Paused'
+          : `Focus · ${formatFocusEndTimeHHMM(focusRow.planned_end_at)}`;
+        btn.appendChild(pill);
       }
 
       btn.onclick = () => {
@@ -1197,6 +1350,8 @@ async function loadChatFriends(skipAutoOpen = false) {
         establishChatConnection(activeChatFriendId, p);
       } else {
         activeChatFriendId = null;
+        activeChatFriendProfile = null;
+        applyActiveFriendFocusShield(null, null);
         const emptyState = document.getElementById('chat-empty-state');
         const activeView = document.getElementById('chat-active-view');
         if (emptyState) {
@@ -1215,6 +1370,7 @@ async function loadChatFriends(skipAutoOpen = false) {
 
 async function establishChatConnection(friendId, friendProfile) {
   activeChatFriendId = friendId;
+  activeChatFriendProfile = friendProfile;
 
   // Highlight active button via data attribute without re-fetching friend list (#32)
   const buttons = document.querySelectorAll('#chat-friends-list button');
@@ -1230,8 +1386,8 @@ async function establishChatConnection(friendId, friendProfile) {
     }
   });
 
-  // Enable chat controls (#77)
-  setChatControlsEnabled(true);
+  // Apply cached focus status immediately while refreshing from Supabase
+  applyActiveFriendFocusShield(friendProfile, friendFocusStatusMap.get(friendId) || null);
 
   const emptyState = document.getElementById('chat-empty-state');
   const activeView = document.getElementById('chat-active-view');
@@ -1266,6 +1422,12 @@ async function establishChatConnection(friendId, friendProfile) {
 
   loadChatMessageHistory(friendId, false);
   setupChatRealtimeSubscription(friendId);
+  setupFocusStatusRealtimeSubscription(friendId, friendProfile);
+
+  const freshFocusStatus = await fetchFriendFocusStatus(friendId);
+  if (activeChatFriendId === friendId) {
+    applyActiveFriendFocusShield(friendProfile, freshFocusStatus);
+  }
 }
 
 async function loadChatMessageHistory(friendId, loadMore = false) {
@@ -1472,6 +1634,26 @@ function setupChatRealtimeSubscription(friendId) {
     .subscribe();
 }
 
+function setupFocusStatusRealtimeSubscription(friendId, friendProfile) {
+  if (focusStatusSubscription) {
+    supabase.removeChannel(focusStatusSubscription);
+  }
+
+  focusStatusSubscription = supabase
+    .channel(`public:focus_status:${friendId}`)
+    .on('postgres_changes', {
+      event: '*',
+      schema: 'public',
+      table: 'user_focus_status',
+      filter: `user_id=eq.${friendId}`
+    }, (payload) => {
+      if (activeChatFriendId !== friendId) return;
+      const nextStatus = payload.eventType === 'DELETE' ? null : payload.new;
+      applyActiveFriendFocusShield(friendProfile, nextStatus);
+    })
+    .subscribe();
+}
+
 async function handleFileSelect(file) {
   const fileCheck = validateFile(file, {
     allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'],
@@ -1517,6 +1699,17 @@ async function transmitChatMessage(text) {
 
   if (!friendId) {
     showBrutalistToast('Select a friend node before sending a message.', 'info');
+    return;
+  }
+
+  // Block send if friend's Focus Shield is active before uploading or inserting
+  const liveShield = isFocusShieldActive(activeFriendFocusStatus)
+    ? activeFriendFocusStatus
+    : await fetchFriendFocusStatus(friendId);
+  if (isFocusShieldActive(liveShield)) {
+    applyActiveFriendFocusShield(activeChatFriendProfile, liveShield);
+    const endLabel = liveShield.is_paused ? 'their paused focus session' : formatFocusEndTimeHHMM(liveShield.planned_end_at);
+    showBrutalistToast(`Focus Shield active until ${endLabel}. Message not sent.`, 'info');
     return;
   }
 
@@ -1609,11 +1802,20 @@ async function transmitChatMessage(text) {
     appendChatBubble(newMsg, false);
   } catch (err) {
     console.error('Send message error:', err);
-    showBrutalistToast(getFriendlyErrorMessage(err, 'Failed to transmit message.'), 'error');
+    if (/FOCUS_SHIELD_ACTIVE/i.test(err?.message || '')) {
+      const latestStatus = await fetchFriendFocusStatus(friendId);
+      if (activeChatFriendId === friendId) {
+        applyActiveFriendFocusShield(activeChatFriendProfile, latestStatus);
+      }
+      showBrutalistToast('Focus Shield is active — message blocked.', 'info');
+    } else {
+      showBrutalistToast(getFriendlyErrorMessage(err, 'Failed to transmit message.'), 'error');
+    }
   } finally {
+    const shielded = isFocusShieldActive(activeFriendFocusStatus);
     if (chatInput) {
-      chatInput.disabled = !activeChatFriendId;
-      if (activeChatFriendId) chatInput.focus();
+      chatInput.disabled = !activeChatFriendId || shielded;
+      if (activeChatFriendId && !shielded) chatInput.focus();
     }
   }
 }

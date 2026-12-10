@@ -13,6 +13,8 @@ import {
     computeMoodProductivityModel,
     computeEbbinghausModel,
     computeBurnoutRiskModel,
+    computeCircadianModel,
+    computeChallengeWinModel,
     generateDemoDataset,
     OPTIMAL_DURATION_MIN
 } from '/js/math-models.js';
@@ -24,7 +26,9 @@ import {
     renderAttentionSimulatorSvg,
     renderMoodScatterSvg,
     renderEbbinghausSvg,
-    renderBurnoutSigmoidSvg
+    renderBurnoutSigmoidSvg,
+    renderCircadianSvg,
+    renderChallengeWinSvg
 } from '/js/lab-charts.js';
 
 const SLIDE_META = [
@@ -59,6 +63,14 @@ const SLIDE_META = [
     {
         title: 'Logistic Burnout Risk Sigmoid Model',
         subtitle: 'Combines daily focus load, stress mood ratio, and overextension into P(Burnout) = 1/(1+e^-z).'
+    },
+    {
+        title: 'Circadian "Golden Focus Window" Optimizer',
+        subtitle: 'Laplace-smoothed hourly completion probability and circular mean peak focus hour.'
+    },
+    {
+        title: '1v1 Challenge Win-Probability Forecast',
+        subtitle: 'Projects final score gap Δ via Gaussian pace rate and Normal CDF P(Win) = Φ(μ/σ).'
     }
 ];
 
@@ -75,7 +87,8 @@ export function createMathCarouselController({ getData, isProduction = false, on
         k2: 0.015,
         stressFactor: 1.0,
         hoursElapsed: 24,
-        revisionCount: 0
+        revisionCount: 0,
+        challengeOverride: null
     };
 
     function getActivePayload() {
@@ -89,6 +102,7 @@ export function createMathCarouselController({ getData, isProduction = false, on
                 userMaterials: cachedDemo.materials,
                 vaultMaterials: cachedDemo.materials,
                 accessLogs: cachedDemo.accessLogs,
+                challenge: cachedDemo.challenge,
                 accessTrackingMissing: false,
                 modeTag: 'PREVIEW_DEMO (READ-ONLY)'
             };
@@ -100,6 +114,7 @@ export function createMathCarouselController({ getData, isProduction = false, on
             userMaterials: live?.userMaterials || [],
             vaultMaterials: live?.vaultMaterials || null,
             accessLogs: live?.accessLogs || [],
+            challenge: live?.challenge || null,
             accessTrackingMissing: Boolean(live?.accessTrackingMissing),
             modeTag: isProduction ? 'LIVE_ACCOUNT_DATA' : 'EPHEMERAL_LAB_SESSION'
         };
@@ -276,6 +291,31 @@ export function createMathCarouselController({ getData, isProduction = false, on
                 { label: 'Daily Load (D) & Stretch (L)', value: `${model.todayMinutes}m (D=${model.dailyLoadRatio.toFixed(2)})`, note: `Extended >45m ratio L = ${(model.overextensionRatio * 100).toFixed(0)}%` },
                 { label: 'Stress Mood Ratio (S_neg)', value: `${(model.negativeMoodRatio * 100).toFixed(0)}%`, note: 'Share of recent 10 logs in high-stress/fatigue state' }
             ]);
+        } else if (activeSlide === 8) {
+            const model = computeCircadianModel(payload.focusSessions);
+            stage.innerHTML = renderCircadianSvg(model);
+            const goldenVal = model.goldenHour
+                ? `${model.goldenHour.label} (${(model.goldenHour.smoothedProb * 100).toFixed(0)}%)`
+                : '--';
+            const goldenNote = model.goldenHour
+                ? `${model.goldenHour.completed}/${model.goldenHour.total} completed (${model.goldenHour.minutes}m total)`
+                : 'Complete a session to compute peak hour';
+            let meanVal = '--';
+            if (model.circularMeanHour !== null) {
+                const mh = Math.floor(model.circularMeanHour);
+                const mm = Math.round((model.circularMeanHour - mh) * 60);
+                meanVal = `${String(mh % 24).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
+            }
+            const weakVal = model.weakestHour
+                ? `${model.weakestHour.label} (${(model.weakestHour.smoothedProb * 100).toFixed(0)}%)`
+                : '--';
+            metricsEl.innerHTML = buildMetricCardsHtml([
+                { label: 'Golden Focus Hour', value: goldenVal, note: goldenNote },
+                { label: 'Circular Mean Peak', value: meanVal, note: 'atan2(Σw·sinθ, Σw·cosθ) weighted by mins' },
+                { label: 'Weakest / Risk Hour', value: weakVal, note: model.weakestHour ? `${model.weakestHour.completed}/${model.weakestHour.total} finished — avoid hard topics` : 'No attempts recorded yet' }
+            ]);
+        } else if (activeSlide === 9) {
+            renderChallengeWinSlide(stage, metricsEl, payload.challenge);
         }
 
         if (dotsEl) {
@@ -433,6 +473,109 @@ export function createMathCarouselController({ getData, isProduction = false, on
         });
     }
 
+    function renderChallengeWinSlide(stage, metricsEl, liveChallenge) {
+        const baseChallenge = simState.challengeOverride || liveChallenge || {
+            myPoints: 100,
+            oppPoints: 120,
+            elapsedDays: 3,
+            remainingDays: 4,
+            opponentName: 'Friend (Sim)'
+        };
+        const sourceTag = simState.challengeOverride
+            ? 'CUSTOM WHAT-IF'
+            : (liveChallenge ? `LIVE VS ${liveChallenge.opponentName.toUpperCase()}` : 'SIMULATED MATCHUP');
+
+        const state = { ...baseChallenge };
+
+        const updateView = () => {
+            const win = computeChallengeWinModel(state);
+            stage.innerHTML = renderChallengeWinSvg(win);
+
+            const myLbl = document.getElementById('ch-my-val');
+            const oppLbl = document.getElementById('ch-opp-val');
+            const remLbl = document.getElementById('ch-rem-val');
+            const probEl = document.getElementById('ch-win-prob');
+            const hintEl = document.getElementById('ch-win-hint');
+
+            if (myLbl) myLbl.textContent = `${win.myPoints} XP`;
+            if (oppLbl) oppLbl.textContent = `${win.oppPoints} XP`;
+            if (remLbl) remLbl.textContent = `${win.remainingDays.toFixed(1)}d`;
+            if (probEl) probEl.textContent = `${win.winProbPct.toFixed(1)}% Win Chance`;
+            if (hintEl) {
+                hintEl.textContent = `Pace: You ${win.myDailyRate.toFixed(1)}/d vs ${win.oppDailyRate.toFixed(1)}/d • +1 session (+10 XP) → ${win.whatIfPlusOnePct.toFixed(1)}%`;
+            }
+        };
+
+        metricsEl.innerHTML = `
+            <div class="p-3 bg-primary/15 border border-primary/50 rounded-lg space-y-2">
+                <div class="flex justify-between items-center text-[9px] font-mono text-accent">
+                    <span>${escapeHtml(sourceTag)}</span>
+                    <button type="button" id="ch-reset-btn" class="text-secondary hover:text-accent underline cursor-pointer">Reset</button>
+                </div>
+                <div>
+                    <div class="flex justify-between text-[10px] font-mono text-secondary mb-0.5">
+                        <span>Your Points</span>
+                        <span id="ch-my-val" class="text-accent">${state.myPoints} XP</span>
+                    </div>
+                    <input id="ch-my-slider" type="range" min="0" max="400" step="10" value="${state.myPoints}" class="w-full accent-orange-500 cursor-pointer" />
+                </div>
+                <div>
+                    <div class="flex justify-between text-[10px] font-mono text-secondary mb-0.5">
+                        <span>${escapeHtml(state.opponentName)} Points</span>
+                        <span id="ch-opp-val" class="text-accent">${state.oppPoints} XP</span>
+                    </div>
+                    <input id="ch-opp-slider" type="range" min="0" max="400" step="10" value="${state.oppPoints}" class="w-full accent-orange-500 cursor-pointer" />
+                </div>
+                <div>
+                    <div class="flex justify-between text-[10px] font-mono text-secondary mb-0.5">
+                        <span>Days Remaining</span>
+                        <span id="ch-rem-val" class="text-accent">${Number(state.remainingDays).toFixed(1)}d</span>
+                    </div>
+                    <input id="ch-rem-slider" type="range" min="0" max="14" step="0.5" value="${state.remainingDays}" class="w-full accent-orange-500 cursor-pointer" />
+                </div>
+            </div>
+            <div class="p-3 bg-primary/15 border border-primary/50 rounded-lg">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-secondary">Normal CDF Forecast Φ(μ_Δ/σ_Δ)</div>
+                <div id="ch-win-prob" class="text-lg font-black text-accent font-mono mt-0.5">--</div>
+                <div id="ch-win-hint" class="text-[10px] text-secondary mt-0.5">--</div>
+            </div>
+            <button type="button" id="ch-plus-one-btn"
+                class="w-full py-2 px-3 rounded border border-emerald-500/60 text-emerald-400 hover:bg-emerald-500 hover:text-black text-[10px] font-mono font-bold uppercase transition-all cursor-pointer">
+                Simulate +1 Qualifying Session (+10 XP)
+            </button>
+        `;
+
+        updateView();
+
+        const syncOverride = () => {
+            simState.challengeOverride = { ...state };
+            updateView();
+        };
+
+        document.getElementById('ch-my-slider')?.addEventListener('input', (e) => {
+            state.myPoints = parseInt(e.target.value, 10);
+            syncOverride();
+        });
+        document.getElementById('ch-opp-slider')?.addEventListener('input', (e) => {
+            state.oppPoints = parseInt(e.target.value, 10);
+            syncOverride();
+        });
+        document.getElementById('ch-rem-slider')?.addEventListener('input', (e) => {
+            state.remainingDays = parseFloat(e.target.value);
+            syncOverride();
+        });
+        document.getElementById('ch-plus-one-btn')?.addEventListener('click', () => {
+            state.myPoints = Math.min(400, state.myPoints + 10);
+            const slider = document.getElementById('ch-my-slider');
+            if (slider) slider.value = String(state.myPoints);
+            syncOverride();
+        });
+        document.getElementById('ch-reset-btn')?.addEventListener('click', () => {
+            simState.challengeOverride = null;
+            render();
+        });
+    }
+
     function renderCalcModal() {
         const body = document.getElementById('lab-calc-modal-body');
         if (!body) return;
@@ -450,6 +593,8 @@ export function createMathCarouselController({ getData, isProduction = false, on
         const moodModel = computeMoodProductivityModel(payload.moods, payload.focusSessions);
         const ebModel = computeEbbinghausModel(payload.userMaterials, simState.hoursElapsed, simState.revisionCount);
         const burnout = computeBurnoutRiskModel(payload.focusSessions, payload.moods);
+        const circ = computeCircadianModel(payload.focusSessions);
+        const challengeWin = computeChallengeWinModel(simState.challengeOverride || payload.challenge || undefined);
 
         body.innerHTML = `
             <div class="p-4 bg-accent/5 border border-accent/40 rounded-lg">
@@ -520,6 +665,16 @@ export function createMathCarouselController({ getData, isProduction = false, on
                     <div>Burnout Sigmoid: z = 2.2·D + 2.0·S_neg + 1.4·L - 2.3 | P(Burnout) = 1 / (1 + e^(-z))</div>
                 </div>
                 <p class="mt-2 text-accent font-mono">Active: R(${ebModel.hoursElapsed}h)=${ebModel.retentionPct.toFixed(1)}% (t_rev=${ebModel.nextRevisionHours.toFixed(1)}h) | Burnout P=${burnout.probabilityPct.toFixed(1)}% (${burnout.riskTier})</p>
+            </div>
+
+            <div class="p-4 bg-primary/15 border border-primary/50 rounded-lg">
+                <h4 class="text-sm font-bold text-primary mb-1">8. Slide 9 &amp; Slide 10 — Golden Focus Window &amp; Challenge Win Meter</h4>
+                <div class="font-mono text-[11px] bg-black/60 p-3 rounded border border-primary/40 text-primary space-y-1">
+                    <div>Laplace Hourly Probability: P(Complete|h) = (completed_h + 1) / (total_h + 2)</div>
+                    <div>Circular Mean Peak: θ̄ = atan2(Σ w·sinθ, Σ w·cosθ), θ = 2π·hour/24</div>
+                    <div>Challenge Win Forecast: P(Win) = Φ( (Δ_now + (μ_you − μ_opp)·t_rem) / √((10μ_you + 10μ_opp + 50)·t_rem) )</div>
+                </div>
+                <p class="mt-2 text-accent font-mono">Active: Golden=${circ.goldenHour ? circ.goldenHour.label : '--'} | Challenge Win=${challengeWin.winProbPct.toFixed(1)}% (+1 session → ${challengeWin.whatIfPlusOnePct.toFixed(1)}%)</p>
             </div>
         `;
     }

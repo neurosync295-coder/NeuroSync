@@ -581,11 +581,10 @@ export function viewMaterial(fileUrl, fileName) {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session?.user) return;
     const { data, error } = await supabaseClient.rpc('increment_vault_counter', { p_counter_type: 'view' });
-    if (!error && data?.success) {
-      const { checkAndAwardBadges } = await import('./rewards.js');
-      if (data.views >= 10 || data.first_day_views >= 5) {
-        await checkAndAwardBadges(session.user.id);
-      }
+    if (!error && data?.success && (data.views >= 10 || data.first_day_views >= 5)) {
+      const { awardBadgeDirect } = await import('./rewards.js');
+      if (data.views >= 10) await awardBadgeDirect(session.user.id, 'vault_visitor');
+      if (data.first_day_views >= 5) await awardBadgeDirect(session.user.id, 'speedy_notes');
     }
   }).catch(() => { });
 }
@@ -611,8 +610,8 @@ export function downloadMaterial(fileUrl, fileName) {
     if (!session?.user) return;
     const { data, error } = await supabaseClient.rpc('increment_vault_counter', { p_counter_type: 'download' });
     if (!error && data?.success && data.downloads >= 25) {
-      const { checkAndAwardBadges } = await import('./rewards.js');
-      await checkAndAwardBadges(session.user.id);
+      const { awardBadgeDirect } = await import('./rewards.js');
+      await awardBadgeDirect(session.user.id, 'vault_leecher');
     }
   }).catch(() => { });
 }

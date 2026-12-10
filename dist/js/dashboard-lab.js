@@ -40,6 +40,7 @@ function createInitialLabState() {
         earnedBadges: new Set(),
         materials: [],
         accessLogs: [new Date().toISOString()],
+        challenge: null,
         activeTab: 'focus-points',
         materialCursor: 0
     };
@@ -65,6 +66,7 @@ const carousel = createMathCarouselController({
         userMaterials: labState.materials,
         vaultMaterials: null,
         accessLogs: labState.accessLogs,
+        challenge: labState.challenge,
         accessTrackingMissing: false
     })
 });
@@ -207,6 +209,7 @@ function loadDemoDatasetIntoLab() {
     labState.moods = demo.moods;
     labState.materials = demo.materials;
     labState.accessLogs = demo.accessLogs;
+    labState.challenge = demo.challenge || null;
     labState.earnedBadges = new Set();
     evaluateLabBadges();
     renderAll();

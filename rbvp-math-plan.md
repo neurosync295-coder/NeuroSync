@@ -5,7 +5,7 @@
 **Target Sub-Theme:** *Mathematical Modelling and Computational Thinking*  
 **Active Production Dashboard:** [`html/dashboard.html`](html/dashboard.html)  
 **Active Sandbox Page:** [`html/dashboard-lab.html`](html/dashboard-lab.html)  
-**Last Updated:** 2026-12-09 (Phase 4 Mathematical Proof & Simulators Complete)
+**Last Updated:** 2026-12-10 (Phase 6 Exemplar Supabase Users Complete)
 
 ---
 
@@ -141,9 +141,31 @@ All five mathematical-modelling proof upgrades shipped across [`js/math-models.j
 - [x] **5. Slide 8 — Logistic Burnout Risk Sigmoid:** Added `computeBurnoutRiskModel()` and `renderBurnoutSigmoidSvg()` evaluating $P(\text{Burnout}) = \frac{1}{1 + e^{-z}}$ from daily load $D$, negative-mood ratio $S_{\text{neg}}$, and extended-session ratio $L$.
 - [x] **Verification:** `node --check` passed on all 5 modified JS files; Node ESM verification run confirmed all outputs (`trendR2: 0.409`, `trendRMSE: 0.676`, `simPeak: 24.44`, `moodPairs: 48`, `moodR: 0.421`, `eb0Ret: 36.8%`, `eb1Ret: 58.2%`, `burnPct: 48.5%`, `emptyBurnPct: 9.1%`); purple-ban scan clean; `npm.cmd run build` rebuilt `css/tailwind.css` (1486ms) and `dist/`.
 
-### Phase 5: Remaining Actions (Next)
-- [ ] Run [`supabase/site_access_logs.sql`](supabase/site_access_logs.sql) once in the Supabase SQL Editor to activate persistent website access tracking for Slide 4.
-- [ ] Optional: Printable "RBVP Math Model Report" export view & official NCERT exhibition write-up (Title, Sub-theme, Mathematical Principles, Algorithm Flowchart, Construction/Working, Real-Life Applications).
+### Phase 5: Golden Focus Window & 1v1 Challenge Win Meter (Completed)
+Added Slides 9 & 10 across [`js/math-models.js`](js/math-models.js), [`js/lab-charts.js`](js/lab-charts.js), [`js/math-carousel.js`](js/math-carousel.js), [`html/dashboard.html`](html/dashboard.html), [`html/dashboard-lab.html`](html/dashboard-lab.html), [`js/dashboard-page.js`](js/dashboard-page.js), and [`js/dashboard-lab.js`](js/dashboard-lab.js):
+- [x] **Slide 9 — Circadian "Golden Focus Window" Optimizer:** Implemented `computeCircadianModel()` (Laplace-smoothed hourly completion probability $P(\text{Complete}\mid h) = (c_h + 1)/(n_h + 2)$ + trigonometric circular mean peak $\bar{\theta} = \operatorname{atan2}(\sum w_i\sin\theta_i, \sum w_i\cos\theta_i)$) and `renderCircadianSvg()`, highlighting Golden Hour vs. Weakest Risk Hour.
+- [x] **Slide 10 + Live Banner — 1v1 Challenge Win Meter:** Implemented `computeChallengeWinModel()` (Normal CDF $\Phi(\mu_\Delta / \sigma_\Delta)$ using Abramowitz–Stegun `erf(x)`, matching `create_social_system.sql`'s `+10` challenge points per qualifying session) and `renderChallengeWinSvg()` with interactive sliders + `+1 Qualifying Session` simulator; wired live **WIN CHANCE** pill directly into `#active-challenge-banner-container` in `js/dashboard-page.js`.
+- [x] **Verification:** `node --check` passed on all 5 JS files; Node ESM verification verified midnight circular-mean wrap (`midnightMean: 24`), demo Golden Hour (`18:00` at `92.3%` vs `23:00` at `26.7%`), and Challenge Win probabilities (`tieWinPct: 50`, `demoWinPct: 23.7` → `demoPlus1Pct: 30.5`, `endWinPct: 100`); purple-ban scan clean; `npm.cmd run build` rebuilt `css/tailwind.css` (2308ms) and `dist/`.
+
+### Phase 6: Seeded Supabase Exemplar Users Across Entire Website (Completed)
+**Exemplar Demo Login Credentials (Active on `/html/auth.html`):**
+
+| User | Full Name | Username | Class & Age | Login Email | Password |
+|---|---|---|---|---|---|
+| **User 1** | Aditya Saha | `Aditya_4` | Class 10, Age 16 | `aditya4.demo@neurosync.app` | `NeuroSyncDemo!2026` |
+| **User 2** | Aryan Rawat | `Aryan_11` | Class 10, Age 16 | `aryan11.demo@neurosync.app` | `NeuroSyncDemo!2026` |
+
+- **One-Click Access:** Open [`html/auth.html`](html/auth.html) and click **`Aditya_4`** or **`Aryan_11`** under *Exemplar Student Access (Demo)* (or sign in manually on the Sign In tab using the email & password above).
+- **Side-by-Side Testing Tip:** Open `Aditya_4` in a regular browser window and `Aryan_11` in an Incognito/Private window to test live chat, 1v1 challenge updates, and Focus Shield simultaneously.
+
+- [x] **[`supabase/seed_exemplar_users.sql`](supabase/seed_exemplar_users.sql):** Idempotent, schema-adaptive SQL script (495 lines; checks `information_schema.columns` for optional columns across `focus_sessions`, `rewards`, `badges`, `profiles`, `study_materials`, and `feedback`) creating/updating both accounts in `auth.users` + `auth.identities` and seeding 30 days of `focus_sessions` (including `goal` + late-night incomplete attempts for Golden Hour contrast), `moods`, `site_access_logs`, matching `rewards` + `badges` (with 3 featured each), Class 10 `study_materials` + `likes`, accepted `friendships`, 1 active + 1 completed `challenges`, `chat_messages`, live 15-min `user_focus_status` (Focus Shield on Aryan), `notifications`, and `feedback`.
+- [x] **[`html/auth.html`](html/auth.html) & [`js/auth.js`](js/auth.js):** Added **Exemplar Student Access (Demo)** quick-login buttons for `Aditya_4` and `Aryan_11` using `supabase.auth.signInWithPassword()`.
+- [x] **Verification:** `node --check js/auth.js` exited `0`; purple-ban scan clean; `npm.cmd run build` rebuilt `css/tailwind.css` (2531ms) and updated `dist/html/auth.html` and `dist/js/auth.js`.
+
+### Phase 7: Remaining Actions & Optional Extensions (Next)
+- [ ] Run [`supabase/site_access_logs.sql`](supabase/site_access_logs.sql), [`supabase/focus_shield.sql`](supabase/focus_shield.sql), and [`supabase/public_platform_stats.sql`](supabase/public_platform_stats.sql) in the Supabase SQL Editor if not already applied.
+- [ ] Optional next additions: **Focus Shield Conditional Lift** (from `focus_shield.sql`), **Markov Chain Mood Transition Matrix**, and **One-Click Printable RBVP Math Report**.
+- [ ] Prepare official RBVP Project Write-up (Title, Sub-theme, Mathematical Principles, Algorithm Flowchart, Construction/Working, Real-Life Applications).
 
 ---
 
@@ -156,9 +178,12 @@ All five mathematical-modelling proof upgrades shipped across [`js/math-models.j
 | [`html/dashboard-lab.html`](html/dashboard-lab.html) | Created | Login-free, ephemeral experimental dashboard copy |
 | [`js/dashboard-lab.js`](js/dashboard-lab.js) | Created & Refactored | In-memory session state, flip-clock timer, mood/material sandbox |
 | [`js/math-models.js`](js/math-models.js) | Created | Pure JS math models + 30-day synthetic demo dataset generator |
-| [`js/lab-charts.js`](js/lab-charts.js) | Created | Zero-dependency CSP-safe SVG chart renderers (Slides 1–4) |
-| [`js/math-carousel.js`](js/math-carousel.js) | Created | Shared 4-slide carousel + Scope/Demo toggles + Formula modal |
+| [`js/lab-charts.js`](js/lab-charts.js) | Created | Zero-dependency CSP-safe SVG chart renderers (Slides 1–10) |
+| [`js/math-carousel.js`](js/math-carousel.js) | Created | Shared 10-slide carousel + Scope/Demo toggles + Simulators + Formula modal |
 | [`supabase/site_access_logs.sql`](supabase/site_access_logs.sql) | Created | Supabase table, index, and RLS policies for Slide 4 access logs |
+| [`supabase/seed_exemplar_users.sql`](supabase/seed_exemplar_users.sql) | Created | Idempotent full-app seed script for `Aditya_4` and `Aryan_11` |
 | [`js/navbar-component.js`](js/navbar-component.js) | Modified | Cooldown-guarded `logSiteAccess()` telemetry hook |
-| [`html/dashboard.html`](html/dashboard.html) | Modified | Added `#math-carousel-section`, `#lab-calc-modal`, `</head>` & grid fix |
-| [`js/dashboard-page.js`](js/dashboard-page.js) | Modified | Wired live `study_materials` & `site_access_logs` fetches + carousel |
+| [`html/dashboard.html`](html/dashboard.html) | Modified | Added `#math-carousel-section` (10 slides), `#lab-calc-modal`, `</head>` & grid fix |
+| [`js/dashboard-page.js`](js/dashboard-page.js) | Modified | Wired live `study_materials`, `site_access_logs`, Win Meter banner & carousel |
+| [`html/auth.html`](html/auth.html) | Modified | Added Exemplar Student Access (`Aditya_4` & `Aryan_11`) demo login card |
+| [`js/auth.js`](js/auth.js) | Modified | Added one-click `DEMO_ACCOUNTS` sign-in handler |

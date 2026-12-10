@@ -167,6 +167,12 @@
                         <button type="button" data-lab-slide="7" class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
                             08 // Burnout Risk
                         </button>
+                        <button type="button" data-lab-slide="8" class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            09 // Golden Hour
+                        </button>
+                        <button type="button" data-lab-slide="9" class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            10 // Challenge Win
+                        </button>
                     </div>
 
                     <!-- Chart + Live Math Outputs -->
@@ -246,6 +252,15 @@
                                     </div>
                                     <span class="flip-unit-label">Seconds</span>
                                 </div>
+                            </div>
+
+                            <!-- Active Goal & Focus Shield Pill -->
+                            <div id="active-focus-goal-pill" class="hidden mt-3 mb-2 inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 bg-[#0D0D0E]/90 border border-[var(--accent-signal)]/40 text-xs font-mono">
+                                <span class="material-symbols-outlined text-sm text-[var(--accent-signal)]">shield_lock</span>
+                                <span class="text-[var(--accent-signal)] font-bold uppercase tracking-wider">Shield On</span>
+                                <span class="text-white/30">|</span>
+                                <span id="active-focus-goal-text" class="text-primary max-w-[220px] truncate">Deep Focus</span>
+                                <span id="active-focus-end-time" class="text-secondary text-[11px]"></span>
                             </div>
 
                             <!-- Controls -->
@@ -442,6 +457,60 @@
             <div id="lab-calc-modal-body" class="p-6 overflow-y-auto space-y-5 text-xs text-secondary custom-scrollbar">
                 <!-- Populated dynamically with live session numbers & exact formulas -->
             </div>
+        </div>
+    </div>
+
+    <!-- Focus Goal & Focus Shield Modal -->
+    <div id="focus-goal-modal" class="hidden fixed inset-0 z-[90] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="focus-goal-modal-title">
+        <div class="bg-[#0D0D0E] border border-[var(--accent-signal)]/60 rounded-xl max-w-md w-full overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-[#111112]">
+                <div>
+                    <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-[var(--accent-signal)]">FOCUS_SHIELD // SESSION_GOAL</span>
+                    <h3 id="focus-goal-modal-title" class="text-lg font-bold text-primary">What is your goal for this session?</h3>
+                </div>
+                <button type="button" id="focus-goal-close-btn" class="text-secondary hover:text-primary p-1 cursor-pointer" aria-label="Close goal modal">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <form id="focus-goal-form" class="p-6 space-y-4">
+                <div>
+                    <label for="focus-goal-input" class="block text-xs font-mono uppercase tracking-wider text-secondary mb-2">
+                        Session Goal <span class="text-[var(--accent-signal)]">*</span>
+                    </label>
+                    <input type="text" id="focus-goal-input" maxlength="120" required autocomplete="off"
+                        placeholder="e.g. Complete Chapter 4 practice problems"
+                        class="w-full px-3.5 py-2.5 bg-black/70 border border-[var(--bg-graphite)] focus:border-[var(--accent-signal)] text-primary text-sm font-mono focus:outline-none ring-0 focus:ring-0" />
+                    <div class="flex justify-between items-center mt-1.5">
+                        <span id="focus-goal-error" class="hidden text-[11px] font-mono text-red-400">Please enter a focus goal to start.</span>
+                        <span id="focus-goal-char-count" class="text-[10px] font-mono text-secondary ml-auto">0 / 120</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" class="focus-goal-chip px-2.5 py-1 border border-white/15 bg-white/5 hover:border-[var(--accent-signal)] hover:text-[var(--accent-signal)] text-[11px] font-mono text-secondary transition-colors" data-goal="Deep Focus">Deep Focus</button>
+                    <button type="button" class="focus-goal-chip px-2.5 py-1 border border-white/15 bg-white/5 hover:border-[var(--accent-signal)] hover:text-[var(--accent-signal)] text-[11px] font-mono text-secondary transition-colors" data-goal="Exam Revision">Exam Revision</button>
+                    <button type="button" class="focus-goal-chip px-2.5 py-1 border border-white/15 bg-white/5 hover:border-[var(--accent-signal)] hover:text-[var(--accent-signal)] text-[11px] font-mono text-secondary transition-colors" data-goal="Problem Solving">Problem Solving</button>
+                    <button type="button" class="focus-goal-chip px-2.5 py-1 border border-white/15 bg-white/5 hover:border-[var(--accent-signal)] hover:text-[var(--accent-signal)] text-[11px] font-mono text-secondary transition-colors" data-goal="Reading & Notes">Reading &amp; Notes</button>
+                </div>
+
+                <div class="p-3.5 border border-amber-500/40 bg-amber-500/10 rounded-lg flex items-start gap-3">
+                    <span class="material-symbols-outlined text-amber-400 text-lg shrink-0 mt-0.5">shield_lock</span>
+                    <div class="text-xs leading-relaxed text-amber-100/90">
+                        <p class="font-bold text-amber-300 uppercase tracking-wider text-[10px] font-mono mb-1">Focus Shield Warning</p>
+                        <p>When this timer starts, friends will see your goal and end time (<span id="focus-goal-preview-end" class="font-mono font-bold text-white">--:--</span>) and won't be able to message you until you finish or reset (stays locked if paused).</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <button type="button" id="focus-goal-cancel-btn" class="px-4 py-2 border border-white/15 text-xs font-mono uppercase tracking-wider text-secondary hover:text-primary hover:border-white/30 transition-colors">
+                        Cancel
+                    </button>
+                    <button type="submit" id="focus-goal-confirm-btn" class="px-4 py-2 bg-[var(--accent-signal)] text-black font-bold text-xs font-mono uppercase tracking-wider hover:bg-white transition-colors flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-sm">play_arrow</span>
+                        Start Focus
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 

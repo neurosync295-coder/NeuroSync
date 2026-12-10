@@ -27,7 +27,12 @@ const VALID_MOODS = [
   'Included', 'Proud', 'Determined', 'Grateful',
 ];
 
-const VALID_MATERIAL_TYPES = ['Notes', 'Practice Paper', 'PYQ', 'Question Paper', 'Solution', 'Reference', 'Other'];
+const VALID_MATERIAL_TYPES = [
+  'Notes', 'Practice Paper', 'PYQ', 'Question Paper', 'Solution', 'Reference', 'Other',
+  'Chapter Wise Questions', 'Formula Sheets', "Pyq's", 'NCERT Exemplar & HOTS',
+  'Case Study & Assertion-Reasoning', 'Mind Maps & One-Shot Revision',
+  'Syllabus & Exam Blueprint', 'Practicals & Map Work'
+];
 
 const MAX_PDF_SIZE_BYTES = 10 * 1024 * 1024; // 10MB authoritative PDF upload limit (#40)
 

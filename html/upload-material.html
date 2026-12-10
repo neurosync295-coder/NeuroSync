@@ -174,10 +174,30 @@
                                         <option value="Social Science" class="bg-secondary text-primary">Social Science</option>
                                         <option value="English" class="bg-secondary text-primary">English</option>
                                         <option value="Hindi" class="bg-secondary text-primary">Hindi</option>
-                                        <option value="Computer Science" class="bg-secondary text-primary">Computer Science / IT</option>
+                                        <option value="Information Technology" class="bg-secondary text-primary">Information Technology</option>
+                                        <option value="Computer Science" class="bg-secondary text-primary">Computer Science</option>
                                         <option value="Other" class="bg-secondary text-primary">Other</option>
                                     </select>
                                 </div>
+                            </div>
+
+                            <!-- Vault Destination Folder / Type -->
+                            <div>
+                                <label for="target_folder"
+                                    class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Vault Category / Folder</label>
+                                <select id="target_folder" required
+                                    class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
+                                    <option value="Notes" class="bg-secondary text-primary" selected>Notes (Chapter Notes)</option>
+                                    <option value="Chapter Wise Questions" class="bg-secondary text-primary">Chapter Wise Questions</option>
+                                    <option value="Formula Sheets" class="bg-secondary text-primary">Formula Sheets</option>
+                                    <option value="Practice Paper" class="bg-secondary text-primary">Practice Paper</option>
+                                    <option value="Pyq's" class="bg-secondary text-primary">PYQ's (Previous Year Questions)</option>
+                                    <option value="NCERT Exemplar & HOTS" class="bg-secondary text-primary">NCERT Exemplar &amp; HOTS</option>
+                                    <option value="Case Study & Assertion-Reasoning" class="bg-secondary text-primary">Case Study &amp; Assertion-Reasoning</option>
+                                    <option value="Mind Maps & One-Shot Revision" class="bg-secondary text-primary">Mind Maps &amp; One-Shot Revision</option>
+                                    <option value="Syllabus & Exam Blueprint" class="bg-secondary text-primary">Syllabus &amp; Exam Blueprint</option>
+                                    <option value="Practicals & Map Work" class="bg-secondary text-primary">Practicals &amp; Map Work</option>
+                                </select>
                             </div>
 
                             <!-- Description -->
@@ -231,17 +251,16 @@
                         </div>
                     </form>
 
-                    <!-- Terminal Success State -->
+                    <!-- Verification Result State (Hidden by default) -->
                     <div id="success-screen"
                         class="hidden max-w-xl mx-auto border-2 border-accent p-8 bg-[var(--accent-signal-dim)] backdrop-blur-sm mt-8 lg:mt-0 relative overflow-hidden">
-                        <div class="absolute top-0 left-0 w-full h-1 bg-[var(--accent-signal-dim)] overflow-hidden">
-                            <div class="h-full bg-accent w-full animate-[shimmer_2s_infinite]"></div>
+                        <div class="flex items-center justify-between gap-4 mb-4">
+                            <span id="result-icon" class="material-symbols-outlined text-5xl text-accent">verified</span>
+                            <span id="result-badge" class="px-3 py-1 border border-accent text-accent text-[10px] font-mono uppercase tracking-widest font-bold">AI VERIFIED</span>
                         </div>
-                        <span class="material-symbols-outlined text-6xl text-accent mb-6 block">check_circle</span>
-                        <h2 class="text-3xl font-black text-primary mb-2 uppercase tracking-tighter">Transfer Complete
-                        </h2>
-                        <p class="text-secondary mb-8">Metadata synchronized. PDF securely stored in the public hive.
-                            You have been awarded 10 XP.</p>
+                        <h2 id="result-title" class="text-3xl font-black text-primary mb-2 uppercase tracking-tighter">Verification Complete</h2>
+                        <p id="result-message" class="text-secondary mb-4 text-sm leading-relaxed">Processing result...</p>
+                        <ul id="result-issues" class="hidden mb-6 space-y-1.5 text-xs font-mono text-red-300 bg-black/50 border border-red-500/30 p-3"></ul>
 
                         <div class="flex flex-col sm:flex-row gap-4">
                             <button id="upload-another-btn"
@@ -256,6 +275,23 @@
                     </div>
 
                 </div>
+
+                <!-- Student Contribution Status History -->
+                <section id="my-submissions-section" class="mt-16 border-t border-primary/40 pt-10">
+                    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                        <div>
+                            <p class="text-[10px] font-mono uppercase tracking-[0.25em] text-accent">VERIFICATION_LOG</p>
+                            <h2 class="text-2xl font-black text-primary uppercase tracking-tight">My Vault Submissions</h2>
+                        </div>
+                        <button type="button" id="refresh-submissions-btn"
+                            class="px-4 py-2 border border-primary/50 hover:border-accent text-xs font-mono uppercase tracking-wider text-secondary hover:text-accent transition-colors">
+                            Refresh Status
+                        </button>
+                    </div>
+                    <div id="my-submissions-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="text-xs font-mono text-secondary opacity-60">Loading your submissions...</div>
+                    </div>
+                </section>
             </div>
         </main>
     </div>

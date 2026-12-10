@@ -497,6 +497,181 @@ export function computeBurnoutRiskModel(focusSessions = [], moods = [], referenc
 }
 
 /**
+ * Slide 9 (Idea 2): Circadian "Golden Focus Window" Optimizer
+ * Uses Laplace-smoothed hourly completion probability P(Complete|h) = (c_h + 1) / (n_h + 2)
+ * and Circular Mean atan2(sum w*sin(theta), sum w*cos(theta)) to handle 24h midnight wrap.
+ */
+export function computeCircadianModel(focusSessions = []) {
+    const hours = Array.from({ length: 24 }, (_, h) => ({
+        hour: h,
+        label: `${String(h).padStart(2, '0')}:00`,
+        total: 0,
+        completed: 0,
+        minutes: 0,
+        rawRate: 0,
+        smoothedProb: 0.5
+    }));
+
+    let sumSin = 0;
+    let sumCos = 0;
+    let totalWeight = 0;
+    let totalSessions = 0;
+
+    for (const s of focusSessions) {
+        if (!s?.start_time) continue;
+        const d = new Date(s.start_time);
+        if (Number.isNaN(d.getTime())) continue;
+
+        const h = d.getHours();
+        const bucket = hours[h];
+        bucket.total += 1;
+        totalSessions += 1;
+
+        if (s.completed) {
+            const mins = Math.max(1, Number(s.duration_minutes) || 0);
+            bucket.completed += 1;
+            bucket.minutes += mins;
+
+            const theta = (2 * Math.PI * (h + d.getMinutes() / 60)) / 24;
+            sumSin += mins * Math.sin(theta);
+            sumCos += mins * Math.cos(theta);
+            totalWeight += mins;
+        }
+    }
+
+    let goldenHour = null;
+    let weakestHour = null;
+
+    for (const b of hours) {
+        b.rawRate = b.total > 0 ? b.completed / b.total : 0;
+        // Bayesian / Laplace Beta(1, 1) prior smoothing
+        b.smoothedProb = (b.completed + 1) / (b.total + 2);
+
+        if (b.total > 0) {
+            if (
+                !goldenHour ||
+                b.smoothedProb > goldenHour.smoothedProb ||
+                (b.smoothedProb === goldenHour.smoothedProb && b.minutes > goldenHour.minutes)
+            ) {
+                goldenHour = b;
+            }
+            if (
+                !weakestHour ||
+                b.smoothedProb < weakestHour.smoothedProb ||
+                (b.smoothedProb === weakestHour.smoothedProb && b.total > weakestHour.total)
+            ) {
+                weakestHour = b;
+            }
+        }
+    }
+
+    let circularMeanHour = null;
+    if (totalWeight > 0) {
+        let angle = Math.atan2(sumSin, sumCos);
+        if (angle < 0) angle += 2 * Math.PI;
+        circularMeanHour = (angle / (2 * Math.PI)) * 24;
+    }
+
+    return {
+        hours,
+        totalSessions,
+        goldenHour,
+        weakestHour,
+        circularMeanHour
+    };
+}
+
+/**
+ * Abramowitz & Stegun error function erf(x) approximation (max error < 1.5e-7).
+ */
+function erfApprox(x) {
+    const sign = x < 0 ? -1 : 1;
+    const ax = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * ax);
+    const poly = (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t);
+    const y = 1 - poly * Math.exp(-ax * ax);
+    return sign * y;
+}
+
+function normalCdf(z) {
+    return 0.5 * (1 + erfApprox(z / Math.SQRT2));
+}
+
+function normalPdf(x, mean, stdDev) {
+    if (stdDev <= 0) return 0;
+    const u = (x - mean) / stdDev;
+    return Math.exp(-0.5 * u * u) / (stdDev * Math.sqrt(2 * Math.PI));
+}
+
+/**
+ * Slide 10 (Idea 4): 1v1 Challenge Win-Probability Forecast via Normal CDF.
+ * Matches create_social_system.sql (+10 challenge points per qualifying session).
+ */
+export function computeChallengeWinModel({
+    myPoints = 0,
+    oppPoints = 0,
+    elapsedDays = 3.5,
+    remainingDays = 3.5,
+    opponentName = 'Friend'
+} = {}) {
+    const pYou = Math.max(0, Number(myPoints) || 0);
+    const pOpp = Math.max(0, Number(oppPoints) || 0);
+    const tEl = Math.max(0.25, Number(elapsedDays) || 0.25);
+    const tRem = Math.max(0, Number(remainingDays) || 0);
+
+    const myDailyRate = pYou / tEl;
+    const oppDailyRate = pOpp / tEl;
+    const currentGap = pYou - pOpp;
+
+    const meanFinalGap = currentGap + (myDailyRate - oppDailyRate) * tRem;
+    // Variance scales with session scoring steps (+10 pts/session) + baseline uncertainty
+    const variance = Math.max(1, (10 * myDailyRate + 10 * oppDailyRate + 50) * Math.max(tRem, 0.25));
+    const stdFinalGap = Math.sqrt(variance);
+
+    const winProb = tRem === 0
+        ? (currentGap > 0 ? 1 : (currentGap < 0 ? 0 : 0.5))
+        : normalCdf(meanFinalGap / stdFinalGap);
+    const winProbPct = winProb * 100;
+
+    // Actionable "+1" and "+2" qualifying sessions (+10 pts / +20 pts right now)
+    const whatIfPlusOnePct = (tRem === 0
+        ? (currentGap + 10 > 0 ? 1 : (currentGap + 10 < 0 ? 0 : 0.5))
+        : normalCdf((meanFinalGap + 10) / stdFinalGap)) * 100;
+    const whatIfPlusTwoPct = (tRem === 0
+        ? (currentGap + 20 > 0 ? 1 : (currentGap + 20 < 0 ? 0 : 0.5))
+        : normalCdf((meanFinalGap + 20) / stdFinalGap)) * 100;
+
+    const span = Math.max(80, Math.ceil((Math.abs(meanFinalGap) + 3 * stdFinalGap) / 20) * 20);
+    const step = (2 * span) / 48;
+    const bellCurve = [];
+    for (let x = -span; x <= span + 0.001; x += step) {
+        bellCurve.push({
+            delta: x,
+            density: normalPdf(x, meanFinalGap, stdFinalGap)
+        });
+    }
+
+    return {
+        myPoints: pYou,
+        oppPoints: pOpp,
+        elapsedDays: tEl,
+        remainingDays: tRem,
+        opponentName,
+        myDailyRate,
+        oppDailyRate,
+        currentGap,
+        meanFinalGap,
+        stdFinalGap,
+        winProb,
+        winProbPct,
+        whatIfPlusOnePct,
+        whatIfPlusTwoPct,
+        span,
+        bellCurve
+    };
+}
+
+/**
  * Generates a cohesive 30-day synthetic dataset with matching XP for RBVP lab & demo preview.
  */
 export function generateDemoDataset(referenceDate = new Date()) {
@@ -516,18 +691,18 @@ export function generateDemoDataset(referenceDate = new Date()) {
     ];
     // Paired mood + realistic focus duration so 2D mood regression demonstrates true signal
     const moodSessionPairs = [
-        { mood: 'Focused', dur: 35 },
-        { mood: 'Determined', dur: 42 },
-        { mood: 'Calm', dur: 28 },
-        { mood: 'Happy', dur: 30 },
-        { mood: 'Confident', dur: 45 },
-        { mood: 'Curious', dur: 25 },
-        { mood: 'Anxious', dur: 15 },
-        { mood: 'Tired', dur: 12 },
-        { mood: 'Stressed', dur: 50 },
-        { mood: 'Focused', dur: 38 },
-        { mood: 'Neutral', dur: 22 },
-        { mood: 'Determined', dur: 55 }
+        { mood: 'Focused', dur: 35, hour: 18 },
+        { mood: 'Determined', dur: 42, hour: 19 },
+        { mood: 'Calm', dur: 28, hour: 17 },
+        { mood: 'Happy', dur: 30, hour: 18 },
+        { mood: 'Confident', dur: 45, hour: 19 },
+        { mood: 'Curious', dur: 25, hour: 10 },
+        { mood: 'Anxious', dur: 15, hour: 22 },
+        { mood: 'Tired', dur: 12, hour: 23 },
+        { mood: 'Stressed', dur: 50, hour: 16 },
+        { mood: 'Focused', dur: 38, hour: 18 },
+        { mood: 'Neutral', dur: 22, hour: 14 },
+        { mood: 'Determined', dur: 55, hour: 20 }
     ];
     const subjectPool = ['Mathematics', 'Physics', 'Computer Science', 'Chemistry', 'Biology'];
 
@@ -548,7 +723,7 @@ export function generateDemoDataset(referenceDate = new Date()) {
             const pair = moodSessionPairs[cursor % moodSessionPairs.length];
             const subj = subjectPool[(cursor + offset) % subjectPool.length];
             const sessionTs = new Date(dayDate);
-            sessionTs.setHours(10 + s * 4, 20, 0, 0);
+            sessionTs.setHours((pair.hour + s) % 24, 20, 0, 0);
 
             const moodTs = new Date(sessionTs);
             moodTs.setMinutes(5);
@@ -567,6 +742,20 @@ export function generateDemoDataset(referenceDate = new Date()) {
                 timestamp: moodTs.toISOString()
             });
             cursor += 1;
+        }
+
+        // Add realistic late-night incomplete attempts every 3rd day for Circadian contrast
+        if (offset % 3 === 0) {
+            const failTs = new Date(dayDate);
+            failTs.setHours(23, 10, 0, 0);
+            focusSessions.push({
+                id: `demo-fail-${offset}`,
+                start_time: failTs.toISOString(),
+                duration_minutes: 0,
+                target_duration_minutes: 25,
+                completed: false,
+                subject: 'Physics'
+            });
         }
     }
 
@@ -588,7 +777,8 @@ export function generateDemoDataset(referenceDate = new Date()) {
         { id: 'demo-m-11', title: 'Neural Synaptic Transmission', subject: 'Biology', addedAt: base.toISOString() }
     ];
 
-    const focusXp = focusSessions.reduce((sum, s) => sum + Math.min(Math.max(s.duration_minutes, 1), 120), 0);
+    const completedSessions = focusSessions.filter(s => s.completed);
+    const focusXp = completedSessions.reduce((sum, s) => sum + Math.min(Math.max(s.duration_minutes, 1), 120), 0);
     const moodXp = moods.length * 2;
 
     return {
@@ -596,6 +786,13 @@ export function generateDemoDataset(referenceDate = new Date()) {
         focusSessions,
         moods,
         materials,
-        accessLogs
+        accessLogs,
+        challenge: {
+            myPoints: 140,
+            oppPoints: 160,
+            elapsedDays: 4,
+            remainingDays: 3,
+            opponentName: 'Aarav'
+        }
     };
 }

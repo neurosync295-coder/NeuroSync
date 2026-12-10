@@ -127,6 +127,20 @@ function setupTeacherListeners() {
 }
 
 async function loadPendingMaterials() {
+    const container = document.getElementById('pending-materials');
+    if (!container) return;
+
+    if (userProfile?.role !== 'Admin') {
+        container.innerHTML = `
+            <div class="text-center py-8 border border-primary/40 rounded-lg p-6">
+                <span class="material-symbols-outlined text-4xl text-accent mb-3">shield_person</span>
+                <p class="text-primary font-bold mb-1">Admin-Only Vault Verification</p>
+                <p class="text-xs text-secondary">Student PDF contributions are audited by Gemini AI and verified by Administrators.</p>
+            </div>
+        `;
+        return;
+    }
+
     try {
         const { data: materials, error } = await supabase
             .from('study_materials')
@@ -137,8 +151,6 @@ async function loadPendingMaterials() {
         if (error) throw error;
         pendingMaterialsCache = materials || [];
 
-        const container = document.getElementById('pending-materials');
-        if (!container) return;
         container.innerHTML = '';
 
         if (pendingMaterialsCache.length === 0) {
@@ -184,8 +196,11 @@ async function loadApprovedMaterials() {
 
 async function loadTeacherStats() {
     try {
+        const isAdmin = userProfile?.role === 'Admin';
         const [{ count: pendingCount }, { count: approvedCount }, { count: studentCount }] = await Promise.all([
-            supabase.from('study_materials').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+            isAdmin
+                ? supabase.from('study_materials').select('*', { count: 'exact', head: true }).eq('status', 'pending')
+                : Promise.resolve({ count: 0 }),
             supabase.from('study_materials').select('*', { count: 'exact', head: true }).eq('status', 'approved'),
             supabase.from('public_profiles').select('*', { count: 'exact', head: true }).eq('role', 'Student')
         ]);
@@ -280,9 +295,9 @@ function createApprovedMaterialCard(material) {
         </div>
         <div class="flex items-center justify-between text-xs text-secondary">
             <span>${escapeHtml(uploadDate)}</span>
-            <button type="button" data-action="revoke" data-id="${escapeHtml(material.id)}" class="text-red-400 hover:text-red-300 transition-colors">
-                Revoke
-            </button>
+            ${userProfile?.role === 'Admin'
+                ? `<button type="button" data-action="revoke" data-id="${escapeHtml(material.id)}" class="text-red-400 hover:text-red-300 transition-colors">Revoke</button>`
+                : '<span class="text-green-400/70 font-mono uppercase">Verified</span>'}
         </div>
     `;
 

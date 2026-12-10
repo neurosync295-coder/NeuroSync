@@ -67,20 +67,74 @@ export function getClassStoragePath(classLevel) {
   return mapped;
 }
 
-// Reorganize study-materials object into canonical <grade>/<Subject>/<Type>/ path on approval
-export async function reorganizeMaterialStorage(material, classLevel, subject, type) {
+export const VAULT_FOLDERS = [
+  'Notes',
+  'Chapter Wise Questions',
+  'Formula Sheets',
+  'Practice Paper',
+  "Pyq's",
+  'NCERT Exemplar & HOTS',
+  'Case Study & Assertion-Reasoning',
+  'Mind Maps & One-Shot Revision',
+  'Syllabus & Exam Blueprint',
+  'Practicals & Map Work'
+];
+
+export const FOLDER_TO_MATERIAL_TYPE = {
+  'Notes': 'Notes',
+  'Chapter Wise Questions': 'Question Paper',
+  'Formula Sheets': 'Reference',
+  'Practice Paper': 'Practice Paper',
+  "Pyq's": 'PYQ',
+  'NCERT Exemplar & HOTS': 'Reference',
+  'Case Study & Assertion-Reasoning': 'Question Paper',
+  'Mind Maps & One-Shot Revision': 'Notes',
+  'Syllabus & Exam Blueprint': 'Reference',
+  'Practicals & Map Work': 'Reference'
+};
+
+export function resolveVaultFolder(folderOrType) {
+  const raw = String(folderOrType || '').trim();
+  if (VAULT_FOLDERS.includes(raw)) return raw;
+  if (/pyq/i.test(raw)) return "Pyq's";
+  if (/practice/i.test(raw)) return 'Practice Paper';
+  if (/formula/i.test(raw)) return 'Formula Sheets';
+  if (/chapter|question/i.test(raw)) return 'Chapter Wise Questions';
+  if (/exemplar|hots/i.test(raw)) return 'NCERT Exemplar & HOTS';
+  if (/case|assertion/i.test(raw)) return 'Case Study & Assertion-Reasoning';
+  if (/mind|one-shot|revision/i.test(raw)) return 'Mind Maps & One-Shot Revision';
+  if (/syllabus|blueprint/i.test(raw)) return 'Syllabus & Exam Blueprint';
+  if (/practical|map|lab/i.test(raw)) return 'Practicals & Map Work';
+  return 'Notes';
+}
+
+// Reorganize study-materials object into canonical Vault folder path on approval
+export async function reorganizeMaterialStorage(material, classLevel, subject, typeOrFolder) {
   const oldPath = material?.file_path;
   if (!oldPath) {
     throw new Error('REGISTRY_ERROR: No file_path found in the database for this record.');
   }
 
   const fileExt = (oldPath.split('.').pop() || 'pdf').toLowerCase();
-  const safeTitle = (material.title || 'material').replace(/[^a-z0-9]/gi, '_').substring(0, 60);
+  const safeTitle = (material.title || 'material').replace(/[^a-z0-9]/gi, '_').substring(0, 60) || 'material';
   const uniqueSuffix = Date.now().toString().slice(-6);
   const storageClass = getClassStoragePath(classLevel);
-  const safeSubject = (subject || 'General').replace(/[^a-z0-9\s\-&()]/gi, '_');
-  const safeType = (type || 'Notes').replace(/[^a-z0-9\s\-&()]/gi, '_');
-  const newPath = `${storageClass}/${safeSubject}/${safeType}/${safeTitle}_${uniqueSuffix}.${fileExt}`;
+  const safeSubject = (subject || 'General').replace(/[^a-z0-9\s\-&()]/gi, '_').trim() || 'General';
+  const vaultFolder = resolveVaultFolder(typeOrFolder);
+
+  let newPath;
+  if (vaultFolder === 'Notes') {
+    newPath = `${storageClass}/Notes/${safeSubject}/${safeTitle}_${uniqueSuffix}.${fileExt}`;
+  } else if (vaultFolder === 'Chapter Wise Questions') {
+    newPath = `${storageClass}/Notes/${safeSubject}/Chapter Wise Questions/${safeTitle}_${uniqueSuffix}.${fileExt}`;
+  } else {
+    newPath = `${storageClass}/${vaultFolder}/${safeTitle}_${uniqueSuffix}.${fileExt}`;
+  }
+
+  if (oldPath === newPath) {
+    const { data: { publicUrl } } = supabase.storage.from('study-materials').getPublicUrl(newPath);
+    return { newPath, publicUrl, vaultFolder, materialType: FOLDER_TO_MATERIAL_TYPE[vaultFolder] || 'Notes' };
+  }
 
   const { data: files, error: listError } = await supabase.storage
     .from('study-materials')
@@ -92,22 +146,27 @@ export async function reorganizeMaterialStorage(material, classLevel, subject, t
     throw new Error(`SOURCE_OBJECT_MISSING: The file at '${oldPath}' was not found in the 'study-materials' bucket.`);
   }
 
-  const { error: moveError } = await supabase.storage
+  const { error: copyError } = await supabase.storage
     .from('study-materials')
     .copy(oldPath, newPath);
 
-  if (moveError) {
-    if (moveError.message.includes('row-level security')) {
+  if (copyError) {
+    if (copyError.message.includes('row-level security')) {
       throw new Error('STORAGE_RLS_VIOLATION: Permission denied on study-materials bucket.');
     }
-    throw new Error(`Storage Copy Failed: ${moveError.message}`);
+    throw new Error(`Storage Copy Failed: ${copyError.message}`);
   }
 
   const { error: removeError } = await supabase.storage.from('study-materials').remove([oldPath]);
   if (removeError) console.warn('CLEANUP_WARNING: Moved file successfully but failed to delete original.', removeError);
 
   const { data: { publicUrl } } = supabase.storage.from('study-materials').getPublicUrl(newPath);
-  return { newPath, publicUrl };
+  return {
+    newPath,
+    publicUrl,
+    vaultFolder,
+    materialType: FOLDER_TO_MATERIAL_TYPE[vaultFolder] || 'Notes'
+  };
 }
 
 // Brutalist non-blocking toast matching NeuroSync design system
@@ -691,3 +750,75 @@ export function createOfflineHandler() {
 
 // Global offline handler instance
 export const offlineHandler = createOfflineHandler();
+
+// ── Authoritative Server Clock Sync (Supabase RPC + HTTP Date fallback) ──
+let syncedServerEpochMs = Date.now();
+let syncedPerfMs = typeof performance !== 'undefined' ? performance.now() : 0;
+let hasServerTimeSync = false;
+let serverClockSyncPromise = null;
+
+export function getServerNowMs() {
+  const elapsed = typeof performance !== 'undefined'
+    ? Math.max(0, performance.now() - syncedPerfMs)
+    : 0;
+  return syncedServerEpochMs + elapsed;
+}
+
+export function getServerNow() {
+  return new Date(getServerNowMs());
+}
+
+export function isServerClockSynced() {
+  return hasServerTimeSync;
+}
+
+export async function syncServerClock(force = false) {
+  if (!force && serverClockSyncPromise) return serverClockSyncPromise;
+
+  serverClockSyncPromise = (async () => {
+    const hasPerf = typeof performance !== 'undefined';
+
+    // 1. Primary: PostgreSQL now() via Supabase RPC (RTT midpoint compensation)
+    try {
+      const t0 = hasPerf ? performance.now() : Date.now();
+      const { data, error } = await supabase.rpc('get_server_time');
+      const t1 = hasPerf ? performance.now() : Date.now();
+      if (!error && data) {
+        const parsedMs = new Date(data).getTime();
+        if (Number.isFinite(parsedMs)) {
+          syncedServerEpochMs = parsedMs + Math.max(0, t1 - t0) / 2;
+          syncedPerfMs = hasPerf ? t1 : 0;
+          hasServerTimeSync = true;
+          return true;
+        }
+      }
+    } catch {
+      // Fall back to same-origin HTTP Date header
+    }
+
+    // 2. Fallback: HTTP Date header from same-origin server
+    try {
+      const t0 = hasPerf ? performance.now() : Date.now();
+      const res = await fetch(window.location.href, { method: 'HEAD', cache: 'no-store' });
+      const t1 = hasPerf ? performance.now() : Date.now();
+      const dateHeader = res.headers.get('date');
+      if (dateHeader) {
+        const parsedMs = new Date(dateHeader).getTime();
+        if (Number.isFinite(parsedMs)) {
+          syncedServerEpochMs = parsedMs + Math.max(0, t1 - t0) / 2;
+          syncedPerfMs = hasPerf ? t1 : 0;
+          hasServerTimeSync = true;
+          return true;
+        }
+      }
+    } catch {
+      // Offline fallback retains monotonic local clock anchor
+    }
+
+    return false;
+  })().finally(() => {
+    serverClockSyncPromise = null;
+  });
+
+  return serverClockSyncPromise;
+}

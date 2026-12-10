@@ -3,6 +3,7 @@ import { initFocusTimer, setSessionDuration } from '/js/focus.js';
 import { getLevelProgress, ALL_BADGES } from '/js/rewards.js';
 import { escapeHtml } from '/js/utils.js';
 import { createMathCarouselController } from '/js/math-carousel.js';
+import { computeChallengeWinModel } from '/js/math-models.js';
 
 let userProfile = null;
 const statsState = {
@@ -13,6 +14,7 @@ const statsState = {
     userMaterials: [],
     vaultMaterials: [],
     accessLogs: [],
+    activeChallenge: null,
     accessTrackingMissing: false,
     activeTab: 'focus-points'
 };
@@ -33,6 +35,7 @@ const mathCarousel = createMathCarouselController({
         userMaterials: statsState.userMaterials,
         vaultMaterials: statsState.vaultMaterials,
         accessLogs: statsState.accessLogs,
+        challenge: statsState.activeChallenge,
         accessTrackingMissing: statsState.accessTrackingMissing
     })
 });
@@ -763,6 +766,7 @@ async function loadActiveChallengeBanner(userId, containerId) {
         if (error) throw error;
 
         if (!challenges || challenges.length === 0) {
+            statsState.activeChallenge = null;
             container.classList.add('hidden');
             container.innerHTML = '';
             return;
@@ -785,9 +789,13 @@ async function loadActiveChallengeBanner(userId, containerId) {
         const myPoints = isCreator ? c.creator_points : c.competitor_points;
         const oppPoints = isCreator ? c.competitor_points : c.creator_points;
 
+        const start = new Date(c.start_date || c.created_at);
         const end = new Date(c.end_date);
         const now = new Date();
         const diffMs = end - now;
+        const elapsedDays = Math.max(0.25, (now - start) / (1000 * 60 * 60 * 24));
+        const remainingDays = Math.max(0, diffMs / (1000 * 60 * 60 * 24));
+
         let timeLeftText = 'EXPIRED';
         if (diffMs > 0) {
             const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
@@ -806,15 +814,34 @@ async function loadActiveChallengeBanner(userId, containerId) {
             longest_single_session: 'Longest Focus Session'
         };
 
-        const oppFull = escapeHtml(`${opponent.first_name || ''} ${opponent.last_name || ''}`.trim() || 'User');
+        const oppRawName = `${opponent.first_name || ''} ${opponent.last_name || ''}`.trim() || 'User';
+        const oppFull = escapeHtml(oppRawName);
         const oppShort = escapeHtml(opponent.first_name ? opponent.first_name.toUpperCase() : 'OPP');
+
+        statsState.activeChallenge = {
+            myPoints,
+            oppPoints,
+            elapsedDays,
+            remainingDays,
+            opponentName: oppRawName
+        };
+
+        const winForecast = computeChallengeWinModel(statsState.activeChallenge);
+        const winBadgeClass = winForecast.winProbPct >= 55
+            ? 'border-emerald-500/60 text-emerald-400 bg-emerald-500/10'
+            : (winForecast.winProbPct >= 40
+                ? 'border-amber-500/60 text-amber-400 bg-amber-500/10'
+                : 'border-red-500/60 text-red-400 bg-red-500/10');
 
         container.innerHTML = `
             <div class="border border-accent/40 bg-accent/5 p-4 flex flex-col md:flex-row justify-between items-center gap-6 shadow-[0_0_15px_rgba(249,115,22,0.05)] rounded-none">
                 <div class="flex-grow w-full md:w-auto">
-                    <div class="flex items-center gap-3 mb-1">
+                    <div class="flex flex-wrap items-center gap-3 mb-1">
                         <span class="text-[9px] font-black uppercase tracking-[0.2em] text-accent animate-pulse">COGNITIVE SYNC CHALLENGE // ACTIVE_RELAY</span>
                         <span class="text-[8px] font-mono text-zinc-500 uppercase">${escapeHtml(timeLeftText)}</span>
+                        <span class="text-[9px] font-mono font-bold px-2 py-0.5 border ${winBadgeClass}">
+                            WIN CHANCE: ${winForecast.winProbPct.toFixed(0)}% (+1 session → ${winForecast.whatIfPlusOnePct.toFixed(0)}%)
+                        </span>
                     </div>
                     <h4 class="text-xs font-bold text-primary uppercase">VS ${oppFull} // ${escapeHtml(challengeTypesNames[c.challenge_type] || 'Focus')}</h4>
                     
@@ -838,6 +865,7 @@ async function loadActiveChallengeBanner(userId, containerId) {
             </div>
         `;
         container.classList.remove('hidden');
+        mathCarousel.render();
     } catch (err) {
         console.error('Error loading active challenge banner:', err);
     }

@@ -15,7 +15,7 @@ const { createClient } = require('@supabase/supabase-js');
 // --- CONFIGURATION ---
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://wpluzesjitwmklpwvqlv.supabase.co';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const BUCKET_NAME = 'study-library';
+const BUCKET_NAME = 'study-materials';
 
 if (!SUPABASE_SERVICE_ROLE_KEY || SUPABASE_SERVICE_ROLE_KEY === 'YOUR_SERVICE_ROLE_KEY') {
     console.error('ERROR: SUPABASE_SERVICE_ROLE_KEY is not defined in the environment or .env file.');
@@ -24,39 +24,59 @@ if (!SUPABASE_SERVICE_ROLE_KEY || SUPABASE_SERVICE_ROLE_KEY === 'YOUR_SERVICE_RO
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
+const CLASS_PATH_MAP = {
+    'Class 9': '9th',
+    'Class 10': '10th',
+    'Class 11': '11th',
+    'Class 12': '12th'
+};
+
 const CLASSES = ['Class 9', 'Class 10', 'Class 11', 'Class 12'];
 
-const SUBJECTS_9_10 = ['Mathematics', 'Science', 'Social Science', 'English', 'Hindi', 'Computer Science'];
+const SUBJECTS_9_10 = ['Mathematics', 'Science', 'Social Science', 'English', 'Hindi', 'Information Technology'];
 const SUBJECTS_11_12 = [
-    'Physics', 'Chemistry', 'Mathematics', 'Biology', 'English', 
-    'Accountancy', 'Business Studies', 'Economics', 
+    'Physics', 'Chemistry', 'Mathematics', 'Biology', 'Computer Science', 'English',
+    'Accountancy', 'Business Studies', 'Economics',
     'History', 'Geography', 'Political Science'
 ];
-
-const TYPES = ['Notes', 'PYQ', 'Syllabus', 'Sample Paper'];
 
 async function initFolders() {
     console.log("NeuroSync Storage Initialization: STARTING...");
 
     for (const classLevel of CLASSES) {
+        const storageRoot = CLASS_PATH_MAP[classLevel];
         const subjects = (classLevel === 'Class 9' || classLevel === 'Class 10') ? SUBJECTS_9_10 : SUBJECTS_11_12;
-        
+
         for (const subject of subjects) {
-            for (const type of TYPES) {
-                const folderPath = `${classLevel}/${subject}/${type}/.keep`;
-                
-                console.log(`[SYNC] Creating: ${classLevel} > ${subject} > ${type}`);
-                
+            const paths = [
+                `${storageRoot}/Notes/${subject}/.emptyFolderPlaceholder`,
+                `${storageRoot}/Notes/${subject}/Chapter Wise Questions/.emptyFolderPlaceholder`
+            ];
+            for (const folderPath of paths) {
+                console.log(`[SYNC] Ensuring: ${folderPath}`);
                 const { error } = await supabase.storage
                     .from(BUCKET_NAME)
-                    .upload(folderPath, 'Initialized by NeuroSync Admin', {
-                        contentType: 'text/plain',
+                    .upload(folderPath, '', {
+                        contentType: 'application/pdf',
                         upsert: true
                     });
 
                 if (error) {
                     console.error(`[ERROR] Failed at ${folderPath}:`, error.message);
                 }
+            }
+        }
+
+        for (const topFolder of ['Formula Sheets', 'Practice Paper', "Pyq's"]) {
+            const folderPath = `${storageRoot}/${topFolder}/.emptyFolderPlaceholder`;
+            const { error } = await supabase.storage
+                .from(BUCKET_NAME)
+                .upload(folderPath, '', {
+                    contentType: 'application/pdf',
+                    upsert: true
+                });
+            if (error) {
+                console.error(`[ERROR] Failed at ${folderPath}:`, error.message);
             }
         }
     }

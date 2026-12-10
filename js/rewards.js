@@ -578,8 +578,8 @@ async function loadRewardsStats(userId) {
 
 // Persist badges strictly through the server-verified award-badge Edge Function (R3)
 async function persistBadges(badgeObjects) {
-  if (!badgeObjects || badgeObjects.length === 0) return;
-  const badgeTypes = badgeObjects.map(b => b.type);
+  if (!badgeObjects || badgeObjects.length === 0) return [];
+  const badgeTypes = [...new Set(badgeObjects.map(b => b.type))];
 
   const { data, error } = await supabase.functions.invoke('award-badge', {
     body: { badgeTypes }
@@ -588,10 +588,27 @@ async function persistBadges(badgeObjects) {
   if (!data?.success) {
     throw new Error(data?.error || 'Server rejected badge award request.');
   }
+  return Array.isArray(data.awarded) ? data.awarded : [];
 }
+
+const inFlightBadgeChecks = new Map();
+const earnedBadgeCache = new Map(); // userId -> Set<string>
 
 // Check and award new badges in Supabase (#82 parallel fetch, #30 subject sessions, #54 DST-safe)
 export async function checkAndAwardBadges(userId) {
+  if (!userId) return;
+  if (inFlightBadgeChecks.has(userId)) {
+    return inFlightBadgeChecks.get(userId);
+  }
+
+  const run = _runCheckAndAwardBadges(userId).finally(() => {
+    inFlightBadgeChecks.delete(userId);
+  });
+  inFlightBadgeChecks.set(userId, run);
+  return run;
+}
+
+async function _runCheckAndAwardBadges(userId) {
   try {
     const [
       { data: currentBadges, error: badgeError },
@@ -626,7 +643,9 @@ export async function checkAndAwardBadges(userId) {
       focusSessions = fallbackRes.data;
     }
 
-    const earnedTypes = new Set((currentBadges || []).map(b => b.type));
+    const initialEarnedTypes = new Set((currentBadges || []).map(b => b.type));
+    earnedBadgeCache.set(userId, new Set(initialEarnedTypes));
+    const earnedTypes = new Set(initialEarnedTypes);
     const newBadges = [];
 
     const focusCount = focusSessions?.length || 0;
@@ -640,18 +659,18 @@ export async function checkAndAwardBadges(userId) {
     const earlyBirdCount = hours.filter(h => h < 7).length;
     const nightOwlCount = hours.filter(h => h >= 23).length;
 
-    // Badge conditions helper
+    // Badge conditions helper (notification deferred until server confirms insert)
     const addBadge = (type) => {
       if (!earnedTypes.has(type)) {
         const badgeMeta = ALL_BADGES.find(b => b.type === type);
         if (badgeMeta) {
+          earnedTypes.add(type);
           newBadges.push({
             user_id: userId,
             type: type,
             name: badgeMeta.name,
             description: badgeMeta.description
           });
-          showBadgeNotification(badgeMeta);
         }
       }
     };
@@ -800,10 +819,25 @@ export async function checkAndAwardBadges(userId) {
     if (totalUnlockedCount >= 75) addBadge('ultimate_completionist');
     if (totalUnlockedCount >= 100) addBadge('omega_badge');
 
-    // Award new badges via Edge Function (with graceful fallback)
+    // Award new badges via Edge Function and notify ONLY for newly inserted DB badges
     if (newBadges.length > 0) {
-      await persistBadges(newBadges);
-      loadRewardsData();
+      const awardedTypes = await persistBadges(newBadges);
+      const cachedSet = earnedBadgeCache.get(userId) || new Set();
+      let anyNew = false;
+
+      awardedTypes.forEach(type => {
+        cachedSet.add(type);
+        if (!initialEarnedTypes.has(type)) {
+          anyNew = true;
+          const badgeMeta = ALL_BADGES.find(b => b.type === type);
+          if (badgeMeta) showBadgeNotification(badgeMeta);
+        }
+      });
+
+      earnedBadgeCache.set(userId, cachedSet);
+      if (anyNew && window.location.pathname.includes('rewards.html')) {
+        loadRewardsData();
+      }
     }
 
   } catch (error) {
@@ -813,7 +847,11 @@ export async function checkAndAwardBadges(userId) {
 
 // Award a badge directly from authenticated module calls (R3: no global custom event or window exposure)
 export async function awardBadgeDirect(userId, type) {
+  if (!userId || !type) return;
   try {
+    const cachedSet = earnedBadgeCache.get(userId);
+    if (cachedSet?.has(type)) return;
+
     const { data: currentBadges, error: checkError } = await supabase
       .from('badges')
       .select('type')
@@ -822,20 +860,31 @@ export async function awardBadgeDirect(userId, type) {
 
     if (checkError) throw checkError;
 
-    if (!currentBadges || currentBadges.length === 0) {
-      const badgeMeta = ALL_BADGES.find(b => b.type === type);
-      if (badgeMeta) {
-        await persistBadges([{
-          user_id: userId,
-          type: type,
-          name: badgeMeta.name,
-          description: badgeMeta.description
-        }]);
-        showBadgeNotification(badgeMeta);
+    if (currentBadges && currentBadges.length > 0) {
+      const nextSet = cachedSet || new Set();
+      nextSet.add(type);
+      earnedBadgeCache.set(userId, nextSet);
+      return;
+    }
 
-        if (window.location.pathname.includes('rewards.html')) {
-          loadRewardsData();
-        }
+    const badgeMeta = ALL_BADGES.find(b => b.type === type);
+    if (!badgeMeta) return;
+
+    const awardedTypes = await persistBadges([{
+      user_id: userId,
+      type: type,
+      name: badgeMeta.name,
+      description: badgeMeta.description
+    }]);
+
+    const nextSet = cachedSet || new Set();
+    awardedTypes.forEach(t => nextSet.add(t));
+    earnedBadgeCache.set(userId, nextSet);
+
+    if (awardedTypes.includes(type)) {
+      showBadgeNotification(badgeMeta);
+      if (window.location.pathname.includes('rewards.html')) {
+        loadRewardsData();
       }
     }
   } catch (e) {
@@ -903,9 +952,12 @@ function playBadgeChime() {
 
 // Queued Badge Earned Notification (#81)
 const badgeNotificationQueue = [];
+const notifiedBadgeTypes = new Set();
 let isBadgeNotifying = false;
 
 function showBadgeNotification(badge) {
+  if (!badge?.type || notifiedBadgeTypes.has(badge.type)) return;
+  notifiedBadgeTypes.add(badge.type);
   badgeNotificationQueue.push(badge);
   if (!isBadgeNotifying) processNextBadgeNotification();
 }

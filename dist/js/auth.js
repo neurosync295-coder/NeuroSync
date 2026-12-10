@@ -335,3 +335,64 @@ function initRealtimePlatformStats() {
 }
 
 initRealtimePlatformStats();
+
+// Exemplar Student Demo Sign-In (requires supabase/seed_exemplar_users.sql)
+const DEMO_ACCOUNTS = {
+  aditya: {
+    email: 'aditya4.demo@neurosync.app',
+    password: 'NeuroSyncDemo!2026',
+    label: 'Aditya_4'
+  },
+  aryan: {
+    email: 'aryan11.demo@neurosync.app',
+    password: 'NeuroSyncDemo!2026',
+    label: 'Aryan_11'
+  }
+};
+
+document.querySelectorAll('[data-demo-user]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const key = btn.getAttribute('data-demo-user');
+    const account = DEMO_ACCOUNTS[key];
+    if (!account) return;
+
+    if (window.authPage) window.authPage.clearError();
+
+    const rlCheck = checkAuthRateLimit(account.email);
+    if (!rlCheck.allowed) {
+      if (window.authPage) window.authPage.showError(rlCheck.message);
+      return;
+    }
+
+    const originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.style.opacity = '0.7';
+    btn.textContent = `Signing in as ${account.label}...`;
+
+    try {
+      const srvCheck = await checkServerRateLimit('auth', account.email);
+      if (!srvCheck.allowed) {
+        if (window.authPage) window.authPage.showError(srvCheck.message);
+        return;
+      }
+
+      const { error } = await supabase.auth.signInWithPassword({
+        email: account.email,
+        password: account.password
+      });
+
+      if (error) throw error;
+      resetOnSuccess('AUTH', account.email);
+      window.location.href = '/html/dashboard.html';
+    } catch (error) {
+      console.error('Demo login error:', error);
+      const msg = (error?.message || '').toLowerCase().includes('invalid login credentials')
+        ? `Demo user ${account.label} is not seeded yet. Run supabase/seed_exemplar_users.sql in Supabase SQL Editor.`
+        : mapAuthError(error);
+      if (window.authPage) window.authPage.showError(msg);
+      btn.disabled = false;
+      btn.style.opacity = '';
+      btn.innerHTML = originalHtml;
+    }
+  });
+});

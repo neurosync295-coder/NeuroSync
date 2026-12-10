@@ -535,3 +535,153 @@ export function renderBurnoutSigmoidSvg(burnoutModel) {
     `;
 }
 
+/**
+ * Slide 9: 24-Hour Circadian "Golden Focus Window" (Laplace-Smoothed Completion Prob + Circular Mean)
+ */
+export function renderCircadianSvg(circModel) {
+    const W = 680;
+    const H = 240;
+    const pad = { top: 24, right: 20, bottom: 38, left: 42 };
+    const plotW = W - pad.left - pad.right;
+    const plotH = H - pad.top - pad.bottom;
+
+    const { hours, totalSessions, goldenHour, circularMeanHour } = circModel;
+    const xStep = plotW / 24;
+    const barW = Math.max(8, xStep * 0.65);
+    const yScale = (pct) => pad.top + plotH - (Math.min(100, Math.max(0, pct)) / 100) * plotH;
+
+    const gridLines = [0, 25, 50, 75, 100].map(v => {
+        const y = yScale(v);
+        return `
+            <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#27272A" stroke-dasharray="3 3" />
+            <text x="${pad.left - 8}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#71717A" font-size="9" font-family="monospace">${v}%</text>
+        `;
+    }).join('');
+
+    const bars = [];
+    const xLabels = [];
+    const curvePts = [];
+
+    hours.forEach((hObj, idx) => {
+        const cx = pad.left + idx * xStep + xStep / 2;
+        const pct = hObj.smoothedProb * 100;
+        const by = yScale(pct);
+        const bh = Math.max(0, pad.top + plotH - by);
+        const isGolden = goldenHour && goldenHour.hour === hObj.hour;
+        const fill = isGolden ? '#10B981' : (hObj.total > 0 ? '#F97316' : '#27272A');
+        const fillOpacity = hObj.total > 0 ? (isGolden ? '0.92' : '0.68') : '0.25';
+
+        bars.push(`
+            <rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${fill}" fill-opacity="${fillOpacity}">
+                <title>${hObj.label}: ${hObj.completed}/${hObj.total} completed (Smoothed: ${pct.toFixed(1)}%)</title>
+            </rect>
+        `);
+        curvePts.push(`${cx.toFixed(1)},${by.toFixed(1)}`);
+
+        if (idx % 3 === 0 || idx === 23) {
+            xLabels.push(`<text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#A1A1AA" font-size="9" font-family="monospace">${String(idx).padStart(2, '0')}h</text>`);
+        }
+    });
+
+    let meanLine = '';
+    if (circularMeanHour !== null) {
+        const mx = pad.left + (circularMeanHour / 24) * plotW + xStep / 2;
+        const mh = Math.floor(circularMeanHour);
+        const mm = Math.round((circularMeanHour - mh) * 60);
+        const mLabel = `${String(mh % 24).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
+        meanLine = `
+            <line x1="${mx.toFixed(1)}" y1="${pad.top}" x2="${mx.toFixed(1)}" y2="${(pad.top + plotH).toFixed(1)}" stroke="#38BDF8" stroke-width="1.8" stroke-dasharray="4 3" />
+            <text x="${Math.min(W - 115, mx + 6).toFixed(1)}" y="${pad.top + 12}" fill="#38BDF8" font-size="9" font-weight="bold" font-family="monospace">Mean: ${mLabel}</text>
+        `;
+    }
+
+    const emptyNotice = totalSessions === 0
+        ? `<text x="${W / 2}" y="${pad.top + plotH / 2}" text-anchor="middle" fill="#71717A" font-size="11" font-family="monospace">COMPLETE OR SIMULATE SESSIONS TO FIND YOUR GOLDEN HOUR</text>`
+        : '';
+
+    return `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none" role="img" aria-label="24-Hour Circadian Golden Focus Window">
+            ${gridLines}
+            <line x1="${pad.left}" y1="${pad.top + plotH}" x2="${W - pad.right}" y2="${pad.top + plotH}" stroke="#3F3F46" />
+            ${bars.join('')}
+            <polyline fill="none" stroke="#FBBF24" stroke-width="1.6" points="${curvePts.join(' ')}" />
+            ${meanLine}
+            ${xLabels.join('')}
+            ${emptyNotice}
+            <g font-size="9" font-family="monospace">
+                <rect x="${pad.left}" y="6" width="10" height="8" fill="#10B981" />
+                <text x="${pad.left + 14}" y="13" fill="#A1A1AA">Golden Hour</text>
+                <rect x="${pad.left + 95}" y="6" width="10" height="8" fill="#F97316" />
+                <text x="${pad.left + 109}" y="13" fill="#A1A1AA">Active Hours</text>
+                <line x1="${pad.left + 195}" y1="10" x2="${pad.left + 211}" y2="10" stroke="#38BDF8" stroke-width="2" stroke-dasharray="4 3" />
+                <text x="${pad.left + 216}" y="13" fill="#A1A1AA">Circular Mean Peak</text>
+            </g>
+        </svg>
+    `;
+}
+
+/**
+ * Slide 10: 1v1 Challenge Projected Final Score-Gap Bell Curve N(mu, sigma^2)
+ */
+export function renderChallengeWinSvg(winModel) {
+    const W = 680;
+    const H = 240;
+    const pad = { top: 24, right: 20, bottom: 38, left: 42 };
+    const plotW = W - pad.left - pad.right;
+    const plotH = H - pad.top - pad.bottom;
+
+    const { bellCurve, span, meanFinalGap, winProbPct } = winModel;
+    const maxDensity = Math.max(1e-6, ...bellCurve.map(p => p.density));
+
+    const xScale = (d) => pad.left + ((d + span) / (2 * span)) * plotW;
+    const yScale = (dens) => pad.top + plotH - (dens / maxDensity) * plotH * 0.9;
+
+    const zeroX = xScale(0);
+    const meanX = xScale(Math.min(span, Math.max(-span, meanFinalGap)));
+
+    const winPts = [`${zeroX.toFixed(1)},${(pad.top + plotH).toFixed(1)}`];
+    const lossPts = [`${xScale(-span).toFixed(1)},${(pad.top + plotH).toFixed(1)}`];
+    const allPts = [];
+
+    for (const pt of bellCurve) {
+        const px = xScale(pt.delta).toFixed(1);
+        const py = yScale(pt.density).toFixed(1);
+        allPts.push(`${px},${py}`);
+        if (pt.delta <= 0) {
+            lossPts.push(`${px},${py}`);
+        }
+        if (pt.delta >= 0) {
+            winPts.push(`${px},${py}`);
+        }
+    }
+    lossPts.push(`${zeroX.toFixed(1)},${(pad.top + plotH).toFixed(1)}`);
+    winPts.push(`${xScale(span).toFixed(1)},${(pad.top + plotH).toFixed(1)}`);
+
+    const tickValues = [-span, Math.round(-span / 2), 0, Math.round(span / 2), span];
+    const xTicks = tickValues.map(v => `
+        <text x="${xScale(v).toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="${v === 0 ? '#FAFAFA' : '#A1A1AA'}" font-size="9" font-family="monospace">${v > 0 ? `+${v}` : v}</text>
+    `).join('');
+
+    return `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none" role="img" aria-label="Challenge Win Probability Bell Curve">
+            <line x1="${pad.left}" y1="${pad.top + plotH}" x2="${W - pad.right}" y2="${pad.top + plotH}" stroke="#3F3F46" />
+            <polygon points="${lossPts.join(' ')}" fill="#EF4444" fill-opacity="0.22" />
+            <polygon points="${winPts.join(' ')}" fill="#10B981" fill-opacity="0.26" />
+            <polyline fill="none" stroke="#FAFAFA" stroke-width="2" points="${allPts.join(' ')}" />
+            <line x1="${zeroX.toFixed(1)}" y1="${pad.top}" x2="${zeroX.toFixed(1)}" y2="${(pad.top + plotH).toFixed(1)}" stroke="#FAFAFA" stroke-width="1.2" stroke-dasharray="3 3" />
+            <line x1="${meanX.toFixed(1)}" y1="${pad.top}" x2="${meanX.toFixed(1)}" y2="${(pad.top + plotH).toFixed(1)}" stroke="#F97316" stroke-width="1.8" stroke-dasharray="5 3" />
+            <text x="${Math.min(W - 130, meanX + 6).toFixed(1)}" y="${pad.top + 14}" fill="#F97316" font-size="10" font-weight="bold" font-family="monospace">Win: ${winProbPct.toFixed(1)}%</text>
+            ${xTicks}
+            <text x="${W / 2}" y="${H - 1}" text-anchor="middle" fill="#71717A" font-size="9" font-family="monospace">Projected Final Score Gap Δ = You − ${escapeHtml(winModel.opponentName)} (Δ &gt; 0 wins)</text>
+            <g font-size="9" font-family="monospace">
+                <rect x="${pad.left}" y="6" width="10" height="8" fill="#10B981" fill-opacity="0.55" />
+                <text x="${pad.left + 14}" y="13" fill="#A1A1AA">Win Region (Δ &gt; 0)</text>
+                <rect x="${pad.left + 130}" y="6" width="10" height="8" fill="#EF4444" fill-opacity="0.5" />
+                <text x="${pad.left + 144}" y="13" fill="#A1A1AA">Loss Region</text>
+                <line x1="${pad.left + 230}" y1="10" x2="${pad.left + 246}" y2="10" stroke="#F97316" stroke-width="2" stroke-dasharray="4 3" />
+                <text x="${pad.left + 251}" y="13" fill="#A1A1AA">Expected Final Gap (${meanFinalGap >= 0 ? '+' : ''}${meanFinalGap.toFixed(0)})</text>
+            </g>
+        </svg>
+    `;
+}
+
