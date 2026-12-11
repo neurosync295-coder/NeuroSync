@@ -96,6 +96,23 @@ export function initFocusTimer() {
       console.error('Error in fullscreenchange listener:', e);
     }
   });
+
+  // Pre-fill Focus Shield goal when launched from Study Library (?focusGoal=...)
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const focusGoal = (params.get('focusGoal') || '').trim().slice(0, 120);
+    if (focusGoal) {
+      params.delete('focusGoal');
+      const nextQuery = params.toString();
+      const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', nextUrl);
+      if (!isSessionRunning && !currentSessionId) {
+        openFocusGoalModal(focusGoal);
+      }
+    }
+  } catch (e) {
+    console.warn('Unable to process focusGoal parameter:', e);
+  }
 }
 
 export function setSessionDuration(minutes) {
@@ -258,7 +275,7 @@ function closeFocusGoalModal() {
   }
 }
 
-function openFocusGoalModal() {
+function openFocusGoalModal(prefillGoal = '') {
   const modal = document.getElementById('focus-goal-modal');
   const input = document.getElementById('focus-goal-input');
   const errorEl = document.getElementById('focus-goal-error');
@@ -266,7 +283,7 @@ function openFocusGoalModal() {
   const previewEndEl = document.getElementById('focus-goal-preview-end');
 
   if (!modal || !input) {
-    startFocusSession('Deep Focus');
+    startFocusSession(prefillGoal || 'Deep Focus');
     return;
   }
 
@@ -276,9 +293,10 @@ function openFocusGoalModal() {
     }
   };
 
-  input.value = '';
+  const initialGoal = String(prefillGoal || '').trim().slice(0, 120);
+  input.value = initialGoal;
   if (errorEl) errorEl.classList.add('hidden');
-  if (charCountEl) charCountEl.textContent = '0 / 120';
+  if (charCountEl) charCountEl.textContent = `${initialGoal.length} / 120`;
   refreshPreviewEnd();
   syncServerClock(true).then(refreshPreviewEnd);
 

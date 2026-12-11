@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; frame-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co blob:; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
     <title>Study Library | NeuroSync</title>
 
     <!-- Custom Fonts -->
@@ -207,9 +207,43 @@
 
                 <!-- Architectural Grid for Materials -->
                 <div class="relative">
-                    <div class="flex items-center gap-6 mb-16">
-                        <div class="h-[2px] w-24 bg-accent"></div>
-                        <h2 class="text-xs font-black uppercase tracking-[0.6em] text-secondary italic">ARCHIVE_STREAM</h2>
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-12">
+                        <div class="flex items-center gap-6">
+                            <div class="h-[2px] w-24 bg-accent"></div>
+                            <h2 class="text-xs font-black uppercase tracking-[0.6em] text-secondary italic">ARCHIVE_STREAM</h2>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-secondary">
+                            <span id="vault-bookmarked-stat" class="px-3 py-1.5 border border-primary bg-secondary">BOOKMARKED: 0</span>
+                            <span id="vault-revised-stat" class="px-3 py-1.5 border border-primary bg-secondary">REVISED: 0</span>
+                        </div>
+                    </div>
+
+                    <!-- Format & Study Progress Filter Bar -->
+                    <div id="vault-filter-bar" class="flex flex-wrap gap-3 mb-12" role="tablist" aria-label="Study material filters">
+                        <button type="button" data-vault-filter="all"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-accent bg-accent text-slate-950 text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            ALL_ARCHIVE
+                        </button>
+                        <button type="button" data-vault-filter="pdf"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-primary bg-transparent text-primary hover:border-accent text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            PDF_NOTES
+                        </button>
+                        <button type="button" data-vault-filter="quiz"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-primary bg-transparent text-primary hover:border-accent text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            QUIZZES
+                        </button>
+                        <button type="button" data-vault-filter="flashcards"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-primary bg-transparent text-primary hover:border-accent text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            FLASHCARDS
+                        </button>
+                        <button type="button" data-vault-filter="bookmarked"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-primary bg-transparent text-primary hover:border-accent text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            BOOKMARKED
+                        </button>
+                        <button type="button" data-vault-filter="revised"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-primary bg-transparent text-primary hover:border-accent text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            REVISED
+                        </button>
                     </div>
 
                     <!-- Dynamic Directory/File Explorer Container -->
@@ -236,6 +270,7 @@
         </main>
     </div>
 
+    <div id="vault-modal-root"></div>
     <script type="module" src="/js/study-library.js"></script>
 </body>
 

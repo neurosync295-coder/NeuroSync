@@ -1,6 +1,6 @@
 import { supabase } from './supabase.js';
 import { validate, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
-import { escapeHtml, isSafeSupabaseUrl, normalizeClassGrade, debounce, showBrutalistToast, CLASS_PATH_MAP, reorganizeMaterialStorage, resolveVaultFolder, FOLDER_TO_MATERIAL_TYPE } from '/js/utils.js';
+import { escapeHtml, isSafeSupabaseUrl, normalizeClassGrade, normalizeSupabaseStorageUrl, debounce, showBrutalistToast, CLASS_PATH_MAP, reorganizeMaterialStorage, resolveVaultFolder, FOLDER_TO_MATERIAL_TYPE } from '/js/utils.js';
 
 // Safe error formatter with fallback so error paths can never crash (#68)
 function safeErrorMessage(err, fallback = 'Action Failed.') {
@@ -373,20 +373,22 @@ async function resolveFeedback(id) {
 }
 
 function previewMaterial(url) {
-    if (!isSafeSupabaseUrl(url)) {
+    const safeUrl = normalizeSupabaseStorageUrl(url);
+    if (!isSafeSupabaseUrl(safeUrl)) {
         showAdminToast('Blocked unsafe material preview URL.', 'error');
         return;
     }
-    window.open(url, '_blank', 'noopener,noreferrer');
+    window.open(safeUrl, '_blank', 'noopener,noreferrer');
 }
 
 function downloadMaterial(url, filename) {
-    if (!isSafeSupabaseUrl(url)) {
+    const safeUrl = normalizeSupabaseStorageUrl(url);
+    if (!isSafeSupabaseUrl(safeUrl)) {
         showAdminToast('Blocked unsafe material download URL.', 'error');
         return;
     }
     const a = document.createElement('a');
-    a.href = url;
+    a.href = safeUrl;
     a.download = filename || 'document.pdf';
     a.rel = 'noopener noreferrer';
     document.body.appendChild(a);

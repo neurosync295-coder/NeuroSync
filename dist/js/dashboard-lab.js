@@ -81,7 +81,7 @@ const timerState = {
     hasActiveRun: false
 };
 
-document.addEventListener('DOMContentLoaded', () => {
+function initDashboardLab() {
     initLabIdentityLabels();
     initLabControls();
     carousel.init();
@@ -89,7 +89,13 @@ document.addEventListener('DOMContentLoaded', () => {
     initFocusTimer();
     initMoodModal();
     renderAll();
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initDashboardLab);
+} else {
+    initDashboardLab();
+}
 
 function initLabIdentityLabels() {
     const applyGuestLabels = () => {

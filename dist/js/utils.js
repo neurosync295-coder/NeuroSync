@@ -13,6 +13,43 @@ export function escapeHtml(str) {
 // Allowed Supabase project host (pinned to prevent arbitrary *.supabase.co URLs)
 export const ALLOWED_SUPABASE_HOST = 'wpluzesjitwmklpwvqlv.supabase.co';
 
+// RFC-3986 encode each path segment of a Supabase Storage URL (notably `'`, `(`, `)`, spaces)
+export function normalizeSupabaseStorageUrl(url) {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (/[\x00-\x1F\x7F\\<>"]/.test(trimmed)) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' || parsed.hostname !== ALLOWED_SUPABASE_HOST) {
+      return trimmed;
+    }
+    parsed.pathname = parsed.pathname
+      .split('/')
+      .map((seg) => {
+        if (!seg) return '';
+        let decoded = seg;
+        try {
+          decoded = decodeURIComponent(seg);
+        } catch {
+          decoded = seg;
+        }
+        return encodeURIComponent(decoded).replace(
+          /[!'()*]/g,
+          (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`
+        );
+      })
+      .join('/');
+    return parsed.toString();
+  } catch {
+    return trimmed;
+  }
+}
+
+export function getSafeStoragePublicUrl(bucket, filePath) {
+  const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
+  return normalizeSupabaseStorageUrl(data?.publicUrl || '');
+}
+
 // Validate that an external image/file URL uses https, belongs to this Supabase project, and contains no CSS/URI injection chars
 export function isSafeSupabaseUrl(url) {
   if (!url || typeof url !== 'string') return false;
@@ -132,7 +169,7 @@ export async function reorganizeMaterialStorage(material, classLevel, subject, t
   }
 
   if (oldPath === newPath) {
-    const { data: { publicUrl } } = supabase.storage.from('study-materials').getPublicUrl(newPath);
+    const publicUrl = getSafeStoragePublicUrl('study-materials', newPath);
     return { newPath, publicUrl, vaultFolder, materialType: FOLDER_TO_MATERIAL_TYPE[vaultFolder] || 'Notes' };
   }
 
@@ -160,7 +197,7 @@ export async function reorganizeMaterialStorage(material, classLevel, subject, t
   const { error: removeError } = await supabase.storage.from('study-materials').remove([oldPath]);
   if (removeError) console.warn('CLEANUP_WARNING: Moved file successfully but failed to delete original.', removeError);
 
-  const { data: { publicUrl } } = supabase.storage.from('study-materials').getPublicUrl(newPath);
+  const publicUrl = getSafeStoragePublicUrl('study-materials', newPath);
   return {
     newPath,
     publicUrl,

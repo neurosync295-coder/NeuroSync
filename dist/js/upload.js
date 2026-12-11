@@ -1,7 +1,7 @@
 import { supabase } from './supabase.js';
 import { checkRateLimit, checkServerRateLimit } from '/js/rate-limiter.js';
 import { validate, validateFile, firstError, getFriendlyErrorMessage, MAX_PDF_SIZE_BYTES } from '/js/input-validator.js';
-import { escapeHtml, FOLDER_TO_MATERIAL_TYPE, normalizeClassGrade } from '/js/utils.js';
+import { escapeHtml, FOLDER_TO_MATERIAL_TYPE, getSafeStoragePublicUrl, normalizeClassGrade } from '/js/utils.js';
 
 export function initUploadPage() {
     const form = document.getElementById('upload-form');
@@ -235,7 +235,7 @@ export function initUploadPage() {
             // 3. Metadata Sync
             updateProgress(65, 'Synchronizing Metadata...');
 
-            const { data: { publicUrl } } = supabase.storage.from('study-materials').getPublicUrl(fileName);
+            const publicUrl = getSafeStoragePublicUrl('study-materials', fileName);
 
             const { data: insertedRow, error: dbError } = await supabase
                 .from('study_materials')
