@@ -91,6 +91,7 @@ function initDashboardLab() {
     renderAll();
 }
 
+// Run immediately if DOMContentLoaded already fired while top-level-await modules resolved
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initDashboardLab);
 } else {
