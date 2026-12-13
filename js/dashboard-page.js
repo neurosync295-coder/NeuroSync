@@ -44,7 +44,7 @@ function isProfileComplete(profile) {
     return profile && profile.first_name && profile.last_name && profile.age && profile.class_grade;
 }
 
-function initDashboardPageDom() {
+document.addEventListener('DOMContentLoaded', () => {
     mathCarousel.init();
     document.querySelectorAll('[data-nav]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -52,13 +52,7 @@ function initDashboardPageDom() {
             if (dest) window.location.href = dest;
         });
     });
-}
-
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initDashboardPageDom);
-} else {
-    initDashboardPageDom();
-}
+});
 
 document.addEventListener('neurosync:auth-update', async (e) => {
     const { session, event } = e.detail;
