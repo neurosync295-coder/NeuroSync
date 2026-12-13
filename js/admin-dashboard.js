@@ -1,6 +1,7 @@
 import { supabase } from './supabase.js';
 import { validate, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
 import { escapeHtml, isSafeSupabaseUrl, normalizeClassGrade, normalizeSupabaseStorageUrl, debounce, showBrutalistToast, CLASS_PATH_MAP, reorganizeMaterialStorage, resolveVaultFolder, FOLDER_TO_MATERIAL_TYPE } from '/js/utils.js';
+import { registerRealtimeChannel } from '/js/auth-guard.js';
 
 // Safe error formatter with fallback so error paths can never crash (#68)
 function safeErrorMessage(err, fallback = 'Action Failed.') {
@@ -118,6 +119,7 @@ function setupRealtime() {
             loadMaterials(0);
         })
         .subscribe();
+    registerRealtimeChannel(adminRealtimeChannel);
 }
 
 // --- Delegated Table Event Listeners ---

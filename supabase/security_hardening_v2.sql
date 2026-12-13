@@ -62,69 +62,8 @@ CREATE TRIGGER tr_protect_focus_session_completion
   BEFORE INSERT OR UPDATE ON public.focus_sessions
   FOR EACH ROW EXECUTE FUNCTION public.protect_focus_session_completion();
 
-CREATE OR REPLACE FUNCTION public.complete_focus_session(session_id UUID)
-RETURNS JSON
-LANGUAGE plpgsql
-SECURITY DEFINER
-AS $$
-DECLARE
-  v_uid UUID := auth.uid();
-  v_rec RECORD;
-  v_elapsed_sec DOUBLE PRECISION;
-  v_required_sec DOUBLE PRECISION;
-  v_target_mins INTEGER;
-BEGIN
-  IF v_uid IS NULL THEN
-    RETURN json_build_object('success', false, 'message', 'Authentication required.');
-  END IF;
-
-  SELECT * INTO v_rec
-  FROM public.focus_sessions
-  WHERE id = session_id
-  FOR UPDATE;
-
-  IF NOT FOUND THEN
-    RETURN json_build_object('success', false, 'message', 'Focus session not found.');
-  END IF;
-
-  IF v_rec.user_id <> v_uid THEN
-    RETURN json_build_object('success', false, 'message', 'Unauthorized session access.');
-  END IF;
-
-  IF COALESCE(v_rec.completed, false) = true THEN
-    RETURN json_build_object('success', false, 'message', 'Session already completed.');
-  END IF;
-
-  v_target_mins := LEAST(GREATEST(COALESCE(v_rec.target_duration_minutes, 1), 1), 1440);
-  v_elapsed_sec := EXTRACT(EPOCH FROM (now() - v_rec.start_time));
-  v_required_sec := GREATEST(30.0, FLOOR(v_target_mins * 60.0 * 0.90));
-
-  IF v_elapsed_sec < v_required_sec THEN
-    RETURN json_build_object(
-      'success', false,
-      'message', 'Session duration not yet elapsed.'
-    );
-  END IF;
-
-  PERFORM set_config('neurosync.internal_rpc', 'true', true);
-
-  UPDATE public.focus_sessions
-  SET completed = true,
-      duration_minutes = v_target_mins,
-      completed_at = now()
-  WHERE id = session_id;
-
-  RETURN json_build_object(
-    'success', true,
-    'session_id', session_id,
-    'duration_minutes', v_target_mins
-  );
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.complete_focus_session(UUID) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.complete_focus_session(UUID) TO authenticated;
-
+-- complete_focus_session() is defined in focus_shield.sql (includes Focus Shield cleanup)
+-- This migration intentionally omits duplicate definition to avoid conflicts.
 
 -- 3. Remove arbitrary numeric XP self-inflation in add_points() & verify DB backing (H1)
 CREATE OR REPLACE FUNCTION public.add_points(activity_type TEXT)
@@ -360,12 +299,9 @@ CREATE POLICY "Notifications: valid relational or staff insert"
 
 
 -- 6. Require authentication for feedback INSERT (L4)
-DROP POLICY IF EXISTS "Anyone can submit feedback" ON public.feedback;
-DROP POLICY IF EXISTS "Users can submit feedback" ON public.feedback;
-DROP POLICY IF EXISTS "Admins can manage all feedback" ON public.feedback;
-
-CREATE POLICY "Authenticated users can submit own feedback"
-  ON public.feedback FOR INSERT TO authenticated
-  WITH CHECK (auth.uid() = user_id);
-
-REVOKE INSERT, UPDATE, DELETE ON public.feedback FROM anon;
+-- Policies defined in admin_rls.sql (applied earlier) — intentionally omitted here to avoid conflicts
+-- DROP POLICY IF EXISTS "Anyone can submit feedback" ON public.feedback;
+-- DROP POLICY IF EXISTS "Users can submit feedback" ON public.feedback;
+-- DROP POLICY IF EXISTS "Admins can manage all feedback" ON public.feedback;
+-- CREATE POLICY "Authenticated users can submit own feedback" ON public.feedback FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+-- REVOKE INSERT, UPDATE, DELETE ON public.feedback FROM anon;

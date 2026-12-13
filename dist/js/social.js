@@ -3,6 +3,7 @@ import { checkRateLimit, checkServerRateLimit } from '/js/rate-limiter.js';
 import { validate, validateFile, firstError, getFriendlyErrorMessage } from '/js/input-validator.js';
 import { escapeHtml, isSafeProfilePhotoUrl, isSafeSupabaseUrl, showBrutalistToast, syncServerClock, getServerNowMs } from '/js/utils.js';
 import { ALL_BADGES, getBadgeIconByType } from '/js/rewards.js';
+import { registerRealtimeChannel } from '/js/auth-guard.js';
 
 // Social Sync state variables
 let myProfile = null;
@@ -509,6 +510,7 @@ function setupRealtimeNotifications(myId) {
       }
     })
     .subscribe();
+  registerRealtimeChannel(notificationsSubscription);
 }
 
 
@@ -1632,6 +1634,7 @@ function setupChatRealtimeSubscription(friendId) {
       }
     })
     .subscribe();
+  registerRealtimeChannel(chatSubscription);
 }
 
 function setupFocusStatusRealtimeSubscription(friendId, friendProfile) {
@@ -1652,6 +1655,7 @@ function setupFocusStatusRealtimeSubscription(friendId, friendProfile) {
       applyActiveFriendFocusShield(friendProfile, nextStatus);
     })
     .subscribe();
+  registerRealtimeChannel(focusStatusSubscription);
 }
 
 async function handleFileSelect(file) {

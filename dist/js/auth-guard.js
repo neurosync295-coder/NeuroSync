@@ -162,10 +162,36 @@ async function checkAuth() {
 // Run check immediately
 checkAuth();
 
+// Track realtime channels for cleanup on sign-out
+let realtimeChannels = new Set();
+
+function cleanupRealtimeChannels() {
+    for (const channel of realtimeChannels) {
+        try {
+            supabase.removeChannel(channel);
+        } catch (e) {
+            console.warn('[AuthGuard] Failed to remove realtime channel:', e.message);
+        }
+    }
+    realtimeChannels.clear();
+}
+
 // Listen for auth state changes
 supabase.auth.onAuthStateChange((event) => {
     console.log(`[AuthGuard] Event: ${event}`);
     if (event === 'SIGNED_OUT' && !isPublicRoute(window.location.pathname)) {
+        cleanupRealtimeChannels();
         window.location.href = '/html/auth.html';
     }
+});
+
+// Register a realtime channel for cleanup tracking
+export function registerRealtimeChannel(channel) {
+    realtimeChannels.add(channel);
+    return channel;
+}
+
+// Clean up on page unload (beforeunload) to prevent memory leaks
+window.addEventListener('beforeunload', () => {
+    cleanupRealtimeChannels();
 });

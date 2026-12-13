@@ -6,6 +6,23 @@ import { checkRateLimit, checkServerRateLimit } from './rate-limiter.js';
 import { validate, firstError, getFriendlyErrorMessage } from './input-validator.js';
 import { escapeHtml, isSafeSupabaseUrl, normalizeClassGrade, CLASS_PATH_MAP } from './utils.js';
 
+// ============ GLOBAL ERROR BOUNDARY ============
+window.addEventListener('unhandledrejection', (e) => {
+  console.error('Unhandled rejection:', e.reason);
+  // In production: report to monitoring service (Sentry, etc.)
+  // For now: show toast if available
+  if (window.showToast) {
+    window.showToast('An unexpected error occurred. Please refresh the page.', 'error');
+  }
+});
+
+window.addEventListener('error', (e) => {
+  console.error('Uncaught error:', e.error);
+  if (window.showToast) {
+    window.showToast('An unexpected error occurred. Please refresh the page.', 'error');
+  }
+});
+
 const MOOD_TIMER_PRESETS = {
   Stressed: { mins: 15, audioBtnId: 'btn-rain', label: '15m Reset + Rain', reason: 'Keep load light with a 15-minute cycle and rain ambience.' },
   Anxious: { mins: 15, audioBtnId: 'btn-rain', label: '15m Grounding + Rain', reason: 'Short 15-minute session paired with rain audio to settle focus.' },
