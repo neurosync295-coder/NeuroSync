@@ -16,10 +16,65 @@ try {
     console.warn("[Supabase] ./config.js unavailable; using public anon fallback config.");
 }
 
+/**
+ * Session timeout configuration
+ * Auto-logout after inactivity to protect against unauthorized access
+ * Set SESSION_TIMEOUT_MINUTES = 0 to disable (not recommended)
+ */
+const SESSION_TIMEOUT_MINUTES = 30;
+const INACTIVITY_CHECK_INTERVAL_MS = 60000; // Check every minute
+
+let inactivityTimeoutId = null;
+let refreshTimeoutId = null;
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true
+        detectSessionInUrl: true,
+        // Session timeout - auto logout after inactivity
+        logout({ scope }) {
+            clearTimeout(inactivityTimeoutId);
+            clearTimeout(refreshTimeoutId);
+            return supabase.auth.signOut(scope);
+        }
     }
 });
+
+// Track user activity for automatic logout
+function resetInactivityTimer() {
+    if (!SESSION_TIMEOUT_MINUTES || SESSION_TIMEOUT_MINUTES <= 0) return;
+
+    clearTimeout(inactivityTimeoutId);
+    clearTimeout(refreshTimeoutId);
+
+    inactivityTimeoutId = setTimeout(async () => {
+        try {
+            await supabase.auth.signOut();
+        } catch (e) {
+            console.warn('Session auto-logout error:', e);
+        }
+    }, SESSION_TIMEOUT_MINUTES * 60 * 1000);
+}
+
+// Reset timer on user activity
+function handleActivity() {
+    resetInactivityTimer();
+}
+
+// Event listeners for user activity
+if (typeof window !== 'undefined') {
+    ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart', 'visibilitychange'].forEach(event => {
+        document.addEventListener(event, handleActivity, { passive: true });
+    });
+
+    // Also reset timer on auth state changes
+    supabase.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_IN') {
+            handleActivity();
+        } else if (event === 'SIGNED_OUT' || event === 'USER_DELETED') {
+            clearTimeout(inactivityTimeoutId);
+            clearTimeout(refreshTimeoutId);
+        }
+    });
+}

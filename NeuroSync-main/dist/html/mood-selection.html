@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <title>Mood Tracker &amp; Coping | NeuroSync</title>
+    <meta name="description" content="Track your emotional state and get AI-powered insights with NeuroSync Mood Telemetry." />
+
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.gstatic.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+
+    <!-- Tailwind -->
+    <link rel="stylesheet" href="/css/tailwind.css" />
+
+    <!-- Global Resources (order matters) -->
+    <link rel="stylesheet" href="/css/global.css" />
+    <link rel="stylesheet" href="/css/index.css" />
+    <link rel="stylesheet" href="/css/mobile-optimizations.css" />
+    <link rel="stylesheet" href="/css/mood-selection.css" />
+
+    <!-- Base Components -->
+    <script src="/js/theme.js"></script>
+    <script src="/js/sidemenu.js"></script>
+    <script src="/js/navbar-component.js"></script>
+    <script type="module" src="/js/auth-guard.js"></script>
+</head>
+
+<!-- Body: no overflow-hidden — let page scroll naturally on mobile -->
+<body class="bg-obsidian text-primary dark">
+    <div id="side-menu-container"></div>
+    <div id="universal-navbar-container"></div>
+
+    <!-- ── MOBILE SIDEBAR TOGGLE (shown only on mobile) ── -->
+    <button id="mood-sidebar-toggle"
+        class="mood-sidebar-toggle-btn"
+        aria-label="Toggle history sidebar"
+        title="Mood History">
+        <span class="material-symbols-outlined">history</span>
+    </button>
+
+    <!-- ── MAIN NEURAL DASHBOARD ── -->
+    <main id="mood-main" class="mood-main-layout">
+
+        <!-- LEFT WING: Telemetry History Sidebar -->
+        <aside id="mood-sidebar" class="mood-sidebar">
+            <!-- Sidebar Header -->
+            <div class="mood-sidebar-header">
+                <div class="telemetry-label mb-1">
+                    <span class="material-symbols-outlined text-sm">history</span>
+                    SYNC_HISTORY
+                </div>
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold tracking-widest uppercase">Neural_Logs</h2>
+                    <!-- Close button for mobile -->
+                    <button id="mood-sidebar-close" class="mood-sidebar-close-btn lg:hidden" aria-label="Close sidebar">
+                        <span class="material-symbols-outlined text-sm">close</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Streak Counter -->
+            <div class="m-4 p-4 bg-obsidian border border-raw relative overflow-hidden group mood-streak-card">
+                <div class="telemetry-label mb-2">SEQUENCE_STABILITY</div>
+                <div id="streak-display" class="text-2xl font-bold tracking-tighter text-secondary">0 CYCLES</div>
+                <div class="absolute -right-2 -bottom-2 opacity-10 group-hover:scale-110 transition-transform pointer-events-none">
+                    <span class="material-symbols-outlined text-6xl">bolt</span>
+                </div>
+            </div>
+
+            <!-- Search Field -->
+            <div class="px-4 mb-4">
+                <div class="relative flex items-center bg-obsidian border border-raw p-2 group focus-within:border-active transition-colors">
+                    <span class="material-symbols-outlined text-sm opacity-40 mr-2 group-focus-within:text-signal">search</span>
+                    <input id="history-search" type="text" placeholder="QUERY_BUFFER..."
+                           class="bg-transparent border-none outline-none text-xs w-full placeholder:opacity-30" />
+                </div>
+            </div>
+
+            <!-- Scrollable Log -->
+            <div id="history-list" class="flex-1 overflow-y-auto custom-scroll px-4 pb-4 flex flex-col gap-2">
+                <div class="neural-loader-small py-10 opacity-30 text-center">
+                    <div class="telemetry-label justify-center">BUFFER_SCANNING...</div>
+                </div>
+            </div>
+
+            <!-- Mood Status Message (rate-limit / validation errors) -->
+            <div id="mood-status" class="hidden mx-4 mb-4 p-3 bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-mono rounded"></div>
+        </aside>
+
+        <!-- Sidebar Overlay (mobile tap-to-close) -->
+        <div id="mood-sidebar-overlay" class="mood-sidebar-overlay"></div>
+
+        <!-- CENTER: Neural Link Workspace -->
+        <section class="mood-chat-section">
+
+            <!-- HUD Header -->
+            <div class="mood-hud-header">
+                <div class="flex items-center gap-4">
+                    <!-- Mobile sidebar toggle inside header -->
+                    <button id="mood-history-btn-inline"
+                        class="mood-history-inline-btn lg:hidden"
+                        aria-label="View mood history">
+                        <span class="material-symbols-outlined text-sm">history</span>
+                    </button>
+                    <div class="w-10 h-10 border border-active flex items-center justify-center relative flex-shrink-0">
+                        <span class="material-symbols-outlined text-signal animate-pulse">psychology</span>
+                        <div class="absolute -top-1 -right-1 w-2 h-2 bg-signal"></div>
+                    </div>
+                    <div>
+                        <div class="telemetry-label">NEURAL_ASSISTANT_V1</div>
+                        <div class="text-xs font-bold flex items-center gap-2">
+                            <span class="w-1.5 h-1.5 bg-signal rounded-full animate-ping"></span>
+                            ACTIVE_UPLINK
+                        </div>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button id="reset-uplink" class="obsidian-button px-4 py-2 text-[10px] tracking-[0.2em]">
+                        REBOOT_LINK
+                    </button>
+                </div>
+            </div>
+
+            <!-- Transmission Log (Chat Window) -->
+            <div id="chat-window" class="mood-chat-window custom-scroll">
+                <!-- Messages stream here via JS -->
+            </div>
+
+            <!-- Dynamic Input Protocol -->
+            <div id="input-protocol" class="mood-input-protocol">
+
+                <!-- Quick Response Array -->
+                <div id="quick-replies" class="flex flex-wrap gap-2 mb-4 hidden"></div>
+
+                <!-- Neural Sensor Array (Mood Buttons) -->
+                <div class="mb-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="telemetry-label">STATE_SCAN_ARRAY</div>
+                        <div class="flex gap-3">
+                            <button class="cat-filter active" data-cat="all">ALL</button>
+                            <button class="cat-filter" data-cat="positive">POS</button>
+                            <button class="cat-filter" data-cat="negative">NEG</button>
+                            <button class="cat-filter" data-cat="neutral">NEU</button>
+                        </div>
+                    </div>
+
+                    <!-- Mood Grid — fixed g-4 typo, expanded to 14 moods -->
+                    <div id="mood-grid" class="grid grid-cols-5 gap-3 max-h-52 overflow-y-auto custom-scroll pr-1">
+
+                        <!-- Positive States -->
+                        <button class="mood-btn" data-mood="Happy"       data-cat="positive"><span>😄</span>HAPPY</button>
+                        <button class="mood-btn" data-mood="Excited"     data-cat="positive"><span>🤩</span>EXCITED</button>
+                        <button class="mood-btn" data-mood="Ambitious"   data-cat="positive"><span>💪</span>AMBITIOUS</button>
+                        <button class="mood-btn" data-mood="Confident"   data-cat="positive"><span>😎</span>CONFIDENT</button>
+                        <button class="mood-btn" data-mood="Determined"  data-cat="positive"><span>🔥</span>DETERMINED</button>
+                        <button class="mood-btn" data-mood="Proud"       data-cat="positive"><span>🏆</span>PROUD</button>
+                        <button class="mood-btn" data-mood="Grateful"    data-cat="positive"><span>🙏</span>GRATEFUL</button>
+
+                        <!-- Neutral States -->
+                        <button class="mood-btn" data-mood="Calm"        data-cat="neutral"><span>😌</span>CALM</button>
+                        <button class="mood-btn" data-mood="Focused"     data-cat="neutral"><span>🎯</span>FOCUSED</button>
+                        <button class="mood-btn" data-mood="Curious"     data-cat="neutral"><span>🤔</span>CURIOUS</button>
+                        <button class="mood-btn" data-mood="Bored"       data-cat="neutral"><span>😑</span>BORED</button>
+
+                        <!-- Negative States -->
+                        <button class="mood-btn" data-mood="Sad"         data-cat="negative"><span>😔</span>SAD</button>
+                        <button class="mood-btn" data-mood="Angry"       data-cat="negative"><span>😠</span>ANGRY</button>
+                        <button class="mood-btn" data-mood="Anxious"     data-cat="negative"><span>😟</span>ANXIOUS</button>
+                        <button class="mood-btn" data-mood="Stressed"    data-cat="negative"><span>😰</span>STRESSED</button>
+                        <button class="mood-btn" data-mood="Tired"       data-cat="negative"><span>😴</span>TIRED</button>
+                        <button class="mood-btn" data-mood="Lonely"      data-cat="negative"><span>🥺</span>LONELY</button>
+                        <button class="mood-btn" data-mood="Hurt"        data-cat="negative"><span>💔</span>HURT</button>
+                        <button class="mood-btn" data-mood="Hopeless"    data-cat="negative"><span>😭</span>HOPELESS</button>
+                    </div>
+                </div>
+
+                <!-- Raw Transmission Buffer -->
+                <form id="chat-form" class="flex gap-3">
+                    <div class="flex-1 relative">
+                        <input id="chat-input" type="text" autocomplete="off"
+                               placeholder="KEY_IN_DATA_TRANSMISSION..."
+                               class="w-full bg-obsidian border border-raw px-5 py-3 text-sm font-medium focus:border-active outline-none transition-all placeholder:opacity-20" />
+                        <div class="absolute right-4 top-1/2 -translate-y-1/2 flex gap-1 opacity-20 hover:opacity-100 transition-opacity pointer-events-none">
+                            <span class="material-symbols-outlined text-xs">keyboard_return</span>
+                        </div>
+                    </div>
+                    <button type="submit" id="chat-send-btn" class="obsidian-button-primary px-6 flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined">send</span>
+                    </button>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <!-- ── NEURAL CONTROLLER ── -->
+    <script type="module" src="/js/mood-page.js"></script>
+</body>
+</html>

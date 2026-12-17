@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect" />
+    <link
+        href="https://fonts.googleapis.com/css2?display=swap&amp;family=Noto+Sans%3Awght%40400%3B500%3B700%3B900&amp;family=Space+Grotesk%3Awght%40400%3B500%3B700&amp;family=Story+Script%3Awght%40400"
+        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+    <title>Rewards &amp; Badges | NeuroSync</title>
+    <link href="data:image/x-icon;base64," rel="icon" type="image/x-icon" />
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <script src="/js/sidemenu.js"></script>
+    <script src="/js/navbar-component.js"></script>
+    <script type="module" src="/js/auth-guard.js"></script>
+    <script src="/js/theme.js"></script>
+    <script type="module" src="/js/rewards-page.js"></script>
+    <link rel="stylesheet" href="../css/global.css" />
+    <link rel="stylesheet" href="../css/mobile-optimizations.css" />
+</head>
+
+<body class="bg-primary text-primary">
+    <div id="side-menu-container"></div>
+    <div id="universal-navbar-container"></div>
+
+    <main class="flex-1 p-6 transition-all duration-300 w-full" id="main-content">
+        <div class="max-w-5xl mx-auto space-y-8 lg:space-y-12 pb-12">
+            <!-- Header -->
+            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-primary pb-6">
+                <div>
+                    <h1 class="text-4xl md:text-5xl font-bold tracking-tight text-primary mb-2 flex items-center gap-3">
+                        <span
+                            class="material-symbols-outlined text-4xl text-accent animate-pulse">workspace_premium</span>
+                        Your Rewards
+                    </h1>
+                    <p class="text-secondary text-lg">Track your progress, unlock achievements, and level up.</p>
+                </div>
+                <div>
+                    <button id="share-progress-btn" class="border border-accent bg-[var(--accent-signal-dim)] text-accent hover:bg-accent hover:text-white py-3 px-6 rounded-none text-xs font-bold uppercase tracking-widest transition-all focus:outline-none flex items-center gap-2 cursor-pointer shadow-[0_0_15px_rgba(249,115,22,0.15)]">
+                        <span class="material-symbols-outlined text-sm font-bold">share</span>
+                        Share Stats
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hero Stats Section: Obsidian Stream -->
+            <div class="relative w-full border-l-[3px] border-accent pl-6 py-8 mb-16">
+
+                <!-- Massive Background Level Text (Brutalist Typography) -->
+                <div class="absolute -top-4 right-0 lg:-top-10 lg:right-4 text-[12rem] lg:text-[18rem] font-black text-primary opacity-[0.04] select-none pointer-events-none leading-none z-0 tracking-tighter"
+                    id="bg-level-display">
+                    01
+                </div>
+
+                <div class="relative z-10 grid grid-cols-1 gap-12 items-end">
+
+                    <!-- Left: XP and Level Flow -->
+                    <div class="space-y-6">
+                        <!-- Level Indicator -->
+                        <div class="inline-flex items-end gap-3 border-b-2 border-primary pb-2">
+                            <span class="text-xs uppercase tracking-[0.3em] text-secondary font-bold">Current
+                                Status</span>
+                            <span class="text-4xl font-black text-primary leading-none" id="current-level">Lvl
+                                1</span>
+                        </div>
+
+                        <!-- Massive XP Display -->
+                        <div>
+                            <p class="text-xs text-secondary uppercase tracking-widest mb-1">Total Focus Output</p>
+                            <div class="text-7xl lg:text-9xl font-black text-transparent bg-clip-text bg-gradient-to-r from-[var(--text-secondary)] to-[var(--accent-signal)] leading-none tracking-tighter"
+                                id="total-points">0</div>
+                            <p
+                                class="text-sm font-bold text-accent mt-2 flex items-center gap-2 uppercase tracking-wider">
+                                <span class="w-8 h-px bg-accent"></span> Points Accumulated
+                            </p>
+                        </div>
+
+                        <!-- Progress Bar (Sharp, Asymmetric) -->
+                        <div class="w-full max-w-md pt-6">
+                            <div
+                                class="flex justify-between text-xs text-primary font-bold mb-2 uppercase tracking-widest">
+                                <span>Progress</span>
+                                <span id="level-progress-text">0% to next</span>
+                            </div>
+                            <div class="h-1 w-full bg-secondary relative">
+                                <div class="absolute top-0 left-0 h-full bg-accent transition-all duration-1000 ease-out shadow-[0_0_15px_rgba(249,115,22,0.5)]"
+                                    id="level-progress-bar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Secondary Stats Matrix -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-8 mb-16 pt-8 border-t border-primary mobile-carousel" id="rewards-stats">
+                <!-- Populated via JS -->
+                <div class="relative group cursor-default">
+                    <div
+                        class="absolute -inset-2 bg-[var(--accent-signal-dim)] opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    </div>
+                    <div class="text-xs text-secondary uppercase tracking-[0.2em]">Day Streak</div>
+                    <div class="text-4xl font-black text-primary">0</div>
+                </div>
+                <div class="relative group cursor-default">
+                    <div
+                        class="absolute -inset-2 bg-[var(--accent-signal-dim)] opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    </div>
+                    <div class="text-xs text-secondary uppercase tracking-[0.2em]">Focus Time</div>
+                    <div class="text-4xl font-black text-primary">0h</div>
+                </div>
+                <div class="relative group cursor-default">
+                    <div
+                        class="absolute -inset-2 bg-[var(--accent-signal-dim)] opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    </div>
+                    <div class="text-xs text-secondary uppercase tracking-[0.2em]">Tasks Done</div>
+                    <div class="text-4xl font-black text-primary">0</div>
+                </div>
+                <div class="relative group cursor-default">
+                    <div
+                        class="absolute -inset-2 bg-[var(--accent-signal-dim)] opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    </div>
+                    <div class="text-xs text-secondary uppercase tracking-[0.2em]">Contributions</div>
+                    <div class="text-4xl font-black text-primary">0</div>
+                </div>
+            </div>
+
+            <!-- Badges Section: Brutalist Grid -->
+            <div class="pt-12 border-t-[0.5px] border-primary">
+                <div class="flex items-center justify-between mb-8">
+                    <h2 class="text-sm tracking-[0.3em] font-bold text-secondary uppercase">Badges & Commendations
+                    </h2>
+                </div>
+
+                <div id="badges-container" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-1 mobile-carousel">
+                    <!-- Example empty state / placeholder -->
+                    <div
+                        class="border border-primary aspect-square flex flex-col items-center justify-center text-center p-4 group hover:bg-[var(--accent-signal-dim)] transition-colors">
+                        <span
+                            class="text-4xl opacity-20 group-hover:opacity-40 transition-opacity grayscale mb-2">🔒</span>
+                        <p class="text-xs font-bold text-primary uppercase tracking-widest">Undiscovered</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- How to Earn XP: System Rules -->
+            <div class="pt-12 border-t-[0.5px] border-primary">
+                <h2 class="text-sm tracking-[0.3em] font-bold text-secondary uppercase mb-8">System Rules / XP
+                    Acquisition</h2>
+
+                <div class="flex flex-col gap-1">
+                    <!-- Rule 1 -->
+                    <div
+                        class="group flex items-start gap-4 p-4 border border-transparent hover:border-primary transition-colors duration-300 bg-transparent hover:bg-[var(--accent-signal-dim)]">
+                        <div
+                            class="w-12 h-12 flex items-center justify-center border border-primary shrink-0 text-xl font-black text-accent group-hover:bg-accent group-hover:text-slate-950 transition-all">
+                            01</div>
+                        <div class="flex-1">
+                            <h3 class="font-bold text-primary text-xl uppercase tracking-wider mb-1">Consistency
+                                Logging</h3>
+                            <p class="text-sm text-secondary">Check in daily to build consistency.</p>
+                        </div>
+                        <div class="hidden sm:block text-right">
+                            <span class="text-accent font-black text-xl">+2 XP</span>
+                        </div>
+                    </div>
+
+                    <!-- Rule 2 -->
+                    <div
+                        class="group flex items-start gap-4 p-4 border border-transparent hover:border-primary transition-colors duration-300 bg-transparent hover:bg-[var(--accent-signal-dim)]">
+                        <div
+                            class="w-12 h-12 flex items-center justify-center border border-primary shrink-0 text-xl font-black text-accent group-hover:bg-accent group-hover:text-slate-950 transition-all">
+                            02</div>
+                        <div class="flex-1">
+                            <h3 class="font-bold text-primary text-xl uppercase tracking-wider mb-1">Deep Work
+                                Sessions</h3>
+                            <p class="text-sm text-secondary">Complete focus timers (15, 30, 45, or 60 min).</p>
+                        </div>
+                        <div class="hidden sm:block text-right">
+                            <span class="text-accent font-black text-xl">Up to 50 XP</span>
+                        </div>
+                    </div>
+
+                    <!-- Rule 3 -->
+                    <div
+                        class="group flex items-start gap-4 p-4 border border-transparent hover:border-primary transition-colors duration-300 bg-transparent hover:bg-[var(--accent-signal-dim)]">
+                        <div
+                            class="w-12 h-12 flex items-center justify-center border border-primary shrink-0 text-xl font-black text-accent group-hover:bg-accent group-hover:text-slate-950 transition-all">
+                            03</div>
+                        <div class="flex-1">
+                            <h3 class="font-bold text-primary text-xl uppercase tracking-wider mb-1">Knowledge
+                                Transfer</h3>
+                            <p class="text-sm text-secondary">Upload notes to the community library.</p>
+                        </div>
+                        <div class="hidden sm:block text-right">
+                            <span class="text-accent font-black text-xl">+10 XP</span>
+                        </div>
+                    </div>
+
+                    <!-- Rule 4 -->
+                    <div
+                        class="group flex items-start gap-4 p-4 border border-transparent hover:border-primary transition-colors duration-300 bg-transparent hover:bg-[var(--accent-signal-dim)]">
+                        <div
+                            class="w-12 h-12 flex items-center justify-center border border-primary shrink-0 text-xl font-black text-accent group-hover:bg-accent group-hover:text-slate-950 transition-all">
+                            04</div>
+                        <div class="flex-1">
+                            <h3 class="font-bold text-primary text-xl uppercase tracking-wider mb-1">System
+                                Optimization</h3>
+                            <p class="text-sm text-secondary">Submit bug reports or feature requests.</p>
+                        </div>
+                        <div class="hidden sm:block text-right">
+                            <span class="text-accent font-black text-xl">+1 XP</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Badge Detail Modal -->
+    <div id="badge-detail-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center z-[999] hidden p-4 animate-fade-in">
+        <div class="bg-black border-2 border-primary max-w-md w-full p-8 relative shadow-[0_0_50px_rgba(0,0,0,0.8)]">
+            <!-- Asymmetric Close Button -->
+            <button id="close-modal-btn" class="absolute -top-3 -right-3 bg-primary border border-primary text-secondary hover:text-accent hover:border-accent w-10 h-10 flex items-center justify-center font-black transition-all">
+                <span class="material-symbols-outlined font-bold text-sm">close</span>
+            </button>
+            
+            <!-- Content -->
+            <div class="text-center space-y-6">
+                <!-- Large Icon -->
+                <div id="modal-badge-icon" class="text-8xl select-none animate-pulse">🔒</div>
+                
+                <div class="space-y-2">
+                    <span id="modal-badge-status-tag" class="inline-block text-[10px] uppercase font-black tracking-[0.2em] px-2 py-0.5 border border-primary text-muted">Locked</span>
+                    <h2 id="modal-badge-name" class="text-3xl font-black text-primary uppercase tracking-tight">Badge Name</h2>
+                </div>
+                
+                <p id="modal-badge-description" class="text-secondary text-sm leading-relaxed">This is the badge description explaining how it is earned or what it signifies.</p>
+                
+                <!-- Action Buttons -->
+                <div class="pt-4 space-y-3">
+                    <button id="modal-feature-btn" class="w-full border-2 border-accent bg-[var(--accent-signal-dim)] text-accent hover:bg-accent hover:text-white font-black py-3 uppercase tracking-widest transition-colors flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined font-bold text-sm">workspace_premium</span>
+                        Feature on Profile
+                    </button>
+                    <p id="modal-feature-limit-msg" class="text-[10px] text-accent uppercase font-bold tracking-wider hidden">Showcase Limit (Max 4) Reached</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

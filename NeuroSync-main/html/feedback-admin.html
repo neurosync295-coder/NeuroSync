@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect" />
+    <link as="style"
+        href="https://fonts.googleapis.com/css2?display=swap&amp;family=Noto+Sans%3Awght%40400%3B500%3B700%3B900&amp;family=Space+Grotesk%3Awght%40400%3B500%3B700&amp;family=Story+Script%3Awght%40400"
+        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+    <title>Feedback Moderation | NeuroSync</title>
+    <link href="data:image/x-icon;base64," rel="icon" type="image/x-icon" />
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <script type="module" src="/js/admin-auth-guard.js"></script>
+    <script src="../js/sidemenu.js"></script>
+    <script src="../js/theme.js"></script>
+    <script src="/js/navbar-component.js"></script>
+    <script type="module" src="/js/auth-guard.js"></script>
+    <script type="module" src="/js/feedback-admin.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="../css/global.css">
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/index.css">
+    <link rel="stylesheet" href="../css/mobile-optimizations.css" />
+
+</head>
+
+<body class="bg-primary dark">
+    <div id="side-menu-container"></div>
+    <div id="universal-navbar-container"></div>
+    <div class="relative flex size-full min-h-screen flex-col group/design-root overflow-x-hidden"
+        style='font-family: "Space Grotesk", "Noto Sans", sans-serif;'>
+        <div class="absolute inset-0 -z-10 overflow-hidden">
+            <!-- Particle background -->
+            <div class="particle"
+                style="--x-start: 10vw; --y-start: 20vh; --x-end: 90vw; --y-end: 80vh; width: 2px; height: 2px; animation-delay: 0s;">
+            </div>
+            <div class="particle"
+                style="--x-start: 80vw; --y-start: 10vh; --x-end: 20vw; --y-end: 90vh; width: 1px; height: 1px; animation-delay: -1s;">
+            </div>
+            <!-- ... more particles ... -->
+        </div>
+
+        <main id="feedback-admin-main" class="hidden flex-1 p-6 transition-all duration-300">
+            <div class="max-w-7xl mx-auto">
+                <!-- Header Section -->
+                <div class="text-center mb-8">
+                    <h1 class="text-4xl font-bold tracking-tight mb-2">Feedback Admin Panel</h1>
+                    <p class="text-secondary">Manage and review user feedback submissions</p>
+                </div>
+
+                <!-- Filter Section -->
+                <div class="bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6 mb-8">
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="status-all" data-status="all"
+                            class="status-btn bg-accent text-primary px-4 py-2 rounded-full text-sm font-medium transition-colors">All</button>
+                        <button type="button" id="status-pending" data-status="pending"
+                            class="status-btn text-muted px-4 py-2 rounded-full text-sm font-medium transition-colors">Pending</button>
+                        <button type="button" id="status-reviewed" data-status="reviewed"
+                            class="status-btn text-muted px-4 py-2 rounded-full text-sm font-medium transition-colors">Reviewed</button>
+                        <button type="button" id="status-resolved" data-status="resolved"
+                            class="status-btn text-muted px-4 py-2 rounded-full text-sm font-medium transition-colors">Resolved</button>
+                    </div>
+                </div>
+
+                <!-- Feedback List -->
+                <div id="feedback-container">
+                    <!-- Feedback items will be loaded here -->
+                </div>
+            </div>
+    </div>
+    </main>
+    </div>
+</body>
+
+</html>

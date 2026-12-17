@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect" />
+    <link
+        href="https://fonts.googleapis.com/css2?display=swap&amp;family=Noto+Sans%3Awght%40400%3B500%3B700%3B900&amp;family=Space+Grotesk%3Awght%40400%3B500%3B700&amp;family=Story+Script%3Awght%40400"
+        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+    <title>Analytics Lab | NeuroSync</title>
+    <link href="data:image/x-icon;base64," rel="icon" type="image/x-icon" />
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <link rel="stylesheet" href="/css/global.css">
+    <link rel="stylesheet" href="/css/index.css">
+    <link rel="stylesheet" href="/css/mobile-optimizations.css">
+    <link rel="stylesheet" href="/css/flip-clock.css">
+    <script src="/js/sidemenu.js"></script>
+    <script src="/js/theme.js"></script>
+    <script src="/js/navbar-component.js"></script>
+    <script type="module" src="/js/dashboard-lab.js"></script>
+</head>
+
+<body class="bg-primary dark overflow-x-hidden">
+    <!-- Containers for universal components -->
+    <div id="side-menu-container"></div>
+    <div id="universal-navbar-container"></div>
+
+    <div class="fixed top-4 right-8 z-[60] hidden md:flex gap-6 pointer-events-none">
+        <div class="telemetry-label !text-[8px] opacity-50">
+            Neural_Lab // <span class="text-accent animate-pulse">SANDBOX</span> // EPHEMERAL
+        </div>
+        <div class="telemetry-label !text-[8px] opacity-50" id="system-time">
+            00:00:00 // SYS_UTC
+        </div>
+    </div>
+
+    <!-- HUD Viewport Brackets -->
+    <div class="fixed inset-6 pointer-events-none z-[70] hidden xl:block">
+        <div class="absolute top-0 left-0 w-12 h-12 border-t border-l border-accent/40 hud-bracket"></div>
+        <div class="absolute top-0 right-0 w-12 h-12 border-t border-r border-accent/40 hud-bracket"></div>
+        <div class="absolute bottom-0 left-0 w-12 h-12 border-b border-l border-accent/40 hud-bracket"></div>
+        <div class="absolute bottom-0 right-0 w-12 h-12 border-b border-r border-accent/40 hud-bracket"></div>
+    </div>
+
+    <div class="relative flex size-full min-h-screen flex-col group/design-root">
+        <main class="flex-1 p-6 transition-all duration-300 w-full pt-20">
+            <div class="max-w-7xl mx-auto">
+                <!-- Experimental Sandbox Banner -->
+                <div
+                    class="mb-6 border border-accent/40 bg-accent/5 p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 dashboard-hide-focus">
+                    <div>
+                        <div class="flex items-center gap-3 mb-1">
+                            <span
+                                class="text-[9px] font-black uppercase tracking-[0.2em] text-accent animate-pulse">EXPERIMENTAL
+                                SANDBOX // NO_LOGIN_MODE</span>
+                            <span class="text-[9px] font-mono text-secondary uppercase">SESSION_ONLY //
+                                RESETS_ON_REFRESH</span>
+                        </div>
+                        <p class="text-xs text-secondary">
+                            Mirror of the original dashboard running strictly in tab memory. Refreshing the browser tab
+                            resets all points, sessions, moods, and badges.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="lab-load-demo"
+                            class="border border-emerald-500/60 text-emerald-400 hover:bg-emerald-500 hover:text-black py-2 px-4 text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer">
+                            Load 30-Day Demo Data
+                        </button>
+                        <button type="button" id="lab-simulate-complete"
+                            class="border border-accent text-accent hover:bg-accent hover:text-black py-2 px-4 text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer">
+                            Simulate Complete Session
+                        </button>
+                        <button type="button" id="lab-log-visit"
+                            class="border border-sky-500/60 text-sky-400 hover:bg-sky-500 hover:text-black py-2 px-4 text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer">
+                            + Log Site Visit
+                        </button>
+                        <button type="button" id="lab-reset-session"
+                            class="border border-primary text-secondary hover:border-red-500 hover:text-red-400 py-2 px-4 text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer">
+                            Reset Tab State
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Welcome Section -->
+                <div class="mb-8 dashboard-hide-focus">
+                    <h1 class="text-3xl font-bold text-primary mb-2" id="welcome-message">Welcome to Lab Mode!</h1>
+                    <p class="text-secondary">Track your session progress and test experiments without logging in.</p>
+                </div>
+
+                <!-- Stats Overview (Interactive Tabs) -->
+                <div
+                    class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6 dashboard-hide-focus mobile-carousel">
+                    <!-- Focus Points -->
+                    <div class="stat-tab-btn select-none cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:border-accent/50 bg-secondary/85 border border-accent ring-1 ring-accent/30 shadow-[0_0_15px_rgba(249,115,22,0.15)] rounded-xl p-6"
+                        data-tab="focus-points">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="material-symbols-outlined text-3xl text-accent">stars</span>
+                            <span class="text-2xl font-bold text-accent" id="focus-points">0</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-primary mb-1">Focus Points</h3>
+                        <p class="text-sm text-secondary">Level <span id="avatar-level">1</span></p>
+                        <div class="mt-3 w-full bg-tertiary rounded-full h-2">
+                            <div class="bg-accent h-2 rounded-full transition-all duration-500" id="level-progress"
+                                style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Total Sessions -->
+                    <div class="stat-tab-btn select-none cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:border-accent/50 bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6"
+                        data-tab="focus-sessions">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="material-symbols-outlined text-3xl text-accent">timer</span>
+                            <span class="text-2xl font-bold text-accent" id="total-sessions">0</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-primary mb-1">Focus Sessions</h3>
+                        <p class="text-sm text-secondary"><span id="total-minutes">0</span> minutes total</p>
+                    </div>
+
+                    <!-- Today's Progress -->
+                    <div class="stat-tab-btn select-none cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:border-accent/50 bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6"
+                        data-tab="today-sessions">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="material-symbols-outlined text-3xl text-accent">today</span>
+                            <span class="text-2xl font-bold text-accent" id="today-sessions">0</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-primary mb-1">Today's Sessions</h3>
+                        <p class="text-sm text-secondary"><span id="today-minutes">0</span> minutes today</p>
+                    </div>
+
+                    <!-- Mood Average -->
+                    <div class="stat-tab-btn select-none cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:border-accent/50 bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6"
+                        data-tab="mood-average">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="material-symbols-outlined text-3xl text-accent">mood</span>
+                            <span class="text-2xl font-bold text-accent" id="avg-mood">😐</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-primary mb-1">Mood Average</h3>
+                        <p class="text-sm text-secondary" id="mood-trend">No logs yet</p>
+                    </div>
+                </div>
+
+                <!-- Detailed Stats Panel -->
+                <div id="stats-detail-panel"
+                    class="bg-secondary/30 backdrop-blur-md border border-primary rounded-xl p-6 mb-8 min-h-[250px] transition-all duration-300 opacity-0 translate-y-4 dashboard-hide-focus">
+                    <!-- Loaded dynamically via JavaScript -->
+                </div>
+
+                <!-- Mathematical Modelling 4-Slide Analytics Carousel -->
+                <section id="lab-experiment-slot"
+                    class="bg-secondary/40 backdrop-blur-md border border-primary rounded-xl p-6 mb-8 dashboard-hide-focus">
+                    <div
+                        class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-primary/50">
+                        <div>
+                            <span class="text-[10px] font-bold text-accent tracking-[0.2em] uppercase">MATH_MODELLING //
+                                ANALYTICS_CAROUSEL</span>
+                            <h2 id="lab-slide-title" class="text-xl font-bold text-primary mt-1">Focus Sessions Trend
+                                &amp; Forecast</h2>
+                            <p id="lab-slide-subtitle" class="text-xs text-secondary mt-0.5">30-day calendar
+                                distribution with 7-day moving average and linear regression trend.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="lab-calc-help-btn"
+                                class="border border-accent/60 bg-accent/10 text-accent hover:bg-accent hover:text-black py-1.5 px-3 rounded text-[11px] font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-sm">functions</span>
+                                <span>How do we calculate??</span>
+                            </button>
+                            <button type="button" id="lab-slide-prev"
+                                class="border border-primary text-secondary hover:border-accent hover:text-accent px-2.5 py-1.5 rounded text-xs font-mono transition-all cursor-pointer"
+                                title="Previous Slide">
+                                &#8592; Prev
+                            </button>
+                            <button type="button" id="lab-slide-next"
+                                class="border border-primary text-secondary hover:border-accent hover:text-accent px-2.5 py-1.5 rounded text-xs font-mono transition-all cursor-pointer"
+                                title="Next Slide">
+                                Next &#8594;
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Slide Selector Pills -->
+                    <div class="flex flex-wrap gap-2 my-4">
+                        <button type="button" data-lab-slide="0"
+                            class="lab-slide-tab px-3 py-1.5 rounded border border-accent bg-accent/15 text-accent text-[11px] font-mono font-bold transition-all cursor-pointer">
+                            01 // Trend + Error
+                        </button>
+                        <button type="button" data-lab-slide="1"
+                            class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            02 // 3-Way Ratio
+                        </button>
+                        <button type="button" data-lab-slide="2"
+                            class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            03 // Vault Entropy
+                        </button>
+                        <button type="button" data-lab-slide="3"
+                            class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            04 // Access Model
+                        </button>
+                        <button type="button" data-lab-slide="4"
+                            class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            05 // Attention Sim
+                        </button>
+                        <button type="button" data-lab-slide="5"
+                            class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            06 // Mood 2D
+                        </button>
+                        <button type="button" data-lab-slide="6"
+                            class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            07 // Memory Decay
+                        </button>
+                        <button type="button" data-lab-slide="7"
+                            class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            08 // Burnout Risk
+                        </button>
+                        <button type="button" data-lab-slide="8"
+                            class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            09 // Golden Hour
+                        </button>
+                        <button type="button" data-lab-slide="9"
+                            class="lab-slide-tab px-3 py-1.5 rounded border border-primary bg-primary/20 text-secondary hover:text-primary text-[11px] font-mono transition-all cursor-pointer">
+                            10 // Challenge Win
+                        </button>
+                    </div>
+
+                    <!-- Chart + Live Math Outputs -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+                        <div id="lab-chart-stage"
+                            class="lg:col-span-2 bg-[#0A0A0B] border border-primary/60 rounded-lg p-4 min-h-[250px] flex items-center justify-center">
+                            <!-- Custom Zero-Dependency SVG injected here -->
+                        </div>
+                        <div id="lab-math-metrics" class="space-y-3">
+                            <!-- Live calculated variables injected here -->
+                        </div>
+                    </div>
+
+                    <!-- Slide Dots -->
+                    <div id="lab-slide-dots" class="flex justify-center gap-2 mt-4"></div>
+                </section>
+
+                <!-- Focus Timer + Quick Actions Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Gamified Focus Timer -->
+                    <div id="focus-timer"
+                        class="lg:col-span-2 bg-[#0D0D0E]/40 backdrop-blur-md border border-white/10 rounded-xl p-6 relative overflow-hidden fragment-card"
+                        data-focus-section>
+                        <!-- Ambient Looping Video Background -->
+                        <video id="timer-bg-video"
+                            class="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-0 transition-opacity duration-1000 z-0"
+                            loop muted playsinline>
+                            <source src="/assets/Timer BG videos/138770-770553751.mp4" type="video/mp4">
+                        </video>
+                        <!-- Fullscreen Toggle -->
+                        <button id="fullscreen-toggle"
+                            class="absolute top-4 right-4 obsidian-button !p-2 grayscale hover:grayscale-0 hover:border-[var(--accent-signal)] hover:text-[var(--accent-signal)] transition-all duration-500 z-50 group"
+                            title="Enter Fullscreen">
+                            <span
+                                class="material-symbols-outlined transition-transform duration-500 group-hover:scale-110">open_in_full</span>
+                        </button>
+                        <div class="relative z-10 text-center timer-content-wrapper">
+                            <!-- Header Group -->
+                            <div class="timer-hide-on-active timer-header-wrapper mb-4">
+                                <h2 class="timer-hide-on-active text-xl font-bold text-primary"
+                                    style="font-family: 'Space Grotesk', sans-serif;">Focus Timer</h2>
+                            </div>
+
+                            <!-- Flip Clock — Single Minimal Timer -->
+                            <div id="flip-clock" class="flip-clock">
+                                <div class="flip-unit" id="min-unit">
+                                    <div class="flip-unit-digits">
+                                        <div class="flip-card" id="min-tens">
+                                            <div class="flip-card-top"><span>2</span></div>
+                                            <div class="flip-card-bottom"><span>2</span></div>
+                                            <div class="flip-card-leaf">
+                                                <div class="flip-card-leaf-front"><span>2</span></div>
+                                                <div class="flip-card-leaf-back"><span>2</span></div>
+                                            </div>
+                                        </div>
+                                        <div class="flip-card" id="min-ones">
+                                            <div class="flip-card-top"><span>5</span></div>
+                                            <div class="flip-card-bottom"><span>5</span></div>
+                                            <div class="flip-card-leaf">
+                                                <div class="flip-card-leaf-front"><span>5</span></div>
+                                                <div class="flip-card-leaf-back"><span>5</span></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <span class="flip-unit-label">Minutes</span>
+                                </div>
+                                <div
+                                    class="flip-colon text-white text-6xl font-bold font-mono self-start mt-[2.1rem] select-none animate-pulse">
+                                    :</div>
+                                <div class="flip-unit" id="sec-unit">
+                                    <div class="flip-unit-digits">
+                                        <div class="flip-card" id="sec-tens">
+                                            <div class="flip-card-top"><span>0</span></div>
+                                            <div class="flip-card-bottom"><span>0</span></div>
+                                            <div class="flip-card-leaf">
+                                                <div class="flip-card-leaf-front"><span>0</span></div>
+                                                <div class="flip-card-leaf-back"><span>0</span></div>
+                                            </div>
+                                        </div>
+                                        <div class="flip-card" id="sec-ones">
+                                            <div class="flip-card-top"><span>0</span></div>
+                                            <div class="flip-card-bottom"><span>0</span></div>
+                                            <div class="flip-card-leaf">
+                                                <div class="flip-card-leaf-front"><span>0</span></div>
+                                                <div class="flip-card-leaf-back"><span>0</span></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <span class="flip-unit-label">Seconds</span>
+                                </div>
+                            </div>
+
+                            <!-- Controls -->
+                            <div class="focus-controls-container relative z-50 mt-4">
+
+                                <!-- Duration Presets -->
+                                <div
+                                    class="timer-hide-on-active flex flex-wrap justify-center gap-2 mb-4 max-w-sm mx-auto">
+                                    <button id="time-15" class="sync-preset text-xs py-1 px-3">15 Min</button>
+                                    <button id="time-25" class="sync-preset active-preset text-xs py-1 px-3">25
+                                        Min</button>
+                                    <button id="time-30" class="sync-preset text-xs py-1 px-3">30 Min</button>
+                                    <button id="time-45" class="sync-preset text-xs py-1 px-3">45 Min</button>
+                                </div>
+
+                                <!-- Custom Timer Input -->
+                                <div
+                                    class="timer-hide-on-active max-w-xs mx-auto mb-4 relative z-50 dashboard-hide-focus">
+                                    <div
+                                        class="flex border border-[var(--bg-graphite)] bg-[#0D0D0E] focus-within:border-[var(--accent-signal)] transition-colors duration-300">
+                                        <div
+                                            class="flex items-center pl-3 pr-2 border-r border-[var(--bg-graphite)] text-[9px] tracking-[0.2em] text-secondary font-mono">
+                                            CUSTOM_MINS
+                                        </div>
+                                        <input type="number" id="custom-duration-input" min="1" max="1440"
+                                            placeholder="25"
+                                            class="w-full px-3 py-2 bg-transparent text-primary text-sm font-mono focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none border-0 ring-0 focus:ring-0 focus:border-0" />
+                                        <button id="custom-duration-submit"
+                                            class="px-4 py-2 bg-[var(--bg-graphite)] border-l border-[var(--bg-graphite)] text-[10px] font-bold tracking-widest text-[var(--accent-signal)] hover:bg-[var(--accent-signal)] hover:text-black transition-all duration-300 uppercase">
+                                            Set
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Subject Selector (R2) -->
+                                <div
+                                    class="timer-hide-on-active max-w-xs mx-auto mb-4 relative z-50 dashboard-hide-focus">
+                                    <select id="focus-subject-select"
+                                        class="w-full px-3 py-2 bg-[#0D0D0E] border border-[var(--bg-graphite)] text-primary text-xs font-mono uppercase tracking-wider focus:outline-none focus:border-[var(--accent-signal)]">
+                                        <option value="">Subject: General Focus</option>
+                                        <option value="Mathematics">Mathematics</option>
+                                        <option value="Physics">Physics</option>
+                                        <option value="Chemistry">Chemistry</option>
+                                        <option value="Biology">Biology</option>
+                                        <option value="History">History</option>
+                                        <option value="Geography">Geography</option>
+                                        <option value="Economics">Economics</option>
+                                        <option value="English">English</option>
+                                        <option value="Computer Science">Computer Science</option>
+                                        <option value="Sociology">Sociology</option>
+                                        <option value="Psychology">Psychology</option>
+                                    </select>
+                                </div>
+
+                                <!-- Main Buttons -->
+                                <div class="flex gap-4 justify-center">
+                                    <button id="start-btn" class="hud-control-btn p-3 w-12 h-12" title="Start Focus">
+                                        <span class="material-symbols-outlined">play_arrow</span>
+                                    </button>
+                                    <button id="pause-btn" class="hud-control-btn p-3 w-12 h-12" style="display: none;"
+                                        title="Pause">
+                                        <span class="material-symbols-outlined">pause</span>
+                                    </button>
+                                    <button id="reset-btn" class="hud-control-btn p-3 w-12 h-12" title="Reset">
+                                        <span class="material-symbols-outlined">replay</span>
+                                    </button>
+                                </div>
+
+                                <!-- XP Progress Bar -->
+                                <div
+                                    class="timer-hide-on-active mt-6 bg-gray-900 border border-[var(--bg-graphite)] p-4 relative overflow-hidden dashboard-hide-focus">
+                                    <div class="flex justify-between items-center mb-2">
+                                        <span class="text-xs font-bold text-[var(--accent-signal)]"
+                                            style="font-family: 'Space Grotesk', sans-serif;">Session XP Flow</span>
+                                        <span id="progress-text" class="text-xs font-bold text-gray-400 tracking-widest"
+                                            style="font-family: 'Space Grotesk', sans-serif;">0%</span>
+                                    </div>
+                                    <div class="w-full h-2 bg-black border border-gray-800">
+                                        <div id="progress-bar"
+                                            class="bg-gradient-to-r from-[var(--accent-signal)] to-orange-300 h-2 transition-all duration-500 ease-linear shadow-[0_0_10px_rgba(249,115,22,0.4)]"
+                                            style="width: 0%"></div>
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <!-- Present Time Display -->
+                            <div id="fullscreen-present-time"
+                                class="absolute bottom-6 right-6 md:bottom-10 md:right-10 z-[100] flex flex-col items-end pointer-events-none">
+                                <span
+                                    class="text-secondary font-bold tracking-[0.5em] uppercase text-[10px] mb-1">Present
+                                    Time</span>
+                                <div id="current-clock"
+                                    class="text-secondary font-bold tracking-[0.1em] text-2xl font-mono">--:--:-- --
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Actions -->
+                    <div class="space-y-6 dashboard-hide-focus">
+                        <!-- Mood Tracker (logs directly into ephemeral tab session) -->
+                        <div class="bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6">
+                            <h3 class="text-lg font-bold text-primary mb-4">Quick Mood Check</h3>
+                            <div class="grid grid-cols-2 gap-2 mb-4">
+                                <button type="button" data-lab-mood="Happy"
+                                    class="translucent-button p-3 rounded-lg text-center hover:scale-105 transition-transform">
+                                    <span class="text-2xl block mb-1">😄</span>
+                                    <span class="text-xs">Happy</span>
+                                </button>
+                                <button type="button" data-lab-mood="Neutral"
+                                    class="translucent-button p-3 rounded-lg text-center hover:scale-105 transition-transform">
+                                    <span class="text-2xl block mb-1">😐</span>
+                                    <span class="text-xs">Neutral</span>
+                                </button>
+                                <button type="button" data-lab-mood="Sad"
+                                    class="translucent-button p-3 rounded-lg text-center hover:scale-105 transition-transform">
+                                    <span class="text-2xl block mb-1">😔</span>
+                                    <span class="text-xs">Sad</span>
+                                </button>
+                                <button type="button" data-lab-mood="Anxious"
+                                    class="translucent-button p-3 rounded-lg text-center hover:scale-105 transition-transform">
+                                    <span class="text-2xl block mb-1">😟</span>
+                                    <span class="text-xs">Anxious</span>
+                                </button>
+                            </div>
+                            <button type="button" id="lab-view-all-moods"
+                                class="w-full translucent-button py-2 rounded-lg text-sm font-medium">
+                                View All Moods
+                            </button>
+                        </div>
+
+                        <!-- Study Library -->
+                        <div class="bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6">
+                            <h3 class="text-lg font-bold text-primary mb-4">Study Resources</h3>
+                            <div class="space-y-3">
+                                <button type="button" id="lab-add-material-btn"
+                                    class="w-full translucent-button py-3 rounded-lg flex items-center gap-3 hover:scale-105 transition-transform">
+                                    <span class="material-symbols-outlined text-accent">library_books</span>
+                                    <span>Add Sample Study Topic</span>
+                                </button>
+                                <button type="button"
+                                    data-lab-info="Upload Material is disabled in Sandbox mode to avoid navigating away and losing tab state."
+                                    class="w-full translucent-button py-3 rounded-lg flex items-center gap-3 hover:scale-105 transition-transform">
+                                    <span class="material-symbols-outlined text-accent">upload</span>
+                                    <span>Upload Material (Sandbox)</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Rewards -->
+                        <div class="bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6">
+                            <h3 class="text-lg font-bold text-primary mb-4">Your Progress</h3>
+                            <div class="space-y-3">
+                                <button type="button" id="lab-focus-rewards-tab"
+                                    class="w-full translucent-button py-3 rounded-lg flex items-center gap-3 hover:scale-105 transition-transform">
+                                    <span class="material-symbols-outlined text-accent">emoji_events</span>
+                                    <span>View Rewards</span>
+                                </button>
+                                <button type="button"
+                                    data-lab-info="Guest Lab Profile: Class 11 // Ephemeral Session (resets on refresh)."
+                                    class="w-full translucent-button py-3 rounded-lg flex items-center gap-3 hover:scale-105 transition-transform">
+                                    <span class="material-symbols-outlined text-accent">person</span>
+                                    <span>Lab Profile Info</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Activity -->
+                <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-8 dashboard-hide-focus">
+                    <!-- Recent Moods -->
+                    <div class="bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6">
+                        <h3 class="text-lg font-bold text-primary mb-4">Recent Moods</h3>
+                        <div id="recent-moods" class="space-y-2">
+                            <!-- Recent moods will be loaded here -->
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity -->
+                    <div class="bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6">
+                        <h3 class="text-lg font-bold text-primary mb-4">Recent Activity</h3>
+                        <div id="recent-activity" class="space-y-2">
+                            <!-- Recent activity will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Study Materials -->
+                <div
+                    class="mt-8 bg-secondary/50 backdrop-blur-sm border border-primary rounded-xl p-6 dashboard-hide-focus">
+                    <h3 class="text-lg font-bold text-primary mb-4">Your Study Materials</h3>
+                    <div id="recent-materials" class="space-y-2">
+                        <!-- Recent materials will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- All Moods Picker Modal (In-page so tab state is preserved) -->
+    <div id="lab-mood-modal"
+        class="hidden fixed inset-0 z-[80] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-[#0D0D0E] border border-accent/50 rounded-xl max-w-lg w-full p-6">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-accent">SANDBOX //
+                        MOOD_LOG</span>
+                    <h3 class="text-lg font-bold text-primary">Select Current Mood</h3>
+                </div>
+                <button type="button" id="lab-mood-modal-close" class="text-secondary hover:text-primary">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div id="lab-mood-grid"
+                class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[320px] overflow-y-auto pr-1 custom-scrollbar"></div>
+        </div>
+    </div>
+
+    <!-- "How do we calculate??" Formula & Data Pipeline Pop-Tab Modal -->
+    <div id="lab-calc-modal"
+        class="hidden fixed inset-0 z-[85] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div
+            class="bg-[#0D0D0E] border border-accent/60 rounded-xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-primary/60 bg-[#111112]">
+                <div>
+                    <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-accent">MATHEMATICAL
+                        SPECIFICATION // FORMULA_POPUP</span>
+                    <h3 class="text-lg font-bold text-primary">How Do We Gather Data &amp; Calculate Everything?</h3>
+                </div>
+                <button type="button" id="lab-calc-modal-close"
+                    class="text-secondary hover:text-primary p-1 cursor-pointer">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div id="lab-calc-modal-body" class="p-6 overflow-y-auto space-y-5 text-xs text-secondary custom-scrollbar">
+                <!-- Populated dynamically with live session numbers & exact formulas -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory Particles & Banner Overlay -->
+    <div id="victory-particles" class="hidden fixed inset-0 z-50 pointer-events-none overflow-hidden"></div>
+    <div id="victory-banner"
+        class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-1000">
+        <div class="bg-black/80 absolute inset-0 backdrop-blur-sm"></div>
+        <div class="relative bg-[#0D0D0E] border border-[var(--accent-signal)] p-12 text-center transform scale-90 transition-transform duration-700 ease-[cubic-bezier(0.175,0.885,0.32,1.275)]"
+            id="victory-banner-content">
+            <div class="text-[10px] tracking-[0.3em] text-[var(--accent-signal)] mb-4 font-mono font-bold">SYNC_COMPLETE
+                // LAB_SESSION</div>
+            <h2 class="text-4xl font-bold tracking-tight text-primary mb-2 uppercase"
+                style="font-family: 'Space Grotesk', sans-serif;">SESSION SYNCHRONIZED</h2>
+            <p class="text-xl text-secondary font-mono tracking-widest">+<span id="earned-xp">250</span> XP ADDED</p>
+            <div class="mt-8 flex justify-center">
+                <span
+                    class="material-symbols-outlined text-4xl text-[var(--accent-signal)] animate-pulse">check_circle</span>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="/js/fullscreen.js"></script>
+</body>
+
+</html>

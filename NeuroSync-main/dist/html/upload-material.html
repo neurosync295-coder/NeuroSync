@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <link crossorigin="" href="https://fonts.gstatic.com/" rel="preconnect" />
+    <link as="style"
+        href="https://fonts.googleapis.com/css2?display=swap&amp;family=Noto+Sans%3Awght%40400%3B500%3B700%3B900&amp;family=Space+Grotesk%3Awght%40400%3B500%3B700%3B900&amp;family=Story+Script%3Awght%40400"
+        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+    <title>Upload Study Material | NeuroSync</title>
+    <link href="data:image/x-icon;base64," rel="icon" type="image/x-icon" />
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <script src="/js/theme.js"></script>
+    <script src="/js/sidemenu.js"></script>
+    <script src="/js/navbar-component.js"></script>
+    <script type="module" src="/js/auth-guard.js"></script>
+    <script type="module" src="/js/upload-page.js"></script>
+    <link rel="stylesheet" href="/css/global.css" />
+    <link rel="stylesheet" href="/css/mobile-optimizations.css" />
+</head>
+
+<body class="bg-primary text-primary selection:bg-accent selection:text-slate-950">
+    <div id="side-menu-container"></div>
+    <div id="universal-navbar-container"></div>
+    <div class="relative flex size-full min-h-screen flex-col group/design-root overflow-x-hidden"
+        style='font-family: "Space Grotesk", "Noto Sans", sans-serif;'>
+
+
+        <main class="flex-1 transition-all duration-300 w-full" id="main-content">
+            <!-- Asymmetric Brutalist Layout -->
+            <div class="flex flex-col lg:flex-row min-h-[calc(100vh-73px)]">
+
+                <!-- Left Panel: Massive Typography -->
+                <div
+                    class="lg:w-5/12 p-8 lg:p-16 flex flex-col justify-between border-r border-primary relative overflow-hidden bg-primary">
+                    <!-- Decor -->
+                    <div
+                        class="absolute -top-40 -left-40 w-96 h-96 bg-[var(--accent-signal-dim)] rounded-full blur-[100px] pointer-events-none">
+                    </div>
+
+                    <div>
+                        <div
+                            class="inline-block border border-accent text-accent text-xs font-bold uppercase tracking-[0.2em] px-3 py-1 mb-8 bg-[var(--accent-signal-dim)]">
+                            Knowledge Transfer Module
+                        </div>
+                        <h1
+                            class="text-6xl sm:text-7xl lg:text-8xl font-black text-primary leading-[0.85] tracking-tighter uppercase break-words mb-8 z-10 relative">
+                            Upload<br />
+                            <span
+                                class="text-transparent bg-clip-text bg-gradient-to-br from-[var(--accent-signal)] to-[var(--text-secondary)]">Notes.</span><br />
+                            Level Up.
+                        </h1>
+                        <p class="text-secondary text-lg max-w-sm border-l-2 border-accent pl-4">
+                            Contribute your best major study materials, PDFs, and summaries to the hive. Gain raw XP for
+                            every approved submission.
+                        </p>
+                    </div>
+
+                    <div class="mt-16 lg:mt-0">
+                        <p class="text-xs uppercase tracking-[0.3em] font-bold text-secondary mb-2">Protocol Strictures
+                        </p>
+                        <ul class="text-sm text-secondary space-y-1 font-mono">
+                            <li>&gt; MAX FILE SIZE: 10MB</li>
+                            <li>&gt; FORMAT DETECTED: PDF ONLY</li>
+                            <li>&gt; ANONYMITY: DISABLED</li>
+                            <li>&gt; PLAGIARISM: MONITORED</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Right Panel: The Stream Form -->
+                <div class="lg:w-7/12 p-6 sm:p-10 lg:p-16 bg-secondary">
+
+                    <form id="upload-form" class="max-w-xl mx-auto space-y-8 pb-20 mt-8 lg:mt-0">
+
+                        <!-- Dropzone -->
+                        <div class="group relative cursor-pointer" id="dropzone-container">
+                            <input type="file" id="file-upload" accept=".pdf"
+                                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" required>
+                            <div id="dropzone-ui"
+                                class="border-2 border-dashed border-primary group-hover:border-accent group-hover:bg-[var(--accent-signal-dim)] transition-all duration-300 p-12 text-center aspect-video flex flex-col items-center justify-center">
+                                <span
+                                    class="material-symbols-outlined text-6xl text-secondary group-hover:text-accent mb-4 transition-colors group-hover:scale-110 duration-300">picture_as_pdf</span>
+                                <h3 class="text-xl font-bold text-primary mb-2">Initialize PDF Upload</h3>
+                                <p class="text-sm text-secondary" id="dropzone-text">Drag & drop your document here, or
+                                    click to browse</p>
+                            </div>
+
+                            <!-- Success State (Hidden by default) -->
+                            <div id="file-selected-ui"
+                                class="hidden border-2 border-accent bg-[var(--accent-signal-dim)] p-6 flex items-center justify-between">
+                                <div class="flex items-center gap-4 overflow-hidden">
+                                    <span class="material-symbols-outlined text-accent text-3xl shrink-0">task</span>
+                                    <div class="truncate">
+                                        <p class="text-primary font-bold truncate" id="file-name-display">filename.pdf
+                                        </p>
+                                        <p class="text-xs text-accent" id="file-size-display">0 KB</p>
+                                    </div>
+                                </div>
+                                <button type="button" id="remove-file-btn"
+                                    class="shrink-0 p-2 text-primary hover:text-red-500 z-20">
+                                    <span class="material-symbols-outlined">close</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Brutalist Form Fields -->
+                        <div class="space-y-6">
+
+                            <!-- Title -->
+                            <div>
+                                <label for="title"
+                                    class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Material
+                                    Title</label>
+                                <input type="text" id="title" required placeholder="e.g., Complete Mechanics Revision"
+                                    class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors placeholder:text-secondary/50 rounded-none">
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <!-- Chapter -->
+                                <div>
+                                    <label for="chapter"
+                                        class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Chapter
+                                        Name</label>
+                                    <input type="text" id="chapter" required placeholder="e.g., Laws of Motion"
+                                        class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors placeholder:text-secondary/50 rounded-none">
+                                </div>
+
+                                <!-- Class -->
+                                <div>
+                                    <label for="class_level"
+                                        class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Class
+                                        Level</label>
+                                    <select id="class_level" required
+                                        class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
+                                        <option value="" class="bg-secondary text-primary" disabled selected>Select Class</option>
+                                        <option value="Class 9" class="bg-secondary text-primary">Class 9</option>
+                                        <option value="Class 10" class="bg-secondary text-primary">Class 10</option>
+                                        <option value="Class 11" class="bg-secondary text-primary">Class 11</option>
+                                        <option value="Class 12" class="bg-secondary text-primary">Class 12</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <!-- Stream (Hidden for Class 9/10) -->
+                                <div id="stream-container" class="hidden">
+                                    <label for="stream"
+                                        class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Academic Stream</label>
+                                    <select id="stream"
+                                        class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
+                                        <option value="" class="bg-secondary text-primary" disabled selected>Select Stream</option>
+                                        <option value="PCM" class="bg-secondary text-primary">PCM (Science)</option>
+                                        <option value="PCB" class="bg-secondary text-primary">PCB (Science)</option>
+                                        <option value="Commerce" class="bg-secondary text-primary">Commerce</option>
+                                        <option value="Arts" class="bg-secondary text-primary">Arts / Humanities</option>
+                                    </select>
+                                </div>
+
+                                <!-- Subject -->
+                                <div id="subject-container" class="col-span-1 md:col-span-2">
+                                    <label for="subject"
+                                        class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">CBSE
+                                        Subject</label>
+                                    <select id="subject" required
+                                        class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
+                                        <option value="" class="bg-secondary text-primary" disabled selected>Select Subject</option>
+                                        <option value="Mathematics" class="bg-secondary text-primary">Mathematics</option>
+                                        <option value="Science" class="bg-secondary text-primary">Science (Physics, Chem, Bio)</option>
+                                        <option value="Social Science" class="bg-secondary text-primary">Social Science</option>
+                                        <option value="English" class="bg-secondary text-primary">English</option>
+                                        <option value="Hindi" class="bg-secondary text-primary">Hindi</option>
+                                        <option value="Information Technology" class="bg-secondary text-primary">Information Technology</option>
+                                        <option value="Computer Science" class="bg-secondary text-primary">Computer Science</option>
+                                        <option value="Other" class="bg-secondary text-primary">Other</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Vault Destination Folder / Type -->
+                            <div>
+                                <label for="target_folder"
+                                    class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Vault Category / Folder</label>
+                                <select id="target_folder" required
+                                    class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors rounded-none appearance-none cursor-pointer">
+                                    <option value="Notes" class="bg-secondary text-primary" selected>Notes (Chapter Notes)</option>
+                                    <option value="Chapter Wise Questions" class="bg-secondary text-primary">Chapter Wise Questions</option>
+                                    <option value="Formula Sheets" class="bg-secondary text-primary">Formula Sheets</option>
+                                    <option value="Practice Paper" class="bg-secondary text-primary">Practice Paper</option>
+                                    <option value="Pyq's" class="bg-secondary text-primary">PYQ's (Previous Year Questions)</option>
+                                    <option value="NCERT Exemplar & HOTS" class="bg-secondary text-primary">NCERT Exemplar &amp; HOTS</option>
+                                    <option value="Case Study & Assertion-Reasoning" class="bg-secondary text-primary">Case Study &amp; Assertion-Reasoning</option>
+                                    <option value="Mind Maps & One-Shot Revision" class="bg-secondary text-primary">Mind Maps &amp; One-Shot Revision</option>
+                                    <option value="Syllabus & Exam Blueprint" class="bg-secondary text-primary">Syllabus &amp; Exam Blueprint</option>
+                                    <option value="Practicals & Map Work" class="bg-secondary text-primary">Practicals &amp; Map Work</option>
+                                </select>
+                            </div>
+
+                            <!-- Description -->
+                            <div>
+                                <label for="description"
+                                    class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Description
+                                    / Topics Covered</label>
+                                <textarea id="description" rows="3" required
+                                    placeholder="Briefly describe what these notes contain..."
+                                    class="w-full bg-primary border-2 border-primary focus:border-accent focus:ring-0 text-primary p-4 transition-colors placeholder:text-secondary/50 rounded-none resize-none"></textarea>
+                            </div>
+
+                            <!-- Credit -->
+                            <div>
+                                <label for="credit"
+                                    class="block text-xs uppercase tracking-widest font-bold text-primary mb-2">Author /
+                                    Credit</label>
+                                <input type="text" id="credit" required placeholder="Your name or original author"
+                                    class="w-full bg-transparent border-b-2 border-x-0 border-t-0 border-primary focus:border-accent focus:ring-0 text-primary px-0 py-3 transition-colors placeholder:text-secondary/50 rounded-none">
+                            </div>
+
+                        </div>
+
+                        <!-- Status and Submit -->
+                        <div class="pt-6 relative">
+                            <!-- Progress Bar Container -->
+                            <div id="progress-container" class="hidden mb-6">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span id="status-text"
+                                        class="text-[10px] uppercase tracking-widest font-bold text-accent">Initializing...</span>
+                                    <span id="progress-percent" class="text-[10px] font-mono text-primary">0%</span>
+                                </div>
+                                <div class="h-1 bg-secondary w-full overflow-hidden">
+                                    <div id="progress-bar"
+                                        class="h-full bg-accent w-0 transition-all duration-300 shadow-[0_0_10px_rgba(249,115,22,0.5)]">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="submit" id="submit-btn"
+                                class="w-full relative group overflow-hidden bg-white text-black font-black text-xl py-5 rounded-none border border-primary transition-all hover:scale-[1.02] active:scale-[0.98]">
+                                <div
+                                    class="absolute inset-0 w-0 bg-accent transition-all duration-500 ease-out group-hover:w-full z-0">
+                                </div>
+                                <span
+                                    class="relative z-10 group-hover:text-slate-950 transition-colors flex items-center justify-center gap-2 uppercase tracking-widest">
+                                    <span class="material-symbols-outlined">publish</span>
+                                    Execute Upload
+                                </span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Verification Result State (Hidden by default) -->
+                    <div id="success-screen"
+                        class="hidden max-w-xl mx-auto border-2 border-accent p-8 bg-[var(--accent-signal-dim)] backdrop-blur-sm mt-8 lg:mt-0 relative overflow-hidden">
+                        <div class="flex items-center justify-between gap-4 mb-4">
+                            <span id="result-icon" class="material-symbols-outlined text-5xl text-accent">verified</span>
+                            <span id="result-badge" class="px-3 py-1 border border-accent text-accent text-[10px] font-mono uppercase tracking-widest font-bold">AI VERIFIED</span>
+                        </div>
+                        <h2 id="result-title" class="text-3xl font-black text-primary mb-2 uppercase tracking-tighter">Verification Complete</h2>
+                        <p id="result-message" class="text-secondary mb-4 text-sm leading-relaxed">Processing result...</p>
+                        <ul id="result-issues" class="hidden mb-6 space-y-1.5 text-xs font-mono text-red-300 bg-black/50 border border-red-500/30 p-3"></ul>
+
+                        <div class="flex flex-col sm:flex-row gap-4">
+                            <button id="upload-another-btn"
+                                class="obsidian-button px-6 py-3 font-bold text-sm uppercase tracking-widest text-center">
+                                Upload Another
+                            </button>
+                            <a href="study-library.html"
+                                class="px-6 py-3 font-bold text-sm uppercase tracking-widest bg-transparent border border-primary text-primary hover:border-accent hover:text-accent transition-colors text-center">
+                                View Library
+                            </a>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Student Contribution Status History -->
+                <section id="my-submissions-section" class="mt-16 border-t border-primary/40 pt-10">
+                    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                        <div>
+                            <p class="text-[10px] font-mono uppercase tracking-[0.25em] text-accent">VERIFICATION_LOG</p>
+                            <h2 class="text-2xl font-black text-primary uppercase tracking-tight">My Vault Submissions</h2>
+                        </div>
+                        <button type="button" id="refresh-submissions-btn"
+                            class="px-4 py-2 border border-primary/50 hover:border-accent text-xs font-mono uppercase tracking-wider text-secondary hover:text-accent transition-colors">
+                            Refresh Status
+                        </button>
+                    </div>
+                    <div id="my-submissions-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="text-xs font-mono text-secondary opacity-60">Loading your submissions...</div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+</body>
+
+</html>

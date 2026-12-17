@@ -1,0 +1,552 @@
+/* ============================================
+   Minimal Flip Clock — White Digits Only
+   ============================================
+   
+   ALIGNMENT PRINCIPLE:
+   Each panel's span is 200% tall (= full card height).
+   - Top panel span: top: 0  → covers card top → fold
+   - Bottom panel span: bottom: 0 → covers fold → card bottom
+   The digit is centered with align-items:center inside the 200% span.
+   Center of span = fold line = digit center → perfect alignment.
+   ============================================ */
+
+/* Hide old circular ring container */
+.focus-ring-container {
+    display: none !important;
+}
+
+/* ---- Flip Clock Wrapper ---- */
+.flip-clock {
+    --card-width: 5.5rem;
+    --card-height: 9rem;
+    --font-size: 7rem;
+    --colon-font-size: 4.5rem;
+    --colon-margin-top: 0.15rem;
+    --label-size: 0.6rem;
+    --label-spacing: 0.25em;
+    --clock-gap: 0.75rem;
+
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: var(--clock-gap);
+    font-family: 'Space Grotesk', monospace;
+    font-weight: 700;
+    /* Deeper perspective = more pronounced 3D effect */
+    perspective: 800px;
+    perspective-origin: 50% 50%;
+    margin: 2rem auto;
+    user-select: none;
+}
+
+/* Each digit-group + label */
+.flip-unit {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+}
+
+/* The pair of digit cards side-by-side */
+.flip-unit-digits {
+    display: flex;
+    gap: 0.25rem;
+}
+
+/* MINUTES / SECONDS label */
+.flip-unit-label {
+    margin-top: 0.6rem;
+    font-size: var(--label-size);
+    font-weight: 700;
+    letter-spacing: var(--label-spacing);
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.35);
+    font-family: 'Space Grotesk', monospace;
+}
+
+/* Card container */
+.flip-card {
+    position: relative;
+    width: var(--card-width);
+    height: var(--card-height);        /* Can be any value — digit centering is relative */
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+/* ---- Half Panels ---- */
+.flip-card-top,
+.flip-card-bottom,
+.flip-card-leaf-front,
+.flip-card-leaf-back {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 50%;         /* Each half = 4.5rem */
+    overflow: hidden;
+    background-color: #0A0A0C;
+    color: #FFFFFF;
+    border: none;
+    box-shadow: none;
+}
+
+.flip-card-top,
+.flip-card-leaf-front {
+    top: 0;
+    /* Subtle fold-line separator */
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.flip-card-bottom,
+.flip-card-leaf-back {
+    bottom: 0;
+    top: auto;
+}
+
+/* Ambient shadow on bottom half while flap is airborne */
+.flip-card-bottom::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    background: rgba(0, 0, 0, 0);
+    transition: none;
+}
+
+.flipping .flip-card-bottom::after {
+    animation: bottom-ambient-shadow 0.7s ease forwards;
+}
+
+@keyframes bottom-ambient-shadow {
+    0%   { background: rgba(0, 0, 0, 0.25); }
+    50%  { background: rgba(0, 0, 0, 0.45); } /* darkest while flap overhead */
+    85%  { background: rgba(0, 0, 0, 0.08); }
+    100% { background: rgba(0, 0, 0, 0); }    /* clear on landing */
+}
+
+/* Fold-line center bar for visual authenticity */
+.flip-card::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: 1px;
+    background: rgba(0, 0, 0, 0.8);
+    z-index: 20;
+    pointer-events: none;
+    transform: translateY(-0.5px);
+}
+
+:fullscreen .flip-card-top,
+:fullscreen .flip-card-bottom,
+:fullscreen .flip-card-leaf-front,
+:fullscreen .flip-card-leaf-back {
+    background-color: #000000;
+}
+
+/* ---- Digit Spans — KEY FIX ---- */
+/*
+  Each span is 200% tall = full card height (9rem).
+  The digit is centered inside this span with flexbox.
+  Digit center = 50% of 9rem = 4.5rem = fold line.
+
+  TOP panel: span.top = 0 → span covers 0 to 9rem.
+    overflow:hidden cuts at 4.5rem → shows top half of digit. ✅
+
+  BOTTOM panel: span.bottom = 0 → span covers 0 to 9rem (same position!).
+    overflow:hidden cuts above 4.5rem → shows bottom half of digit. ✅
+
+  Both halves reference the digit at THE SAME position → perfect seam.
+*/
+.flip-card-top span,
+.flip-card-bottom span,
+.flip-card-leaf-front span,
+.flip-card-leaf-back span {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: var(--card-height);            /* Use explicit card height variable to avoid nested percentage bugs */
+    
+    /* Center the digit at the fold line */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    
+    font-size: var(--font-size);
+    font-weight: 700;
+    color: #FFFFFF;
+    line-height: 1;
+}
+
+/* TOP panel: digit positioned from card top → overflow clips bottom half */
+.flip-card-top span,
+.flip-card-leaf-front span {
+    top: 0;
+    bottom: auto;
+}
+
+/* BOTTOM panel: digit anchored to card bottom → overflow clips top half */
+.flip-card-bottom span,
+.flip-card-leaf-back span {
+    bottom: 0;
+    top: auto;
+}
+
+/* ---- Colon ---- */
+.flip-colon {
+    font-size: var(--colon-font-size);
+    line-height: 1;
+    color: #FFFFFF;
+    opacity: 0.8;
+    align-self: center;
+    margin-top: var(--colon-margin-top);
+    margin-bottom: 0px;
+}
+
+/* ---- Flip Leaf (the animated panel) ---- */
+.flip-card-leaf {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 50%;
+    z-index: 10;
+    transform-origin: bottom center;
+    /* No CSS transition — animation handles motion */
+    transform-style: preserve-3d;
+    /* Hidden at rest — only shown during the flip animation */
+    visibility: hidden;
+}
+
+/* ---- Face-shading overlays (simulate light/shadow during rotation) ---- */
+
+/* Front face: darkens as it folds away (0° → 90°) */
+.flip-card-leaf-front {
+    z-index: 2;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.flip-card-leaf-front::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0);
+    z-index: 3;
+    pointer-events: none;
+}
+.flipping .flip-card-leaf-front::after {
+    /* Darkens over the first half of the animation (fold phase) */
+    animation: shade-fold 0.35s ease-in forwards;
+}
+@keyframes shade-fold {
+    from { background: rgba(0, 0, 0, 0); }
+    to   { background: rgba(0, 0, 0, 0.55); }
+}
+
+/* Back face: starts dark (was hidden), brightens as it falls into place (90° → 180°) */
+.flip-card-leaf-back {
+    z-index: 1;
+    transform: rotateX(-180deg);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.flip-card-leaf-back::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 3;
+    pointer-events: none;
+}
+.flipping .flip-card-leaf-back::after {
+    /* Brightens over the second half of the animation (fall phase) */
+    animation: shade-reveal 0.35s ease-out 0.35s forwards;
+}
+@keyframes shade-reveal {
+    from { background: rgba(0, 0, 0, 0.55); }
+    to   { background: rgba(0, 0, 0, 0); }
+}
+
+/* Hide fold line artifact */
+.flip-card::after {
+    display: none !important;
+}
+
+/* ---- Two-Phase Physics Keyframe ---- */
+/*
+  Phase 1 (0% → 45%): Top flap folds down under gravity (ease-in: slow start, accelerates)
+  Pause  (45% → 55%): Tipping-point hesitation (the card "teeters" at 90°)
+  Phase 2 (55% → 88%): Back face falls with momentum (ease-out + spring overshoot)
+  Settle (88% → 100%): Spring back to flat (landing thud)
+*/
+@keyframes flip-physics {
+    0% {
+        transform: rotateX(0deg);
+        animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+    }
+    /* Fold accelerates — arrives at vertical quickly */
+    45% {
+        transform: rotateX(-90deg);
+        animation-timing-function: linear;
+    }
+    /* Tipping-point pause — feels like the card teeters */
+    55% {
+        transform: rotateX(-90deg);
+        /* Spring easing: goes past -180° then springs back */
+        animation-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1.15);
+    }
+    /* Slight overshoot past -180° (momentum + spring) */
+    88% {
+        transform: rotateX(-186deg);
+        animation-timing-function: ease-out;
+    }
+    /* Settle back to exactly flat */
+    100% {
+        transform: rotateX(-180deg);
+    }
+}
+
+/* Trigger flip — make leaf visible and run physics animation */
+.flipping .flip-card-leaf {
+    visibility: visible;
+    animation: flip-physics 0.7s linear forwards;
+}
+
+/* ============================================
+   Timer Active State — Hide Non-Timer Elements
+   ============================================ */
+.timer-active .timer-hide-on-active {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+.timer-active .flip-clock,
+.timer-active .focus-controls-container {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+.timer-active #pause-btn,
+.timer-active #reset-btn {
+    display: flex !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+}
+
+/* ---- Timer Content Wrapper (Normal Mode) ---- */
+.timer-content-wrapper {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    min-height: 520px !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    gap: 2.5rem !important; /* Added gap to prevent overlaps between elements in flex flow */
+}
+
+/* On mobile/smaller screens, adjust height to prevent overflow/crowding */
+@media (max-width: 640px) {
+    .timer-content-wrapper {
+        min-height: auto !important;
+        gap: 1.5rem !important;
+    }
+}
+
+/* Position header group at the top of the wrapper */
+.timer-content-wrapper > .timer-header-wrapper {
+    position: relative !important; /* Changed from absolute to relative to stack naturally */
+    width: 100% !important;
+    z-index: 10 !important;
+}
+
+/* Position controls at the bottom of the wrapper */
+.timer-content-wrapper > .focus-controls-container {
+    position: relative !important; /* Changed from absolute to relative to stack naturally */
+    width: 100% !important;
+    margin-top: 0 !important;
+    z-index: 10 !important;
+}
+
+/* Center flip-clock inside wrapper */
+.timer-content-wrapper > .flip-clock {
+    margin: 0 auto !important; /* Removed auto vertical margin to allow flexbox layout spacing */
+}
+
+/* ============================================
+   Fullscreen Mode
+   ============================================ */
+:fullscreen #focus-timer {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    background-color: #000 !important;
+    padding: 2rem !important;
+    min-height: 100vh;
+}
+
+:fullscreen .timer-content-wrapper {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    min-height: 100vh !important;
+    height: 100vh !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+}
+
+:fullscreen .flip-clock {
+    transform: scale(2);
+    transform-origin: center center;
+    margin: auto !important;
+}
+
+/* In fullscreen, keep labels visible at scaled size */
+:fullscreen .flip-unit-label {
+    font-size: 0.55rem;
+    opacity: 0.5;
+    letter-spacing: 0.3em;
+}
+
+:fullscreen .timer-header-wrapper {
+    position: absolute !important;
+    top: 3rem !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+}
+
+:fullscreen .focus-controls-container {
+    position: absolute !important;
+    bottom: 8% !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    margin: 0 !important;
+    z-index: 100 !important;
+    pointer-events: auto !important;
+}
+
+:fullscreen .timer-hide-on-active {
+    display: none !important;
+}
+
+:fullscreen #fullscreen-toggle {
+    position: fixed !important;
+    top: 1.5rem !important;
+    right: 1.5rem !important;
+    z-index: 200 !important;
+    display: flex !important;
+}
+
+/* ---- Present Time Display ---- */
+#fullscreen-present-time {
+    position: absolute;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    pointer-events: none;
+    transition: all 0.3s ease;
+}
+
+#fullscreen-present-time span {
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.4);
+    font-family: 'Space Grotesk', monospace;
+    margin-bottom: 0.25rem;
+}
+
+#fullscreen-present-time #current-clock {
+    font-family: 'Space Grotesk', monospace;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--text-secondary, #A1A1AA);
+    text-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+/* In fullscreen mode, make the present time clock slightly larger */
+:fullscreen #fullscreen-present-time {
+    bottom: 2.5rem !important;
+    right: 2.5rem !important;
+}
+
+:fullscreen #fullscreen-present-time #current-clock {
+    font-size: 2rem !important;
+}
+
+/* Mobile responsive adjustments */
+@media (max-width: 640px) {
+    #fullscreen-present-time {
+        bottom: 1rem;
+        right: 1rem;
+    }
+    #fullscreen-present-time #current-clock {
+        font-size: 1.25rem;
+    }
+}
+
+/* ============================================
+   Animations
+   ============================================ */
+@keyframes fade-in {
+    from { opacity: 0; transform: scale(0.95); }
+    to   { opacity: 1; transform: scale(1); }
+}
+
+.timer-active .flip-clock {
+    animation: fade-in 0.3s ease-out;
+}
+
+/* Mobile responsive scaling overrides for Flip Clock */
+@media (max-width: 640px) {
+    .flip-clock {
+        --card-width: 4.2rem;
+        --card-height: 7.2rem;
+        --font-size: 5.2rem;
+        --colon-font-size: 3.5rem;
+        --colon-margin-top: 1.0rem;
+        --label-size: 0.5rem;
+        --label-spacing: 0.15em;
+        --clock-gap: 0.5rem;
+
+        transform: none !important;
+        margin: 1rem auto !important;
+    }
+}
+
+@media (max-width: 380px) {
+    .flip-clock {
+        --card-width: 3.5rem;
+        --card-height: 6.0rem;
+        --font-size: 4.2rem;
+        --colon-font-size: 2.8rem;
+        --colon-margin-top: 0.8rem;
+        --label-size: 0.45rem;
+        --label-spacing: 0.1em;
+        --clock-gap: 0.35rem;
+
+        transform: none !important;
+        margin: 0.5rem auto !important;
+    }
+}
+
+@media (max-width: 768px) {
+    :fullscreen .flip-clock {
+        transform: scale(1.1) !important;
+        margin: auto !important;
+    }
+}
+

@@ -2,9 +2,13 @@
 -- NeuroSync Exemplar Active Users Seed Script (Idempotent & Schema-Adaptive)
 -- Creates & seeds 2 realistic Class 10 student accounts across the whole app:
 --   User 1: Aditya Saha | Class 10 | Age 16 | Username: Aditya_4
---           Email: aditya4.demo@neurosync.app | Pass: NeuroSyncDemo!2026
+--           Email: aditya4.demo@neurosync.app | Pass: (configurable)
 --   User 2: Aryan Rawat | Class 10 | Age 16 | Username: Aryan_11
---           Email: aryan11.demo@neurosync.app | Pass: NeuroSyncDemo!2026
+--           Email: aryan11.demo@neurosync.app | Pass: (configurable)
+--
+-- SECURITY NOTE: This script is intended for DEMO/TEST environments only.
+-- Set SUPABASE_SEED_DEMO=true in environment to enable demo seeding.
+-- DO NOT run in production environments.
 --
 -- Safe to re-run: replaces only these 2 demo users' seeded records and adapts
 -- automatically to whichever optional migration columns exist in your DB.
@@ -12,9 +16,10 @@
 
 DO $$
 DECLARE
-    v_aditya_email TEXT := 'aditya4.demo@neurosync.app';
-    v_aryan_email  TEXT := 'aryan11.demo@neurosync.app';
-    v_demo_pass    TEXT := 'NeuroSyncDemo!2026';
+    v_aditya_email    TEXT := 'aditya4.demo@neurosync.app';
+    v_aryan_email     TEXT := 'aryan11.demo@neurosync.app';
+    v_demo_pass       TEXT;
+    v_enable_seeding  BOOLEAN := (current_setting('app.seed_demo', true) = 'true');
 
     v_aditya_id    UUID;
     v_aryan_id     UUID;
@@ -98,6 +103,15 @@ BEGIN
     v_has_access_tbl := to_regclass('public.site_access_logs') IS NOT NULL;
     v_has_shield_tbl := to_regclass('public.user_focus_status') IS NOT NULL;
     v_has_feedback_tbl := to_regclass('public.feedback') IS NOT NULL;
+
+    -- ===================================================================
+    -- SECURITY: Check if demo seeding is explicitly enabled
+    -- Only seed demo users when app.seed_demo = 'true' environment variable is set
+    -- ===================================================================
+    IF NOT v_enable_seeding THEN
+        RAISE NOTICE 'Demo user seeding is disabled (app.seed_demo not set). Skipping demo user creation.';
+        RETURN;
+    END IF;
 
     -- --------------------------------------------------------------------------
     -- 1. Create or reuse auth.users + auth.identities

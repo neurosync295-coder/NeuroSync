@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; frame-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co blob:; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <title>Admin Dashboard | NeuroSync</title>
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+    <script src="/js/theme.js"></script>
+    <script type="module" src="/js/admin-auth-guard.js"></script>
+    <link rel="stylesheet" href="/css/global.css" />
+    <style>
+        :root {
+            --accent-signal: var(--accent-signal, #F97316);
+            --obsidian: var(--bg-primary, #0D0D0E);
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: var(--obsidian);
+            color: var(--text-primary, #FAFAFA);
+        }
+
+        .tech-panel {
+            background: linear-gradient(135deg, var(--bg-secondary, rgba(22, 22, 24, 0.9)) 0%, var(--bg-primary, rgba(13, 13, 14, 0.95)) 100%);
+            border: 1px solid var(--border-primary, #27272A);
+            position: relative;
+        }
+
+        /* Modal specific */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        .modal-backdrop.active {
+            opacity: 1;
+            visibility: visible;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col bg-primary text-primary">
+    <!-- Top Bar -->
+    <header class="h-16 border-b border-white/5 bg-black/50 backdrop-blur-md flex items-center justify-between px-8 shrink-0">
+        <div class="flex items-center gap-4">
+            <div class="size-8 border border-orange-500 flex items-center justify-center">
+                <span class="material-symbols-outlined text-sm text-orange-500">terminal</span>
+            </div>
+            <span class="text-[10px] font-black tracking-[0.4em] uppercase text-white/50">NeuroSync // Root_Admin</span>
+        </div>
+        <div class="flex items-center gap-6">
+            <div class="text-right">
+                <p class="text-[9px] text-zinc-500 font-mono">STATUS: CONNECTED</p>
+                <p class="text-[10px] text-white font-bold font-mono">OPERATOR: ROOT_ADMIN</p>
+            </div>
+            <button type="button" id="admin-logout-btn"
+                class="size-10 border border-white/10 hover:border-red-500 transition-colors flex items-center justify-center group" title="Sign Out">
+                <span class="material-symbols-outlined text-sm text-zinc-500 group-hover:text-red-500">logout</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col max-w-[1600px] mx-auto w-full p-8 overflow-hidden">
+        <!-- Dashboard Header -->
+        <div class="mb-8 flex justify-between items-end">
+            <div>
+                <h1 class="text-4xl font-bold tracking-tighter uppercase">Command_Dashboard</h1>
+                <p class="text-zinc-500 text-xs mt-1 font-mono tracking-widest">Awaiting neural instructions...</p>
+            </div>
+            
+            <!-- Tabs Toggle -->
+            <div class="flex border-b border-zinc-800">
+                <button type="button" id="tab-materials" class="px-6 py-4 text-xs font-bold uppercase tracking-widest text-orange-500 border-b-2 border-orange-500 bg-orange-500/5 transition-all">
+                    Materials_Review
+                </button>
+                <button type="button" id="tab-feedback" class="px-6 py-4 text-xs font-bold uppercase tracking-widest text-zinc-500 border-b-2 border-transparent transition-all">
+                    User_Feedback
+                </button>
+            </div>
+        </div>
+
+        <!-- Content Area -->
+        <div class="flex-1 min-h-0 overflow-hidden flex flex-col">
+            
+            <!-- Materials Section -->
+            <div id="section-materials" class="flex-1 flex flex-col min-h-0">
+                <!-- Filters/Search -->
+                <div class="flex gap-4 mb-4">
+                    <div class="relative flex-1">
+                        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-sm text-zinc-500">search</span>
+                        <input type="text" id="search-materials" placeholder="SEARCH_BY_TITLE_OR_USER..." 
+                            class="w-full bg-zinc-900/50 border border-zinc-800 p-3 pl-10 text-[10px] font-mono focus:border-orange-500 outline-none" />
+                    </div>
+                    <select id="filter-status" class="bg-zinc-900/50 border border-zinc-800 px-4 text-[10px] font-mono focus:border-orange-500 outline-none">
+                        <option value="all">STATUS: ALL</option>
+                        <option value="pending">STATUS: PENDING</option>
+                        <option value="approved">STATUS: APPROVED</option>
+                        <option value="rejected">STATUS: REJECTED</option>
+                    </select>
+                </div>
+
+                <!-- Table Container -->
+                <div class="tech-panel flex-1 overflow-auto">
+                    <table class="w-full">
+                        <thead>
+                            <tr>
+                                <th class="px-4 py-3 text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">Subject/Title</th>
+                                <th class="px-4 py-3 text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">Uploader</th>
+                                <th class="px-4 py-3 text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">Date</th>
+                                <th class="px-4 py-3 text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">Metadata</th>
+                                <th class="px-4 py-3 text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">AI Audit</th>
+                                <th class="px-4 py-3 text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">Status</th>
+                                <th class="px-4 py-3 text-right text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="materials-tbody">
+                            <!-- JS Injection -->
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Pagination Controls (#71) -->
+                <div id="materials-pagination" class="flex items-center justify-between pt-3 text-[10px] font-mono text-zinc-500">
+                    <span id="materials-page-info">PAGE 1</span>
+                    <div class="flex gap-2">
+                        <button type="button" id="materials-prev-btn" class="px-3 py-1.5 border border-zinc-800 hover:border-orange-500 text-zinc-400 hover:text-orange-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors">PREV</button>
+                        <button type="button" id="materials-next-btn" class="px-3 py-1.5 border border-zinc-800 hover:border-orange-500 text-zinc-400 hover:text-orange-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors">NEXT</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feedback Section (Hidden by default) -->
+            <div id="section-feedback" class="hidden flex-1 flex flex-col min-h-0">
+                 <div class="tech-panel flex-1 overflow-auto">
+                    <table class="w-full">
+                        <thead>
+                            <tr>
+                                <th class="px-4 py-3 text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">User</th>
+                                <th class="px-4 py-3 text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">Email</th>
+                                <th class="px-4 py-3 text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">Message</th>
+                                <th class="px-4 py-3 text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">Date</th>
+                                <th class="px-4 py-3 text-left text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">Status</th>
+                                <th class="px-4 py-3 text-right text-[10px] uppercase tracking-widest text-zinc-500 border-b border-zinc-800 font-black">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="feedback-tbody">
+                            <!-- JS Injection -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Split-Screen PDF & Gemini AI Review Workspace Modal -->
+    <div id="review-workspace-modal" class="modal-backdrop">
+        <div class="bg-[#0D0D0E] border border-orange-500/50 w-full max-w-6xl h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-zinc-800 bg-[#121214] shrink-0">
+                <div class="min-w-0">
+                    <div class="text-[9px] font-mono uppercase tracking-[0.25em] text-orange-400">VERIFICATION_GATE // SPLIT_REVIEW_WORKSPACE</div>
+                    <h2 id="review-header-title" class="text-lg font-bold text-white truncate uppercase">Material Review</h2>
+                    <p id="review-header-meta" class="text-[10px] font-mono text-zinc-500 truncate">--</p>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                    <a id="review-open-external" href="#" target="_blank" rel="noopener noreferrer"
+                        class="px-3 py-1.5 border border-zinc-700 hover:border-orange-500 text-[10px] font-mono uppercase text-zinc-300 hover:text-orange-400 transition-colors flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-sm">open_in_new</span> Open PDF
+                    </a>
+                    <button type="button" data-close-modal="review" class="text-zinc-500 hover:text-white p-1 transition-colors" aria-label="Close review workspace">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+                <!-- Left: Embedded PDF Viewer -->
+                <div class="w-full lg:w-1/2 h-64 lg:h-full bg-black border-b lg:border-b-0 lg:border-r border-zinc-800 relative flex flex-col">
+                    <iframe id="review-pdf-frame" title="PDF Inspection Viewer" class="w-full h-full border-0 bg-zinc-950"></iframe>
+                    <div id="review-pdf-unavailable" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-zinc-950">
+                        <span class="material-symbols-outlined text-4xl text-zinc-600 mb-2">description</span>
+                        <p class="text-xs font-mono text-zinc-400">PDF preview unavailable (deleted or missing storage file).</p>
+                    </div>
+                </div>
+
+                <!-- Right: Gemini Audit + Editable Metadata + Decision -->
+                <div class="w-full lg:w-1/2 flex-1 overflow-y-auto p-6 space-y-5 bg-[#0D0D0E]">
+                    <!-- Gemini AI Audit Report -->
+                    <div class="border border-zinc-800 bg-zinc-900/50 p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-orange-400 text-lg">smart_toy</span>
+                                <span class="text-[10px] font-mono uppercase tracking-widest font-bold text-zinc-300">Gemini Misinformation &amp; Metadata Audit</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span id="review-ai-badge" class="px-2 py-0.5 border text-[9px] font-mono uppercase font-bold">UNSCANNED</span>
+                                <button type="button" id="review-run-ai-btn"
+                                    class="px-2.5 py-1 border border-orange-500/50 text-orange-400 hover:bg-orange-500 hover:text-black text-[9px] font-mono uppercase font-bold transition-colors">
+                                    Run AI Audit
+                                </button>
+                            </div>
+                        </div>
+                        <p id="review-ai-summary" class="text-xs text-zinc-300 leading-relaxed">No AI scan recorded yet. Click "Run AI Audit" to inspect this PDF with Gemini.</p>
+                        <div id="review-ai-checks" class="flex flex-wrap gap-1.5"></div>
+                        <ul id="review-ai-issues" class="hidden space-y-1 text-[11px] font-mono text-red-300 bg-red-500/10 border border-red-500/30 p-2.5"></ul>
+                    </div>
+
+                    <!-- Editable Metadata & Destination Folder -->
+                    <form id="review-decision-form" class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label for="review-title" class="block text-[9px] font-mono uppercase tracking-widest text-zinc-400 mb-1">Display Title</label>
+                                <input type="text" id="review-title" required maxlength="200"
+                                    class="w-full bg-zinc-900 border border-zinc-800 p-2.5 text-xs text-white focus:border-orange-500 outline-none" />
+                            </div>
+                            <div>
+                                <label for="review-chapter" class="block text-[9px] font-mono uppercase tracking-widest text-zinc-400 mb-1">Chapter Name</label>
+                                <input type="text" id="review-chapter" maxlength="100"
+                                    class="w-full bg-zinc-900 border border-zinc-800 p-2.5 text-xs text-white focus:border-orange-500 outline-none" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="review-description" class="block text-[9px] font-mono uppercase tracking-widest text-zinc-400 mb-1">Description</label>
+                            <textarea id="review-description" rows="2" maxlength="2000"
+                                class="w-full bg-zinc-900 border border-zinc-800 p-2.5 text-xs text-white focus:border-orange-500 outline-none resize-none"></textarea>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div>
+                                <label for="review-class" class="block text-[9px] font-mono uppercase tracking-widest text-zinc-400 mb-1">Class Level</label>
+                                <select id="review-class" required class="w-full bg-zinc-900 border border-zinc-800 p-2.5 text-xs text-white focus:border-orange-500 outline-none">
+                                    <option value="Class 9">Class 9</option>
+                                    <option value="Class 10">Class 10</option>
+                                    <option value="Class 11">Class 11</option>
+                                    <option value="Class 12">Class 12</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="review-subject" class="block text-[9px] font-mono uppercase tracking-widest text-zinc-400 mb-1">Subject</label>
+                                <input type="text" id="review-subject" required maxlength="50"
+                                    class="w-full bg-zinc-900 border border-zinc-800 p-2.5 text-xs text-white focus:border-orange-500 outline-none" />
+                            </div>
+                            <div>
+                                <label for="review-folder" class="block text-[9px] font-mono uppercase tracking-widest text-zinc-400 mb-1">Target Vault Folder</label>
+                                <select id="review-folder" required class="w-full bg-zinc-900 border border-zinc-800 p-2.5 text-xs text-white focus:border-orange-500 outline-none">
+                                    <option value="Notes">Notes</option>
+                                    <option value="Chapter Wise Questions">Chapter Wise Questions</option>
+                                    <option value="Formula Sheets">Formula Sheets</option>
+                                    <option value="Practice Paper">Practice Paper</option>
+                                    <option value="Pyq's">Pyq's</option>
+                                    <option value="NCERT Exemplar & HOTS">NCERT Exemplar &amp; HOTS</option>
+                                    <option value="Case Study & Assertion-Reasoning">Case Study &amp; Assertion-Reasoning</option>
+                                    <option value="Mind Maps & One-Shot Revision">Mind Maps &amp; One-Shot Revision</option>
+                                    <option value="Syllabus & Exam Blueprint">Syllabus &amp; Exam Blueprint</option>
+                                    <option value="Practicals & Map Work">Practicals &amp; Map Work</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Verification Checklist -->
+                        <div class="border border-zinc-800 bg-black/50 p-3.5 space-y-2">
+                            <div class="text-[9px] font-mono uppercase tracking-widest text-zinc-400 font-bold">Human Verification Checklist (Required to Publish)</div>
+                            <label class="flex items-center gap-2.5 text-xs text-zinc-200 cursor-pointer">
+                                <input type="checkbox" id="review-verify-match" class="accent-orange-500" />
+                                <span>PDF is readable and matches Class, Subject, and Chapter</span>
+                            </label>
+                            <label class="flex items-center gap-2.5 text-xs text-zinc-200 cursor-pointer">
+                                <input type="checkbox" id="review-verify-accuracy" class="accent-orange-500" />
+                                <span>Content contains no misinformation, wrong formulas, or spam</span>
+                            </label>
+                        </div>
+
+                        <!-- Decline Reason Drawer (Hidden until Decline clicked) -->
+                        <div id="review-decline-panel" class="hidden border border-red-500/40 bg-red-500/10 p-4 space-y-3">
+                            <div class="text-[10px] font-mono uppercase tracking-widest text-red-300 font-bold">Decline Reason (Sent to Student)</div>
+                            <select id="review-decline-preset" class="w-full bg-black border border-red-500/40 p-2.5 text-xs text-white outline-none">
+                                <option value="Contains inaccurate facts or wrong formulas (Misinformation)">Contains inaccurate facts or wrong formulas (Misinformation)</option>
+                                <option value="PDF content does not match submitted Class, Subject, or Chapter">PDF content does not match submitted Class, Subject, or Chapter</option>
+                                <option value="Pages are blurry, unreadable, or incomplete">Pages are blurry, unreadable, or incomplete</option>
+                                <option value="Duplicate or off-topic / promotional content">Duplicate or off-topic / promotional content</option>
+                                <option value="Custom">Other (specify below)</option>
+                            </select>
+                            <textarea id="review-decline-note" rows="2" maxlength="300" placeholder="Optional specific feedback for the student..."
+                                class="w-full bg-black border border-zinc-700 p-2.5 text-xs text-white outline-none resize-none"></textarea>
+                            <div class="flex gap-2 justify-end">
+                                <button type="button" id="review-decline-cancel-btn" class="px-3 py-2 border border-zinc-700 text-[10px] font-mono uppercase text-zinc-300">Cancel</button>
+                                <button type="button" id="review-confirm-decline-btn" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-[10px] font-black uppercase tracking-wider">Confirm Decline &amp; Delete PDF</button>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 flex flex-wrap gap-3">
+                            <button type="button" id="review-decline-toggle-btn"
+                                class="px-5 py-3.5 border border-red-500/50 text-red-400 hover:bg-red-600 hover:text-white text-[10px] font-black uppercase tracking-widest transition-all">
+                                Decline
+                            </button>
+                            <button type="submit" id="review-pass-btn"
+                                class="flex-1 py-3.5 bg-orange-500 text-black text-[10px] font-black uppercase tracking-widest hover:bg-orange-400 transition-all">
+                                Pass to Public Vault
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Approval Modal -->
+    <div id="approval-modal" class="modal-backdrop">
+        <div class="login-card p-10 w-full max-w-lg">
+            <div class="flex justify-between items-start mb-6">
+                <h2 class="text-xl font-bold tracking-tight uppercase">Approve_Material</h2>
+                <button type="button" data-close-modal="approval" class="text-zinc-500 hover:text-white transition-colors">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            
+            <form id="approval-form" class="space-y-6">
+                <div>
+                    <label class="block text-[10px] uppercase tracking-[0.3em] font-bold text-zinc-400 mb-2">Class_Folder</label>
+                    <div class="flex gap-2">
+                        <select id="modal-class" required class="flex-1 bg-zinc-900 border border-zinc-800 p-3 text-xs outline-none focus:border-orange-500">
+                            <!-- Dynamic UI -->
+                        </select>
+                        <button type="button" data-prompt-new="class" class="px-4 border border-zinc-800 hover:bg-white/5 transition-colors">
+                            <span class="material-symbols-outlined text-sm">add</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] uppercase tracking-[0.3em] font-bold text-zinc-400 mb-2">Subject</label>
+                    <div class="flex gap-2">
+                        <select id="modal-subject" required class="flex-1 bg-zinc-900 border border-zinc-800 p-3 text-xs outline-none focus:border-orange-500">
+                            <!-- Dynamic UI -->
+                        </select>
+                        <button type="button" data-prompt-new="subject" class="px-4 border border-zinc-800 hover:bg-white/5 transition-colors">
+                            <span class="material-symbols-outlined text-sm">add</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] uppercase tracking-[0.3em] font-bold text-zinc-400 mb-2">Material_Type</label>
+                    <div class="flex gap-2">
+                        <select id="modal-type" required class="flex-1 bg-zinc-900 border border-zinc-800 p-3 text-xs outline-none focus:border-orange-500">
+                            <option value="Notes">Notes</option>
+                            <option value="Practice Paper">Practice Paper</option>
+                            <option value="PYQ">Previous Year Question Paper (PYQ)</option>
+                        </select>
+                        <button type="button" data-prompt-new="type" class="px-4 border border-zinc-800 hover:bg-white/5 transition-colors">
+                            <span class="material-symbols-outlined text-sm">add</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pt-4 flex gap-4">
+                    <button type="button" data-close-modal="approval" class="flex-1 py-4 border border-zinc-800 text-[10px] font-black uppercase tracking-widest hover:bg-white/5 transition-all">Cancel</button>
+                    <button type="submit" class="flex-1 py-4 bg-orange-500 text-black text-[10px] font-black uppercase tracking-widest hover:bg-orange-400 transition-all">Confirm_Sync</button>
+                </div>
+
+                <!-- Inline Custom Category Input (#9 — replaces browser prompt()) -->
+                <div id="inline-category-panel" class="hidden border border-zinc-800 bg-zinc-900/80 p-3 space-y-2">
+                    <label id="inline-category-label" class="block text-[9px] uppercase tracking-[0.2em] text-orange-400 font-bold">Add Category</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="inline-category-input" maxlength="50" placeholder="Enter valid name (2-50 chars)"
+                            class="flex-1 bg-black border border-zinc-700 p-2 text-xs font-mono outline-none focus:border-orange-500" />
+                        <button type="button" id="inline-category-save" class="px-3 py-1 bg-orange-500 text-black text-[10px] font-black uppercase tracking-wider">Add</button>
+                        <button type="button" id="inline-category-cancel" class="px-3 py-1 border border-zinc-700 text-[10px] font-mono uppercase">Cancel</button>
+                    </div>
+                    <p id="inline-category-error" class="hidden text-[10px] text-red-400 font-mono"></p>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Rejection Modal (Simplified) -->
+    <div id="rejection-modal" class="modal-backdrop">
+        <div class="login-card p-10 w-full max-w-md">
+            <h2 class="text-xl font-bold tracking-tight uppercase mb-4 text-red-500">Confirm_Rejection</h2>
+            <p class="text-zinc-500 text-sm mb-6">This action will mark the material as rejected and notify the user. Are you sure?</p>
+            <div class="flex gap-4">
+                <button type="button" data-close-modal="rejection" class="flex-1 py-4 border border-zinc-800 text-[10px] font-black uppercase tracking-widest hover:bg-white/5 transition-all">Abort</button>
+                <button type="button" id="confirm-reject-btn" class="flex-1 py-4 bg-red-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-red-500 transition-all">Confirm_Reject</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Metadata Modal -->
+    <div id="edit-modal" class="modal-backdrop">
+        <div class="login-card p-10 w-full max-w-lg">
+            <div class="flex justify-between items-start mb-6">
+                <div>
+                    <h2 class="text-xl font-bold tracking-tight uppercase">Edit_Registry_Data</h2>
+                    <p class="text-[10px] text-zinc-500 font-mono mt-1" id="edit-material-id">ID: --</p>
+                </div>
+                <button type="button" data-close-modal="edit" class="text-zinc-500 hover:text-white transition-colors">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            
+            <form id="edit-metadata-form" class="space-y-4">
+                <div>
+                    <label class="block text-[9px] uppercase tracking-[0.3em] font-bold text-zinc-500 mb-1">Display_Title</label>
+                    <input type="text" id="edit-title" required class="w-full bg-zinc-900 border border-zinc-800 p-3 text-xs outline-none focus:border-orange-500" />
+                </div>
+
+                <div>
+                    <label class="block text-[9px] uppercase tracking-[0.3em] font-bold text-zinc-500 mb-1">Description_String</label>
+                    <textarea id="edit-description" rows="3" class="w-full bg-zinc-900 border border-zinc-800 p-3 text-xs outline-none focus:border-orange-500"></textarea>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[9px] uppercase tracking-[0.3em] font-bold text-zinc-500 mb-1">Class_Grade</label>
+                        <input type="text" id="edit-class" class="w-full bg-zinc-900 border border-zinc-800 p-3 text-xs outline-none focus:border-orange-500" />
+                    </div>
+                    <div>
+                        <label class="block text-[9px] uppercase tracking-[0.3em] font-bold text-zinc-500 mb-1">Subject_Vector</label>
+                        <input type="text" id="edit-subject" class="w-full bg-zinc-900 border border-zinc-800 p-3 text-xs outline-none focus:border-orange-500" />
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[9px] uppercase tracking-[0.3em] font-bold text-zinc-500 mb-1">Material_Type</label>
+                    <select id="edit-type" class="w-full bg-zinc-900 border border-zinc-800 p-3 text-xs outline-none focus:border-orange-500">
+                        <option value="Notes">Notes</option>
+                        <option value="Practice Paper">Practice Paper</option>
+                        <option value="PYQ">Previous Year Question Paper (PYQ)</option>
+                    </select>
+                </div>
+
+                <div class="pt-4 flex gap-4">
+                    <button type="button" data-close-modal="edit" class="flex-1 py-4 border border-zinc-800 text-[10px] font-black uppercase tracking-widest hover:bg-white/5 transition-all">Cancel</button>
+                    <button type="submit" class="flex-1 py-4 bg-orange-500 text-black text-[10px] font-black uppercase tracking-widest hover:bg-orange-400 transition-all">Update_Registry</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module" src="/js/admin-dashboard.js"></script>
+</body>
+</html>

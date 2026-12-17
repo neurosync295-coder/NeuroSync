@@ -107,7 +107,27 @@ npm run build        # Use npm.cmd run build if PowerShell script execution poli
 npm run deploy       # Deploys dist/ via wrangler deploy
 ```
 
-### 3. Supabase SQL Migrations
+### 3. Supabase CLI Access (from Claude Code)
+
+The Supabase CLI v3.6.0 is installed at `~/.local/bin/supabase`.
+
+```bash
+# View database tables and schema
+~/.local/bin/supabase db remote list
+
+# Deploy migrations
+~/.local/bin/supabase db push
+
+# Deploy edge functions
+~/.local/bin/supabase functions deploy award-badge
+~/.local/bin/supabase functions deploy chat
+~/.local/bin/supabase functions deploy rate-limit-check
+~/.local/bin/supabase functions deploy review-material
+```
+
+**Note:** Create `.env` from `.env.example` with your `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `ADMIN_USER_ID` for CLI operations.
+
+### 5. Supabase SQL Migrations
 Apply SQL scripts in the Supabase SQL Editor as needed:
 
 | Script | Purpose |
@@ -118,7 +138,7 @@ Apply SQL scripts in the Supabase SQL Editor as needed:
 | `supabase/cleanup_legacy_vault.sql` | Read-only audit + idempotent cleanup for empty `"Archive Initialization"` rows and orphaned legacy PDF rows missing from Storage. |
 | `supabase/security_hardening_v2.sql` | Rate-limit lockdown and server-verified `add_points()` XP enforcement. |
 
-### 4. Vault Seeding Scripts
+### 6. Vault Seeding Scripts
 All Python seeders accept `SUPABASE_SERVICE_ROLE_KEY` from the environment (and `scripts/seed_interactive_vault.py` automatically loads `.env`):
 ```powershell
 # Preview interactive quizzes & flashcard decks without writing to Supabase

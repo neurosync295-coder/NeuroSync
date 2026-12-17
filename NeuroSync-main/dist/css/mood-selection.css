@@ -1,0 +1,826 @@
+/* ==========================================================================
+   NEUROSYNC | OBSIDIAN STREAM | MOOD TELEMETRY
+   Cleaned, deduplicated & mobile-first redesign
+   ========================================================================== */
+
+/* ── Design Tokens ───────────────────────────────────────────────── */
+:root {
+    --signal:       #F97316;   /* NeuroSync Signal Orange */
+    --signal-dim:   rgba(249, 115, 22, 0.12);
+    --signal-glow:  rgba(249, 115, 22, 0.35);
+    --active:       #2ECC71;   /* Emerald Sync / online indicator */
+    --obsidian:     #0D0D0E;
+    --raw:          #1E1E20;
+    --graphite:     #161618;
+    --border-dim:   rgba(255, 255, 255, 0.06);
+    --text-dim:     rgba(255, 255, 255, 0.4);
+    --text-mid:     rgba(255, 255, 255, 0.7);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   1. MAIN LAYOUT
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Full-height layout, respects top navbar height (64px) */
+.mood-main-layout {
+    display: flex;
+    height: calc(100vh - 64px);
+    overflow: hidden;
+    position: relative;
+    background: var(--obsidian);
+    /* Push right of the side-menu on desktop */
+    margin-left: 0;
+    padding-top: 0;
+}
+
+/* On desktop (lg+), push left of side-menu — sidemenu is 256px wide */
+@media (min-width: 1024px) {
+    .mood-main-layout {
+        margin-left: 0; /* Sidemenu is fixed, not taking flow space */
+        padding-top: 0;
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   2. HISTORY SIDEBAR
+   ══════════════════════════════════════════════════════════════════ */
+
+.mood-sidebar {
+    width: 280px;
+    min-width: 280px;
+    display: flex;
+    flex-direction: column;
+    background: var(--raw);
+    border-right: 1px solid var(--border-dim);
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 30;
+}
+
+/* Mobile: slide-in from left */
+@media (max-width: 1023px) {
+    .mood-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100%;
+        width: 288px;
+        transform: translateX(-100%);
+        box-shadow: 8px 0 32px rgba(0, 0, 0, 0.6);
+        z-index: 45;
+    }
+
+    .mood-sidebar--open {
+        transform: translateX(0);
+    }
+}
+
+/* Sidebar overlay (mobile tap-to-close) */
+.mood-sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(2px);
+    z-index: 40;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.mood-sidebar-overlay--visible {
+    opacity: 1;
+}
+
+@media (max-width: 1023px) {
+    .mood-sidebar-overlay {
+        display: block;
+        pointer-events: none;
+    }
+
+    .mood-sidebar-overlay--visible {
+        pointer-events: auto;
+    }
+}
+
+/* Sidebar header */
+.mood-sidebar-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-dim);
+    background: var(--obsidian);
+    flex-shrink: 0;
+}
+
+/* Streak card */
+.mood-streak-card {
+    background: var(--obsidian);
+    border: 1px solid var(--border-dim);
+    transition: border-color 0.2s ease;
+}
+
+.mood-streak-card:hover {
+    border-color: rgba(249, 115, 22, 0.3);
+}
+
+/* Close button (mobile only) */
+.mood-sidebar-close-btn {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid var(--border-dim);
+    color: var(--text-dim);
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+}
+
+.mood-sidebar-close-btn:hover {
+    border-color: var(--signal);
+    color: var(--signal);
+}
+
+/* ── Floating sidebar toggle button (mobile, bottom-left area) ── */
+.mood-sidebar-toggle-btn {
+    display: none;
+    position: fixed;
+    bottom: 80px; /* above bottom nav */
+    left: 16px;
+    z-index: 35;
+    width: 44px;
+    height: 44px;
+    background: rgba(13, 13, 14, 0.9);
+    border: 1px solid rgba(249, 115, 22, 0.3);
+    border-radius: 8px;
+    color: var(--text-mid);
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    transition: border-color 0.2s, color 0.2s;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.mood-sidebar-toggle-btn:active {
+    border-color: var(--signal);
+    color: var(--signal);
+}
+
+@media (max-width: 1023px) {
+    .mood-sidebar-toggle-btn {
+        display: flex;
+    }
+}
+
+/* ── Inline history button (inside HUD header on mobile) ── */
+.mood-history-inline-btn {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid var(--border-dim);
+    color: var(--text-dim);
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+}
+
+.mood-history-inline-btn:hover {
+    border-color: var(--signal);
+    color: var(--signal);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   3. CHAT SECTION
+   ══════════════════════════════════════════════════════════════════ */
+
+.mood-chat-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: var(--obsidian);
+    overflow: hidden;
+    min-width: 0; /* prevent flex overflow */
+}
+
+/* HUD Header */
+.mood-hud-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border-dim);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    backdrop-filter: blur(20px);
+    background: rgba(13, 13, 14, 0.85);
+    flex-shrink: 0;
+}
+
+/* Chat Window */
+.mood-chat-window {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    /* Subtle grid scan-line effect */
+    background-image:
+        linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+    position: relative;
+}
+
+/* Scan line overlay */
+.mood-chat-window::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.04) 2px,
+        rgba(0, 0, 0, 0.04) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.4;
+}
+
+/* Input Protocol Zone */
+.mood-input-protocol {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border-dim);
+    background: rgba(22, 22, 24, 0.7);
+    backdrop-filter: blur(20px);
+    flex-shrink: 0;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   4. TELEMETRY LABELS
+   ══════════════════════════════════════════════════════════════════ */
+
+.telemetry-label {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: var(--signal);
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   5. MESSAGE BUBBLES
+   ══════════════════════════════════════════════════════════════════ */
+
+.msg-wrap {
+    display: flex;
+    margin-bottom: 20px;
+    max-width: 85%;
+    position: relative;
+    z-index: 2;
+}
+
+.role-bot  { align-self: flex-start; }
+.role-user { align-self: flex-end; flex-direction: row-reverse; }
+
+.msg-bubble {
+    padding: 12px 16px;
+    font-size: 13px;
+    line-height: 1.65;
+    position: relative;
+    transition: all 0.3s ease;
+}
+
+.bot-bubble {
+    background: var(--raw);
+    border-left: 2px solid var(--signal);
+    color: rgba(255, 255, 255, 0.9);
+    border-radius: 0 6px 6px 0;
+}
+
+.user-bubble {
+    background: rgba(249, 115, 22, 0.08);
+    border-right: 2px solid var(--signal);
+    border: 1px solid rgba(249, 115, 22, 0.2);
+    border-right: 2px solid var(--signal);
+    color: rgba(255, 255, 255, 0.85);
+    border-radius: 6px 0 0 6px;
+}
+
+.bot-avatar-mini {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    background: var(--signal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 10px;
+    flex-shrink: 0;
+    align-self: flex-start;
+    margin-top: 2px;
+}
+
+/* Message slide-in animation */
+.msg-anim {
+    animation: slideInHUD 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    opacity: 0;
+}
+
+@keyframes slideInHUD {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   6. MOOD BUTTONS (Sensor Array)
+   ══════════════════════════════════════════════════════════════════ */
+
+.mood-btn {
+    background: transparent;
+    border: 1px solid var(--border-dim);
+    color: var(--text-dim);
+    padding: 8px 6px;
+    text-transform: uppercase;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    font-family: 'Space Grotesk', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    min-height: 56px; /* touch target */
+    -webkit-tap-highlight-color: transparent;
+    border-radius: 2px;
+}
+
+.mood-btn span {
+    font-size: 18px;
+    filter: grayscale(1);
+    opacity: 0.5;
+    transition: inherit;
+    line-height: 1;
+}
+
+.mood-btn:hover {
+    border-color: var(--signal);
+    color: rgba(255, 255, 255, 0.9);
+    background: var(--signal-dim);
+    transform: translateY(-2px);
+}
+
+.mood-btn:hover span {
+    filter: grayscale(0);
+    opacity: 1;
+}
+
+.mood-btn:active {
+    transform: scale(0.95);
+}
+
+.mood-btn.selected {
+    background: var(--signal);
+    color: #000;
+    border-color: var(--signal);
+    box-shadow: 0 0 16px var(--signal-glow);
+}
+
+.mood-btn.selected span {
+    filter: grayscale(0);
+    opacity: 1;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   7. CATEGORY FILTERS
+   ══════════════════════════════════════════════════════════════════ */
+
+.cat-filter {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-dim);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    font-family: 'Space Grotesk', sans-serif;
+    padding: 4px 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+    min-height: 32px;
+    text-transform: uppercase;
+}
+
+.cat-filter.active {
+    color: #fff;
+    border-bottom-color: var(--signal);
+}
+
+.cat-filter:hover {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   8. QUICK REPLY CHIPS
+   ══════════════════════════════════════════════════════════════════ */
+
+.tactical-chip {
+    padding: 6px 16px;
+    background: transparent;
+    border: 1px solid var(--signal);
+    color: var(--signal);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-family: 'Space Grotesk', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border-radius: 2px;
+    min-height: 36px;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.tactical-chip:hover {
+    background: var(--signal);
+    color: #000;
+}
+
+.tactical-chip:active {
+    transform: scale(0.97);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   9. BUTTONS
+   ══════════════════════════════════════════════════════════════════ */
+
+.obsidian-button {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.7);
+    font-weight: 700;
+    font-family: 'Space Grotesk', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border-radius: 2px;
+    min-height: 40px;
+}
+
+.obsidian-button:hover {
+    border-color: var(--signal);
+    color: var(--signal);
+    background: var(--signal-dim);
+}
+
+.obsidian-button-primary {
+    background: var(--signal);
+    border: none;
+    color: #000;
+    font-weight: 800;
+    font-family: 'Space Grotesk', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border-radius: 2px;
+    min-height: 44px;
+    min-width: 52px;
+}
+
+.obsidian-button-primary:hover {
+    transform: scale(1.02);
+    box-shadow: 0 0 20px var(--signal-glow);
+}
+
+.obsidian-button-primary:active {
+    transform: scale(0.97);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   10. TYPING INDICATOR
+   ══════════════════════════════════════════════════════════════════ */
+
+.typing-indicator {
+    display: flex;
+    gap: 4px;
+    padding: 8px 12px;
+    align-items: center;
+}
+
+.tactical-dot {
+    width: 4px;
+    height: 4px;
+    background: var(--signal);
+    border-radius: 50%;
+    animation: typingBlink 1s infinite alternate;
+    display: inline-block;
+}
+
+.tactical-dot:nth-child(2) { animation-delay: 0.2s; }
+.tactical-dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes typingBlink {
+    from { opacity: 0.2; transform: scale(0.8); }
+    to   { opacity: 1;   transform: scale(1.2); }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   11. HISTORY ITEMS (Sidebar)
+   ══════════════════════════════════════════════════════════════════ */
+
+.history-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-dim);
+    transition: all 0.2s ease;
+    cursor: pointer;
+    border-radius: 2px;
+}
+
+.history-item:hover {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(249, 115, 22, 0.3);
+}
+
+.history-emoji {
+    font-size: 18px;
+    filter: grayscale(1);
+    opacity: 0.5;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+}
+
+.history-item:hover .history-emoji {
+    filter: grayscale(0);
+    opacity: 1;
+}
+
+.history-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.history-mood {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0 0 2px 0;
+    color: rgba(255, 255, 255, 0.85);
+    font-family: 'Space Grotesk', sans-serif;
+}
+
+.history-timestamp {
+    font-size: 9px;
+    color: var(--text-dim);
+    margin: 0;
+    font-family: 'Space Grotesk', monospace;
+    letter-spacing: 0.05em;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   12. CUSTOM SCROLLBAR
+   ══════════════════════════════════════════════════════════════════ */
+
+.custom-scroll::-webkit-scrollbar        { width: 3px; }
+.custom-scroll::-webkit-scrollbar-track  { background: transparent; }
+.custom-scroll::-webkit-scrollbar-thumb  { background: rgba(249, 115, 22, 0.4); border-radius: 2px; }
+.custom-scroll::-webkit-scrollbar-thumb:hover { background: var(--signal); }
+
+/* ══════════════════════════════════════════════════════════════════
+   13. FORM INPUT
+   ══════════════════════════════════════════════════════════════════ */
+
+#chat-input {
+    font-size: 14px; /* iOS auto-zoom prevention: must be ≥16px on mobile (overridden below) */
+    min-height: 48px;
+    color: rgba(255, 255, 255, 0.9);
+    caret-color: var(--signal);
+}
+
+#chat-input::placeholder {
+    color: rgba(255, 255, 255, 0.2);
+    font-family: 'Space Grotesk', monospace;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+}
+
+#chat-input:focus {
+    border-color: var(--signal) !important;
+    box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.2);
+}
+
+/* Search input */
+#history-search {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.8);
+    min-height: 36px;
+}
+
+#history-search::placeholder {
+    font-family: 'Space Grotesk', monospace;
+    letter-spacing: 0.1em;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   14. MOBILE RESPONSIVE OVERRIDES (≤768px)
+   ══════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 768px) {
+    /* Layout: full width on mobile (no side offset) */
+    .mood-main-layout {
+        height: calc(100vh - 64px);
+        /* bottom nav adds extra padding via mobile-optimizations.css */
+    }
+
+    /* Chat window padding tighter on small screens */
+    .mood-chat-window {
+        padding: 16px 14px;
+    }
+
+    /* Input protocol: tighter */
+    .mood-input-protocol {
+        padding: 12px 14px;
+    }
+
+    /* HUD Header */
+    .mood-hud-header {
+        padding: 10px 14px;
+    }
+
+    /* Mood grid: 4 columns on mobile */
+    #mood-grid {
+        grid-template-columns: repeat(4, 1fr) !important;
+        gap: 6px !important;
+        max-height: 160px !important;
+    }
+
+    /* Mood button: tighter on mobile */
+    .mood-btn {
+        font-size: 8px;
+        padding: 6px 4px;
+        min-height: 52px;
+        gap: 4px;
+    }
+
+    .mood-btn span {
+        font-size: 16px;
+    }
+
+    /* Chat form: wrap on very small */
+    #chat-form {
+        gap: 8px;
+    }
+
+    /* Input font size ≥16px prevents iOS auto-zoom */
+    #chat-input {
+        font-size: 16px !important;
+        padding: 12px 14px !important;
+        min-height: 48px;
+    }
+
+    /* Send button */
+    .obsidian-button-primary {
+        min-width: 48px;
+        padding: 12px 14px;
+    }
+
+    /* Message bubbles: wider on mobile */
+    .msg-wrap {
+        max-width: 95%;
+    }
+
+    .msg-bubble {
+        font-size: 13px;
+        padding: 10px 14px;
+    }
+
+    /* REBOOT button: smaller text */
+    .obsidian-button {
+        font-size: 9px;
+        padding: 8px 12px;
+    }
+
+    /* Reset button label hidden on mobile, show icon-only */
+    #reset-uplink::after {
+        content: attr(data-label-short);
+    }
+}
+
+@media (max-width: 480px) {
+    /* Mood grid: 3 columns on very small */
+    #mood-grid {
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 5px !important;
+        max-height: 200px !important;
+    }
+
+    .mood-btn {
+        font-size: 7.5px;
+        padding: 6px 2px;
+        min-height: 50px;
+    }
+
+    .mood-btn span {
+        font-size: 15px;
+    }
+
+    .mood-chat-window {
+        padding: 12px 10px;
+    }
+
+    .mood-input-protocol {
+        padding: 10px 10px;
+    }
+
+    .mood-hud-header {
+        padding: 8px 10px;
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   15. TOUCH DEVICE OVERRIDES (no hover effects on touch)
+   ══════════════════════════════════════════════════════════════════ */
+
+@media (hover: none) and (pointer: coarse) {
+    .mood-btn:hover {
+        transform: none;
+        background: transparent;
+        border-color: var(--border-dim);
+        color: var(--text-dim);
+    }
+
+    .mood-btn:hover span {
+        filter: grayscale(1);
+        opacity: 0.5;
+    }
+
+    .mood-btn:active {
+        transform: scale(0.94);
+        background: var(--signal-dim);
+        border-color: rgba(249, 115, 22, 0.4);
+    }
+
+    .history-item:hover {
+        background: rgba(255, 255, 255, 0.02);
+        border-color: var(--border-dim);
+    }
+
+    .history-item:active {
+        background: rgba(255, 255, 255, 0.05);
+        border-color: rgba(249, 115, 22, 0.3);
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   16. ACCESSIBILITY
+   ══════════════════════════════════════════════════════════════════ */
+
+@media (prefers-reduced-motion: reduce) {
+    .msg-anim,
+    .mood-btn,
+    .history-item,
+    .tactical-dot {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .msg-anim {
+        opacity: 1 !important;
+    }
+}
+
+/* Focus rings for keyboard nav */
+.mood-btn:focus-visible,
+.cat-filter:focus-visible,
+.tactical-chip:focus-visible,
+.obsidian-button:focus-visible,
+.obsidian-button-primary:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   17. UTILITY: Prevent horizontal scroll
+   ══════════════════════════════════════════════════════════════════ */
+
+* { box-sizing: border-box; }
+
+body {
+    overflow-x: hidden;
+    max-width: 100vw;
+}

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://wpluzesjitwmklpwvqlv.supabase.co https://res.cloudinary.com https://*.googleusercontent.com; connect-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co wss://wpluzesjitwmklpwvqlv.supabase.co; frame-src 'self' https://wpluzesjitwmklpwvqlv.supabase.co blob:; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <title>Study Library | NeuroSync</title>
+
+    <!-- Custom Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;700;900&family=Space+Grotesk:wght@300;400;700&display=swap"
+        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+
+    <!-- Tailwind CSS -->
+    <link rel="stylesheet" href="/css/tailwind.css" />
+
+    <!-- Custom CSS Base -->
+    <link rel="stylesheet" href="/css/global.css">
+    <link rel="stylesheet" href="/css/mobile-optimizations.css">
+    <script src="/js/sidemenu.js"></script>
+    <script src="/js/theme.js"></script>
+    <script src="/js/navbar-component.js"></script>
+    <script type="module" src="/js/auth-guard.js"></script>
+    <style>
+        :root {
+            --bg-obsidian: var(--bg-primary);
+            --text-primary: var(--text-primary);
+            --accent-signal: var(--accent-signal);
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        .serif-display {
+            font-family: 'Instrument Serif', serif;
+        }
+
+        .font-mono {
+            font-family: 'Space Grotesk', monospace;
+        }
+
+        .asymmetric-tension {
+            margin-left: 8%;
+        }
+
+        @media (max-width: 1024px) {
+            .asymmetric-tension {
+                margin-left: 0;
+            }
+        }
+
+        /* Brutalist Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-primary);
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-signal);
+        }
+
+        .flicker-text:hover {
+            animation: flicker 0.2s infinite;
+        }
+
+        @keyframes flicker {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.8;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+    </style>
+
+    <!-- Scripts -->
+
+    <script type="module" src="/js/study-library-page.js"></script>
+</head>
+
+<body class="bg-primary text-primary selection:bg-[var(--accent-signal)] selection:text-slate-950">
+    <div id="side-menu-container"></div>
+    <div id="universal-navbar-container"></div>
+
+    <div class="flex">
+        <main class="flex-1 transition-all duration-300 w-full" id="main-content">
+
+            <!-- Vault Header -->
+            <div class="w-full border-b border-[var(--border-primary)] pt-32 pb-24 px-6 lg:px-12 relative bg-[var(--bg-secondary)]">
+                <!-- Architectural Branding -->
+                <div
+                    class="absolute top-0 right-0 p-12 text-[9px] font-black uppercase tracking-[0.6em] text-muted opacity-40 hidden lg:block">
+                    PRO_INTEL_ARCHIVE // 0x4E2
+                </div>
+
+                <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-end justify-between gap-16">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-4 mb-8">
+                            <span class="h-px w-12 bg-accent"></span>
+                            <span
+                                class="text-accent font-black tracking-[0.5em] uppercase text-[10px]">VAULT_INDEX_01</span>
+                        </div>
+                        <h1
+                            class="text-[clamp(4.5rem,14vw,11rem)] serif-display leading-[0.82] italic font-normal tracking-tighter">
+                            Study <br> <span class="not-italic text-primary">Archives.</span>
+                        </h1>
+                    </div>
+
+                    <!-- System Diagnostics -->
+                    <div
+                        class="w-full lg:w-64 text-left lg:text-right flex flex-row lg:flex-col justify-between gap-6 border-l lg:border-l-0 lg:border-r border-primary lg:pr-8 pl-8 lg:pl-0">
+                        <div>
+                            <div class="text-[9px] font-black uppercase tracking-widest text-muted mb-2">Sync_Status
+                            </div>
+                            <div
+                                class="text-xs font-bold text-accent font-mono flex items-center lg:justify-end gap-2">
+                                <span class="w-1.5 h-1.5 bg-accent animate-pulse"></span>
+                                ARCHIVING
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] font-black uppercase tracking-widest text-muted mb-2">Network_Load
+                            </div>
+                            <div class="text-xs font-bold font-mono text-primary tracking-tighter uppercase">0x8F //
+                                STABLE</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-full max-w-7xl mx-auto py-24 px-6 lg:px-12 asymmetric-tension">
+
+                <!-- Query / Search Section -->
+                <div class="mb-32 relative">
+                    <!-- Dynamic Breadcrumbs -->
+                    <div id="breadcrumbs-container" class="mb-12 flex flex-wrap items-center gap-4 text-xs font-mono uppercase tracking-[0.2em] text-muted">
+                        <!-- Dynamic breadcrumbs will be injected here -->
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-start">
+                        <div class="lg:col-span-8 group">
+                            <label for="search-input"
+                                class="block text-[9px] tracking-[0.8em] font-black uppercase text-accent mb-8 italic">Query_Vault_Database</label>
+                            <input type="text" id="search-input" placeholder="INITIATE SEARCH..."
+                                class="w-full bg-transparent border-b-4 border-primary text-5xl lg:text-7xl font-black text-primary placeholder:text-secondary/20 focus:border-accent outline-none transition-all rounded-none serif-display p-0 pb-6 uppercase">
+                            <div class="mt-4 flex gap-4 overflow-x-auto pb-4 no-scrollbar">
+                                <span class="text-[10px] text-muted font-mono whitespace-nowrap">PARAMS: [SUBJECT, CLASS, AUTHOR, FOLDER]</span>
+                            </div>
+                        </div>
+
+                        <!-- Filter & Topology Matrix -->
+                        <div class="lg:col-span-4 flex flex-col gap-12 lg:items-end">
+                            <div class="flex flex-row justify-between w-full lg:justify-end gap-12 items-start">
+                                <div class="flex flex-col gap-4 items-start lg:items-end">
+                                    <div class="text-[9px] tracking-[0.5em] font-black uppercase text-muted text-[10px]">Topology</div>
+                                    <div class="flex gap-2">
+                                        <button type="button" id="view-toggle-grid"
+                                            class="p-4 border-2 border-accent text-slate-950 bg-accent transition-all font-black"
+                                            title="Grid Topology">
+                                            <span class="material-symbols-outlined text-base block">grid_view</span>
+                                        </button>
+                                        <button type="button" id="view-toggle-list"
+                                            class="p-4 border-2 border-primary text-primary bg-transparent transition-all font-black"
+                                            title="List Topology">
+                                            <span class="material-symbols-outlined text-base block">list</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col gap-4 items-start lg:items-end">
+                                    <div class="text-[9px] tracking-[0.5em] font-black uppercase text-muted text-[10px]">Navigation</div>
+                                    <button type="button" id="back-button"
+                                        class="px-6 py-3 border-2 border-primary text-[10px] font-black uppercase tracking-widest transition-all bg-transparent text-primary hover:bg-accent hover:text-slate-950 hover:border-accent disabled:opacity-30 disabled:pointer-events-none flex items-center gap-2 cursor-pointer" disabled>
+                                        <span class="material-symbols-outlined text-sm">arrow_upward</span>
+                                        UP_LEVEL
+                                    </button>
+                                </div>
+                            </div>
+                            <a href="upload-material.html"
+                                class="mt-4 px-8 py-3 bg-accent text-slate-950 text-[10px] font-black uppercase tracking-[0.2em] hover:bg-secondary hover:text-accent border border-accent transition-all flex items-center gap-3 w-full lg:w-auto justify-center">
+                                <span class="material-symbols-outlined text-sm">add</span>
+                                Add_Fragment
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Architectural Grid for Materials -->
+                <div class="relative">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-12">
+                        <div class="flex items-center gap-6">
+                            <div class="h-[2px] w-24 bg-accent"></div>
+                            <h2 class="text-xs font-black uppercase tracking-[0.6em] text-secondary italic">ARCHIVE_STREAM</h2>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 text-[10px] font-mono uppercase tracking-widest text-secondary">
+                            <span id="vault-bookmarked-stat" class="px-3 py-1.5 border border-primary bg-secondary">BOOKMARKED: 0</span>
+                            <span id="vault-revised-stat" class="px-3 py-1.5 border border-primary bg-secondary">REVISED: 0</span>
+                        </div>
+                    </div>
+
+                    <!-- Format & Study Progress Filter Bar -->
+                    <div id="vault-filter-bar" class="flex flex-wrap gap-3 mb-12" role="tablist" aria-label="Study material filters">
+                        <button type="button" data-vault-filter="all"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-accent bg-accent text-slate-950 text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            ALL_ARCHIVE
+                        </button>
+                        <button type="button" data-vault-filter="pdf"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-primary bg-transparent text-primary hover:border-accent text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            PDF_NOTES
+                        </button>
+                        <button type="button" data-vault-filter="quiz"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-primary bg-transparent text-primary hover:border-accent text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            QUIZZES
+                        </button>
+                        <button type="button" data-vault-filter="flashcards"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-primary bg-transparent text-primary hover:border-accent text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            FLASHCARDS
+                        </button>
+                        <button type="button" data-vault-filter="bookmarked"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-primary bg-transparent text-primary hover:border-accent text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            BOOKMARKED
+                        </button>
+                        <button type="button" data-vault-filter="revised"
+                            class="vault-filter-btn px-5 py-2.5 border-2 border-primary bg-transparent text-primary hover:border-accent text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer">
+                            REVISED
+                        </button>
+                    </div>
+
+                    <!-- Dynamic Directory/File Explorer Container -->
+                    <div id="materials-container"
+                        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-24 gap-x-12 transition-all duration-500 ease-in-out opacity-100 transform translate-y-0">
+                        <!-- Dynamic Injection of Folders and Files -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Brutalist Footer Footer -->
+            <footer class="mt-40 border-t border-[var(--border-primary)] py-20 px-6 lg:px-12 bg-[var(--bg-secondary)]">
+                <div class="max-w-7xl mx-auto flex flex-col lg:flex-row justify-between items-start gap-12">
+                    <div class="serif-display text-4xl italic text-[var(--text-muted)]">
+                        NeuroSync. <br> <span class="not-italic">Vault.</span>
+                    </div>
+                    <div class="text-[9px] font-mono text-[var(--text-secondary)] leading-loose uppercase tracking-widest">
+                        System_Time: <span id="sys-time">2026.03.06 // 14:15:32</span> <br>
+                        Location: [REGION_ASIA_SOUTH_01] <br>
+                        Security: [LEVEL_ALPHA_ENCRYPTED]
+                    </div>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <div id="vault-modal-root"></div>
+    <script type="module" src="/js/study-library.js"></script>
+</body>
+
+</html>
