@@ -4,6 +4,17 @@ import { validate, validateFile, firstError, getFriendlyErrorMessage } from '/js
 import { escapeHtml, isSafeProfilePhotoUrl, isSafeSupabaseUrl, showBrutalistToast, syncServerClock, getServerNowMs } from '/js/utils.js';
 import { ALL_BADGES, getBadgeIconByType } from '/js/rewards.js';
 import { registerRealtimeChannel } from '/js/auth-guard.js';
+import {
+  initializeMyKeys,
+  getOrCreateConversationKey,
+  encryptMessage,
+  decryptMessage,
+  encryptFile,
+  decryptFile,
+  incrementConversationIV,
+  uint8ArrayToBase64,
+  base64ToUint8Array
+} from '/js/crypto.js';
 
 // Social Sync state variables
 let myProfile = null;
@@ -328,7 +339,15 @@ async function initSocialPage() {
     const myUidDisplay = document.getElementById('my-uid-display');
     if (myUidDisplay) myUidDisplay.textContent = myProfile.uid || '------';
 
-    // 3. Setup UI listeners, realtime subscription, and default tab immediately
+    // 3. Initialize E2E encryption keys
+    try {
+      await initializeMyKeys();
+      console.log('[Crypto] E2E keys initialized');
+    } catch (cryptoErr) {
+      console.error('[Crypto] Key initialization failed:', cryptoErr);
+    }
+
+    // 4. Setup UI listeners, realtime subscription, and default tab immediately
     setupTabListeners();
     setupActionListeners();
     setupRealtimeNotifications(user.id);
@@ -1374,6 +1393,18 @@ async function establishChatConnection(friendId, friendProfile) {
   activeChatFriendId = friendId;
   activeChatFriendProfile = friendProfile;
 
+  // Initialize E2E encryption for this conversation
+  try {
+    const conv = await getOrCreateConversationKey(myProfile.id, friendId, supabase);
+    window.activeConversationKey = conv.key;
+    window.activeConversationIV = conv.iv;
+    window.activeConversationId = conv.conversationId;
+    console.log('[Crypto] Conversation key established for', friendId);
+  } catch (cryptoErr) {
+    console.error('[Crypto] Failed to establish conversation key:', cryptoErr);
+    showBrutalistToast('Encryption setup failed. Chat may be unencrypted.', 'error');
+  }
+
   // Highlight active button via data attribute without re-fetching friend list (#32)
   const buttons = document.querySelectorAll('#chat-friends-list button');
   buttons.forEach(btn => {
@@ -1444,9 +1475,21 @@ async function loadChatMessageHistory(friendId, loadMore = false) {
   const from = chatHistoryPage * CHAT_PAGE_SIZE;
 
   try {
+    // Ensure conversation key exists
+    if (!window.activeConversationKey) {
+      try {
+        const conv = await getOrCreateConversationKey(myProfile.id, friendId, supabase);
+        window.activeConversationKey = conv.key;
+        window.activeConversationIV = conv.iv;
+        window.activeConversationId = conv.conversationId;
+      } catch (cryptoErr) {
+        console.error('[Crypto] Failed to establish conversation key:', cryptoErr);
+      }
+    }
+
     const { data: messages, error } = await supabase
       .from('chat_messages')
-      .select('id, sender_id, receiver_id, content, type, file_url, is_read, created_at')
+      .select('id, sender_id, receiver_id, content, type, file_url, encrypted_file_key, conversation_id, is_read, created_at')
       .or(`and(sender_id.eq.${myProfile.id},receiver_id.eq.${friendId}),and(sender_id.eq.${friendId},receiver_id.eq.${myProfile.id})`)
       .order('created_at', { ascending: false })
       .range(from, from + CHAT_PAGE_SIZE - 1);
@@ -1463,7 +1506,21 @@ async function loadChatMessageHistory(friendId, loadMore = false) {
       updateTabBadges().catch(err => console.warn('Badge update error:', err));
     }
 
-    const ordered = [...(messages || [])].reverse();
+    // Decrypt messages
+    const decryptedMessages = await Promise.all((messages || []).map(async (msg) => {
+      let decryptedContent = msg.content;
+      if (window.activeConversationKey && msg.content) {
+        try {
+          decryptedContent = await decryptMessage(msg.content, window.activeConversationKey);
+        } catch (decErr) {
+          console.warn('[Crypto] Failed to decrypt message:', decErr);
+          decryptedContent = '[Encrypted - decryption failed]';
+        }
+      }
+      return { ...msg, content: decryptedContent };
+    }));
+
+    const ordered = [...decryptedMessages].reverse();
 
     if (!loadMore) {
       container.innerHTML = '';
@@ -1627,9 +1684,21 @@ function setupChatRealtimeSubscription(friendId) {
       schema: 'public',
       table: 'chat_messages',
       filter: `sender_id=eq.${friendId}`
-    }, (payload) => {
+    }, async (payload) => {
       if (activeChatFriendId === friendId) {
-        appendChatBubble(payload.new, true);
+        let decryptedMsg = payload.new;
+        if (window.activeConversationKey && payload.new.content) {
+          try {
+            decryptedMsg = {
+              ...payload.new,
+              content: await decryptMessage(payload.new.content, window.activeConversationKey)
+            };
+          } catch (decErr) {
+            console.warn('[Crypto] Failed to decrypt real-time message:', decErr);
+            decryptedMsg = { ...payload.new, content: '[Encrypted - decryption failed]' };
+          }
+        }
+        appendChatBubble(decryptedMsg, true);
         supabase.rpc('mark_chat_messages_read', { p_friend_id: friendId }).then();
       }
     })
@@ -1706,6 +1775,20 @@ async function transmitChatMessage(text) {
     return;
   }
 
+  // Ensure conversation key exists
+  if (!window.activeConversationKey) {
+    try {
+      const conv = await getOrCreateConversationKey(myId, friendId, supabase);
+      window.activeConversationKey = conv.key;
+      window.activeConversationIV = conv.iv;
+      window.activeConversationId = conv.conversationId;
+    } catch (cryptoErr) {
+      console.error('[Crypto] Failed to establish conversation key:', cryptoErr);
+      showBrutalistToast('Encryption setup failed. Cannot send message.', 'error');
+      return;
+    }
+  }
+
   // Block send if friend's Focus Shield is active before uploading or inserting
   const liveShield = isFocusShieldActive(activeFriendFocusStatus)
     ? activeFriendFocusStatus
@@ -1734,6 +1817,7 @@ async function transmitChatMessage(text) {
   try {
     let messageType = 'text';
     let fileUrl = null;
+    let encryptedFileKey = null;
     let content = text;
 
     if (!selectedFile) {
@@ -1757,9 +1841,19 @@ async function transmitChatMessage(text) {
       const folderPath = `${myId}_${friendId}`;
       const fileName = `${folderPath}/${Date.now()}_${safeBase}.${safeExt}`;
 
+      // Encrypt file client-side before upload
+      let encryptedFile;
+      try {
+        encryptedFile = await encryptFile(selectedFile, window.activeConversationKey);
+        encryptedFileKey = encryptedFile.encryptedKey; // base64 string
+      } catch (encErr) {
+        console.error('[Crypto] File encryption failed:', encErr);
+        throw new Error('File encryption failed. Cannot send attachment.');
+      }
+
       const { data, error: uploadErr } = await supabase.storage
         .from('chat-attachments')
-        .upload(fileName, selectedFile, {
+        .upload(fileName, new Blob([encryptedFile.ciphertext]), {
           cacheControl: '3600',
           upsert: true
         });
@@ -1773,14 +1867,27 @@ async function transmitChatMessage(text) {
       }
     }
 
+    // Encrypt text content
+    let encryptedContent = content;
+    if (content && window.activeConversationKey) {
+      try {
+        encryptedContent = await encryptMessage(content, window.activeConversationKey);
+      } catch (encErr) {
+        console.error('[Crypto] Message encryption failed:', encErr);
+        throw new Error('Message encryption failed. Cannot send.');
+      }
+    }
+
     const { data: newMsg, error: insertErr } = await supabase
       .from('chat_messages')
       .insert({
         sender_id: myId,
         receiver_id: friendId,
-        content: content,
+        content: encryptedContent,
         type: messageType,
-        file_url: fileUrl
+        file_url: fileUrl,
+        encrypted_file_key: encryptedFileKey,
+        conversation_id: window.activeConversationId
       })
       .select()
       .single();
@@ -1803,7 +1910,9 @@ async function transmitChatMessage(text) {
       chatInput.focus();
     }
 
-    appendChatBubble(newMsg, false);
+    // For local display, show decrypted content
+    const displayMsg = { ...newMsg, content: content };
+    appendChatBubble(displayMsg, false);
   } catch (err) {
     console.error('Send message error:', err);
     if (/FOCUS_SHIELD_ACTIVE/i.test(err?.message || '')) {

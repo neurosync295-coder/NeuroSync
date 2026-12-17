@@ -6,8 +6,6 @@
 const NAVBAR_SCRIPT_SRC = document.currentScript ? document.currentScript.src : '';
 const NAVBAR_SCRIPT_BASE = NAVBAR_SCRIPT_SRC.substring(0, NAVBAR_SCRIPT_SRC.lastIndexOf('/') + 1);
 
-import { registerRealtimeChannel } from '/js/auth-guard.js';
-
 let lastDispatchedAuthKey = null;
 let notifSubscription = null;
 let notificationsInitialized = false;
@@ -414,7 +412,13 @@ function setupNotificationRealtime(supabase, user) {
             syncNotifications(supabase, user);
         })
         .subscribe();
-    registerRealtimeChannel(notifSubscription);
+    import('/js/auth-guard.js')
+        .then(({ registerRealtimeChannel }) => {
+            if (typeof registerRealtimeChannel === 'function') {
+                registerRealtimeChannel(notifSubscription);
+            }
+        })
+        .catch(err => console.warn('[Navbar] Realtime channel registration skipped:', err?.message || err));
 }
 
 async function syncNavbarProfile(supabase, user) {

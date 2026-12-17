@@ -4,6 +4,17 @@ import { validate, validateFile, firstError, getFriendlyErrorMessage } from '/js
 import { escapeHtml, isSafeProfilePhotoUrl, isSafeSupabaseUrl, showBrutalistToast, syncServerClock, getServerNowMs } from '/js/utils.js';
 import { ALL_BADGES, getBadgeIconByType } from '/js/rewards.js';
 import { registerRealtimeChannel } from '/js/auth-guard.js';
+import {
+  initializeMyKeys,
+  getOrCreateConversationKey,
+  encryptMessage,
+  decryptMessage,
+  encryptFile,
+  decryptFile,
+  incrementConversationIV,
+  uint8ArrayToBase64,
+  base64ToUint8Array
+} from '/js/crypto.js';
 
 // Social Sync state variables
 let myProfile = null;
@@ -328,7 +339,15 @@ async function initSocialPage() {
     const myUidDisplay = document.getElementById('my-uid-display');
     if (myUidDisplay) myUidDisplay.textContent = myProfile.uid || '------';
 
-    // 3. Setup UI listeners, realtime subscription, and default tab immediately
+    // 3. Initialize E2E encryption keys
+    try {
+      await initializeMyKeys();
+      console.log('[Crypto] E2E keys initialized');
+    } catch (cryptoErr) {
+      console.error('[Crypto] Key initialization failed:', cryptoErr);
+    }
+
+    // 4. Setup UI listeners, realtime subscription, and default tab immediately
     setupTabListeners();
     setupActionListeners();
     setupRealtimeNotifications(user.id);
@@ -1373,6 +1392,18 @@ async function loadChatFriends(skipAutoOpen = false) {
 async function establishChatConnection(friendId, friendProfile) {
   activeChatFriendId = friendId;
   activeChatFriendProfile = friendProfile;
+
+  // Initialize E2E encryption for this conversation
+  try {
+    const conv = await getOrCreateConversationKey(myProfile.id, friendId, supabase);
+    window.activeConversationKey = conv.key;
+    window.activeConversationIV = conv.iv;
+    window.activeConversationId = conv.conversationId;
+    console.log('[Crypto] Conversation key established for', friendId);
+  } catch (cryptoErr) {
+    console.error('[Crypto] Failed to establish conversation key:', cryptoErr);
+    showBrutalistToast('Encryption setup failed. Chat may be unencrypted.', 'error');
+  }
 
   // Highlight active button via data attribute without re-fetching friend list (#32)
   const buttons = document.querySelectorAll('#chat-friends-list button');
